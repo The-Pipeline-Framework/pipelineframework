@@ -95,7 +95,7 @@
             </dependency>
             <dependency>
                 <groupId>org.pipelineframework</groupId>
-                <artifactId>pipelineframework-runtime-spring</artifactId>
+                <artifactId>pipelineframework-spring-host-starter</artifactId>
                 <version>${pipelineframework.runtime.version}</version>
             </dependency>
             <dependency>

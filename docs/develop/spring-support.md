@@ -16,22 +16,18 @@ flowchart LR
 ## Why this architecture
 
 - **Full durable parity immediately:** Spring Boot applications inherit `ONE_TO_ONE`, `ONE_TO_MANY`, `MANY_TO_ONE`, and full-duplex `MANY_TO_MANY` streaming, durable Await suspension and resume, Command effect idempotency and reconciliation, Query capture and replay, pre-send dispatch intents, and crash recovery.
-- **Zero Quarkus, Vert.x, or Mutiny dependencies:** `pipelineframework-spring-host-starter` depends only on Spring Boot WebFlux, Jackson, and `pipelineframework-runtime-core` (`TransitionWorkerSignature`).
+- **Zero Quarkus, Vert.x, or Mutiny dependencies:** `pipelineframework-spring-host-starter` depends only on Spring Boot WebFlux, Jackson, and `pipelineframework-runtime-protocol` (`TransitionWorkerSignature`).
 - **Idiomatic Spring Boot code:** Keep your existing `@SpringBootApplication`, Spring Data repositories, Spring Security configuration, and `@Service` beans (`sync`, `Mono`, `Flux`, `CompletionStage`, `Stream`, `Iterable`).
 - **Seamless composition:** Compose Spring Boot steps alongside Quarkus, Node/TypeScript, and Python steps in the same `pipeline.yaml`.
 
 ## Dependency
 
-> [!NOTE]
-> `pipelineframework-spring-host-starter` is staged for initial publication from `pipelineframework-runtime` (see [ADR-0094](/decisions/0094-non-quarkus-jvm-frameworks-use-foreign-function-host)) and will be managed by `pipelineframework-bom` once published. Until the BOM entry is released, specify the published snapshot or release version explicitly.
-
-Add `pipelineframework-spring-host-starter` to your Spring Boot WebFlux application:
+Import `org.pipelineframework:pipelineframework-bom` in your `<dependencyManagement>` section and add `pipelineframework-spring-host-starter` to your Spring Boot WebFlux application:
 
 ```xml
 <dependency>
     <groupId>org.pipelineframework</groupId>
     <artifactId>pipelineframework-spring-host-starter</artifactId>
-    <version>${pipelineframework.runtime.version}</version>
 </dependency>
 ```
 
@@ -107,7 +103,7 @@ Expose provider-specific Query, Command, and Reconciliation operations using `@T
 @Service
 public class BillingConnectors {
 
-    @TpfQueryConnector(operation = "lookup-account")
+    @TpfQueryConnector(operation = "billing.lookup")
     public TpfQueryResult<AccountState> lookupAccount(AccountLookup input, TpfConnectorContext ctx) {
         String apiKey = ctx.secret("apiKey").orElse("");
         if (apiKey.isBlank()) {
@@ -116,14 +112,14 @@ public class BillingConnectors {
         return TpfQueryResult.found(new AccountState(input.accountId(), "enterprise"));
     }
 
-    @TpfCommandConnector(operation = "charge-account")
+    @TpfCommandConnector(operation = "billing.charge")
     public Mono<TpfCommandResult<ChargeReceipt>> chargeAccount(ChargeRequest input, TpfCommandContext ctx) {
         return Mono.just(TpfCommandResult.succeeded(
             new ChargeReceipt("chg-" + input.accountId(), ctx.providerIdempotencyKey()),
             "rcpt-" + ctx.commandId()));
     }
 
-    @TpfCommandReconciler(operation = "charge-account")
+    @TpfCommandReconciler(operation = "billing.charge")
     public TpfReconcileResult<ChargeReceipt> reconcileCharge(TpfReconcileContext ctx) {
         String apiKey = ctx.secret("apiKey").orElse("");
         return billingClient.findChargeByIdempotencyKey(apiKey, ctx.providerIdempotencyKey())
@@ -140,7 +136,7 @@ public class BillingConnectors {
 
 ## Retirement of legacy Spring host-parity adapters
 
-The earlier `pipelineframework-runtime-spring` adapter and `rendererProfile=spring` compiler renderers are superseded by [ADR-0094](/decisions/0094-non-quarkus-jvm-frameworks-use-foreign-function-host) and are being retired in favour of `pipelineframework-spring-host-starter`.
+The earlier `pipelineframework-runtime-spring` adapter has been superseded by [ADR-0094](/decisions/0094-non-quarkus-jvm-frameworks-use-foreign-function-host) and retired from the BOM in favour of `pipelineframework-spring-host-starter`. The `rendererProfile=spring` compiler renderers are being retired in favour of `pipelineframework-spring-host-starter`.
 
 ## Related documentation
 
