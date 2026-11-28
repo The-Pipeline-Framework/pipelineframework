@@ -141,7 +141,7 @@
       "note": "Published from the standalone pipelineframework-runtime repository"
     },
     {
-      "artifactId": "pipelineframework-runtime-spring",
+      "artifactId": "pipelineframework-spring-host-starter",
       "packaging": "jar",
       "ownership": "external",
       "note": "Published from the standalone pipelineframework-runtime repository"

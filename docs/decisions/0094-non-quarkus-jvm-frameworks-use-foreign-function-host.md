@@ -50,8 +50,7 @@ flowchart LR
 ### 1. Thin Spring Boot Foreign Function & Connector Host starter
 
 TPF introduces `org.pipelineframework:pipelineframework-spring-host-starter` in
-`pipelineframework-runtime` (to be managed by `pipelineframework-bom` once its initial artifact is
-published):
+`pipelineframework-runtime` (managed by `pipelineframework-bom`):
 
 - Exposes the complete ADR-0092 Foreign Function Host contract:
   - `POST /tpf/functions/{stepId}` (`ONE_TO_ONE` canonical JSON)

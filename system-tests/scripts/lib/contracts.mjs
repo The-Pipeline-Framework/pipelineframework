@@ -242,10 +242,12 @@ export function validateCandidateManifest(manifest, config, {requireAllOwnedCoor
     if (artifact.version !== manifest.candidateVersion) fail(`mavenArtifacts[${index}].version must equal candidateVersion`);
     if (!['jar', 'pom', 'maven-plugin'].includes(artifact.packaging)) fail(`mavenArtifacts[${index}].packaging is unsupported`);
     const ownedCoordinate = `${artifact.groupId}:${artifact.artifactId}:${artifact.packaging}`;
-    // Historical manifests can reference the resolver's previous Maven coordinate.
+    // Historical manifests can reference relocated or retired Maven coordinates.
     const historicalResolver = !requireAllOwnedCoordinates && (component === 'cli' || component === 'runtime')
       && ownedCoordinate === 'org.pipelineframework:tpf-release-resolver:jar';
-    if (!componentConfig.allowedCoordinates.includes(ownedCoordinate) && !historicalResolver) {
+    const historicalRuntimeSpring = !requireAllOwnedCoordinates && component === 'runtime'
+      && ownedCoordinate === 'org.pipelineframework:pipelineframework-runtime-spring:jar';
+    if (!componentConfig.allowedCoordinates.includes(ownedCoordinate) && !historicalResolver && !historicalRuntimeSpring) {
       fail(`mavenArtifacts[${index}] coordinate is not owned by ${component}: ${ownedCoordinate}`);
     }
     if (!Array.isArray(artifact.files) || artifact.files.length === 0) fail(`mavenArtifacts[${index}].files must be non-empty`);
