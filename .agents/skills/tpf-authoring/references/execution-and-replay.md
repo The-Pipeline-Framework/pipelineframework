@@ -95,6 +95,30 @@ descriptors, registration, validation, invocation context, retries, and metadata
 write application provider factories or generic operation registries. A one-application
 policy remains application code unless a missing framework semantic is proven.
 
+### Three-tier Connectors across polyglot and Spring Boot hosts
+
+When authoring applications with Node/TypeScript, Python, or Spring Boot foreign hosts
+(ADR-0092 / ADR-0094), choose the lightest Connector tier that owns the boundary cleanly:
+
+- **Tier 1 — Built-in pinned Connectors:** Portable Connectors such as `http.client` v1
+  compiled directly into the execution engine and native `tpf` CLI. Requires zero foreign
+  adapter code; credentials stay 100% inside the engine via host `ConnectionResolver`.
+- **Tier 2 — Polyglot / Spring custom Connector host:** App-authored provider-specific
+  Query, Command dispatch, and Command reconcile handlers (TypeScript/Python handlers or
+  Spring `@TpfQueryConnector`, `@TpfCommandConnector`, `@TpfCommandReconciler`). The TPF
+  execution engine retains 100% authority over `CommandEffectStore`, `QueryCaptureStore`,
+  `providerIdempotencyKey`, pre-send `CommandRecoveryBinding`, `RETURN_RECORDED` replay,
+  and `AMBIGUOUS` reconciliation, delivering only scoped connection secrets to the
+  authenticated Connector host — never to pure business functions.
+- **Tier 3 — Distributed JVM ecosystem Connectors:** Heavy JVM integrations (Hibernate/JPA,
+  pgvector, enterprise Java SDKs) deployed as standard Java TPF Connector services in the
+  same pipeline topology.
+
+For remote foreign function invocations under `QueueAsyncCoordinator`, enable durable
+pre-send dispatch-intent recording (`pipeline.polyglot.dispatch-intent-store=dynamo`) so
+ambiguous re-dispatches after crashes or expired leases fail closed with
+`REMOTE_OUTCOME_UNKNOWN` instead of silently repeating potentially applied calls.
+
 ## Keep state authorities distinct
 
 | Mechanism | What it owns |

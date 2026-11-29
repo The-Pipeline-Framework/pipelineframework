@@ -17,19 +17,21 @@ social:
   poll:
     question: "TPF is…"
     options:
-      - "Language neutral"
-      - "Java-first"
-      - "Polyglot at boundaries"
+      - "Java only"
+      - "N separate engines"
+      - "One engine, many hosts"
       - "A universal compiler"
-    preferred: "Java-first"
+    preferred: "One engine, many hosts"
 fortune:
-  quote: "A clear Java-first boundary is more useful than a vague promise of language neutrality."
+  quote: "One battle-tested execution engine beats five drifting re-implementations of retries, streaming, and Await."
 related:
 - "typing-and-evolution"
 - "portability-without-handwaving"
+- "keep-spring-boot"
 tags:
 - "governance"
 - "java"
+- "polyglot"
 - "other"
 - "languages"
 ---
@@ -38,22 +40,24 @@ tags:
 
 ## Elevator answer
 
-**TPF is Java-first. A Go or Python service can meet it at an HTTP, gRPC, or message contract; that does not mean every generator and runtime surface suddenly speaks Go or Python.**
+**Java runs TPF’s single execution engine; it is no longer the only language you can write business steps in. TypeScript, Python, and Spring Boot services can host plain typed functions behind one durable engine—without installing a JDK to develop locally or re-implementing TPF five times.**
 
 <CoffeeMisconceptions />
 
 ## The real explanation
 
-The compiler, type model, and generated application surfaces are built around Java. Say that plainly. A Python risk service may still participate behind a declared external contract, and Kotlin may work on paths that have been exercised. “Runs on the JVM” and “fully supported” are not synonyms, however friendly the bytecode.
+Re-implementing a durable execution engine in every language is how one framework quietly becomes five subtly different ones. Retries, streaming backpressure, deterministic split-and-merge lineage, durable waits, effect reconciliation, and crash recovery are hard enough to keep honest once. Writing them again in Node, Python, and Spring Boot is a maintenance tax disguised as inclusivity.
 
-Non-JVM services can still join a business journey through stable transport and connector contracts. They do not need to import the pipeline runtime to receive an API, command, or event. The boundary must remain explicit so that language portability does not become semantic vagueness.
+TPF splits the job instead. One canonical execution engine owns the imperative shell—distributed in production, and packaged as a standalone native CLI for local development so TypeScript and Python teams never have to install a JDK, Maven, or Docker just to run a flow or survive a crash. Business steps and custom connectors live in thin, authenticated foreign hosts written in ordinary TypeScript, Python, or Spring Boot.
 
-The trade-off is honest scope. Java-first tooling may be exactly right for a Java organization; it is not a reason to pretend the framework is the universal internal language.
+That means a TypeScript team writes plain async functions and generators with exact 64-bit integer and decimal handling, and a Python team writes plain async functions with `Decimal` and pytest. One pipeline can even mix Quarkus, Spring Boot, TypeScript, and Python steps, alongside built-in connectors that keep credentials inside the engine, language-native custom connector hosts for proprietary SDKs, and distributed JVM connectors where the Java ecosystem actually earns its keep.
+
+The scope is still honest. Supporting a language well means typed contract generation, exact numeric fidelity, streaming backpressure, and real crash-recovery evidence—not waving at JSON over HTTP and calling it polyglot. Languages outside the supported host set, such as Go or Rust today, can still meet a pipeline at a declared HTTP, gRPC, or connector boundary, or speak the same thin host contract.
 
 ## Trade-offs
 
-TPF gains deep typed integration in its primary ecosystem. It gives up universal language parity.
+TPF gains one consistent execution engine across languages without cross-runtime drift. It gives up in-process zero-hop execution inside non-Quarkus runtimes and enforces an explicit authenticated boundary between pure business functions, custom connectors, and durable stores.
 
 ## When TPF is not a good fit
 
-If the primary application estate is not Java-oriented and needs first-class uniform tooling across languages, choose a more suitable center.
+If a single-language service cannot tolerate a local or network host hop for microsecond-sensitive work, or wants only a small in-process library with no separate engine, choose a native tool in that language.

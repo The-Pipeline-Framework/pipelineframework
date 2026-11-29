@@ -51,6 +51,16 @@ shape for incremental `ONE_TO_MANY` synchronous sources, while remembering that 
 blocking library may still buffer or perform eager I/O. TPF generates the reactive
 bridge/offload; authored code should not create its own executor.
 
+All four cardinalities (`ONE_TO_ONE`, `ONE_TO_MANY`, `MANY_TO_ONE`, and full-duplex
+`MANY_TO_MANY`) apply identically to ADR-0092/ADR-0094 foreign hosts: TypeScript
+(`async function` / `async function*`), Python (`async def` / async generators), and
+Spring Boot (`@TpfFunction` on ordinary `@Service` beans supporting synchronous methods
+offloaded onto Reactor's bounded elastic scheduler, `Mono`, `Flux`, `CompletionStage`,
+`Stream`, and `Iterable`). Foreign hosts classify expected rejections vs retryable
+failures through the portable disposition set (`BUSINESS_REJECTION`, `TRANSIENT`,
+`UNCLASSIFIED`) and preserve exact `int64` and `decimal` precision without IEEE-754
+float64 coercion.
+
 ## Ordinary service or operator
 
 Use an ordinary `service:` step when the code is an application-owned transformation

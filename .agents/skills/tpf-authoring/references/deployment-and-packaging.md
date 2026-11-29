@@ -107,13 +107,39 @@ the pipeline POM lifecycle. Check:
 
 - the framework API/runtime and annotation-processor dependencies needed by that shape;
 - provider dependencies on both runtime and processor classpaths when generation needs them;
-- generated-source/resource roots and Quarkus/Spring bootstrap for the chosen runtime;
+- generated-source/resource roots and Quarkus bootstrap for the execution engine (Spring Boot integrates via `pipelineframework-spring-host-starter` over ADR-0092 rather than generated Spring adapters);
 - application/runtime properties and connector secret/connection references;
 - package output and the artifact actually started in tests/production.
 
 Do not copy the retired app-generator's parent POM, orchestrator host, certificate,
 per-step module, persistence-service, or Docker layout blindly. Current compiler output
 and current examples decide what remains necessary.
+
+## Single execution engine and foreign hosts (polyglot and Spring Boot)
+
+Per ADR-0092 and ADR-0094, polyglot applications (Node/TypeScript, Python) and
+non-Quarkus JVM frameworks (starting with Spring Boot via
+`org.pipelineframework:pipelineframework-spring-host-starter`) run behind **one
+canonical TPF execution engine**:
+
+- **Local development:** Standalone native `tpf` CLI (`tpf generate`, `tpf dev`) runs
+  the standard execution engine with crash-safe disk-backed stores (`fsync` + atomic
+  replace, zero JDK/Maven/Docker required for polyglot workflows).
+- **Production:** Quarkus + `QueueAsyncCoordinator` backed by DynamoDB stores, invoking
+  stateless remote Node/TypeScript, Python, and Spring Boot hosts over HTTPS (TLS + SNI)
+  with HMAC-SHA256 signing (`pipeline.polyglot.allow-loopback-http=false` by default).
+- **Mixed-language/framework routing:** Route steps per host via
+  `pipeline.polyglot.step-uris.<step-id>` using one canonical v3 `pipeline-contract.json`
+  with zero user-authored Java domain classes required on the engine classpath.
+- **Crash-safe pre-send fencing:** Configure `pipeline.polyglot.dispatch-intent-store=dynamo`
+  under `QueueAsyncCoordinator` so ambiguous re-dispatches fail closed with
+  `REMOTE_OUTCOME_UNKNOWN` rather than silently repeating potentially applied calls.
+- **Process and secret isolation:** Deploy pure foreign function hosts and Tier-2 custom
+  Connector hosts as separate services with distinct HMAC secrets so business functions
+  never receive provider credentials.
+- **Retired Spring host-parity surface:** Do not depend on `pipelineframework-runtime-spring`,
+  `-Apipeline.codegen.rendererProfile=spring`, or `--spring-grpc-unary`; all three are
+  retired in favour of `pipelineframework-spring-host-starter`.
 
 ## Validate proportionally
 
@@ -124,6 +150,7 @@ remote boundary actually used. A monolith should prove local/generated calls; a 
 layout should prove its real transport and descriptors. Do not require every application
 to reproduce the repository's full topology matrix.
 
-Search order: `docs/deploy/runtime-layouts/`, current configuration docs, pipeline POM
-lifecycle, the smallest relevant example POM/YAML/runtime mapping, compiler generation
-phases and metadata tests, then runtime-specific smoke/package tests.
+Search order: `docs/deploy/runtime-layouts/`, `docs/develop/polyglot/`,
+`docs/develop/spring-support.md`, `docs/deploy/polyglot.md`, current configuration docs,
+pipeline POM lifecycle, the smallest relevant example POM/YAML/runtime mapping, compiler
+generation phases and metadata tests, then runtime-specific smoke/package tests.

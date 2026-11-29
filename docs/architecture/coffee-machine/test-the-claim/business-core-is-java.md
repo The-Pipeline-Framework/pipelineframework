@@ -46,7 +46,7 @@ tags:
 
 The best business test is almost rude in its simplicity: `assertThat(price(order, customer)).isEqualTo(...)`. The decision receives typed facts and returns a typed result. If explaining a discount requires Kafka, an HTTP stub, a thread pool, and an open Hibernate session, the “unit” has acquired municipal infrastructure.
 
-TPF does not ask developers to replace normal Java testing with framework fixtures. It asks them to preserve the boundary so the business behavior is testable without the shell. A test can assert ordinary outcomes, rejected cases, and property-like invariants. The flow and runtime tests then prove that this behavior is invoked through the intended connector and execution contract.
+TPF does not ask developers to replace normal unit testing with framework fixtures. Whether the step is an ordinary Java service, a Spring bean method, a TypeScript function, or a Python function, the boundary keeps the business behaviour testable without booting the shell. A test can assert ordinary outcomes, rejected cases, and property-like invariants directly in JUnit, Vitest, or pytest. The flow and runtime tests then prove that this behaviour is invoked through the intended connector and execution contract.
 
 The trade-off is that dependencies must be supplied explicitly. That is a small cost for knowing which facts actually influence a decision.
 

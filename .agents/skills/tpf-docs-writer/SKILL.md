@@ -46,11 +46,16 @@ Use **Architecture** consistently for the section name, navigation label, and ca
 
 ### The Coffee Machine
 
-The Coffee Machine is **not a sample application or reference implementation**.
+The Coffee Machine is **not a sample application or reference implementation**, and **not formal documentation**.
 
-It is TPF's informal architecture discussion space: the conference-break conversation where different engineering perspectives raise awkward questions and explore the trade-offs.
+It is the conversational layer over the formal documentation: the conference-break conversation where experienced software engineers discuss architecture, raise awkward questions, and explore trade-offs. It lives under `/architecture/coffee-machine/`.
 
-It belongs conceptually under **Architecture**, alongside material such as Data Architecture.
+Core philosophy:
+
+- every FAQ starts from a real engineering question;
+- every answer acknowledges honest trade-offs (and when TPF is not a good fit);
+- every misconception represents a recognisable engineering mindset via a registered persona ID (`docs/.vitepress/coffee-machine/personas.js`);
+- the Markdown FAQ pages remain the single canonical source of truth—no duplicated content or CMS; the landing page, quotes, personas, and search views are derived at VitePress build time.
 
 Use Coffee Machine when a subject benefits from:
 
@@ -59,6 +64,13 @@ Use Coffee Machine when a subject benefits from:
 - exposing trade-offs and objections;
 - answering “but what about...?”;
 - discussing the consequences of TPF's architectural choices without turning the canonical documentation into an essay.
+
+Distinctive style and structural rules for Coffee Machine FAQ pages:
+
+- **Keep the voice dry, concise, and conversational:** talk like experienced engineers over coffee, not a release note or API specification.
+- **Keep formal technical specifics out of the prose:** do not put ADR numbers, Maven coordinates, internal class names, wire-protocol acronyms, annotation inventories, or inline Markdown links inside Coffee Machine FAQ bodies (cross-references belong in `related:` frontmatter, and formal contracts belong in `docs/architecture/`, `docs/develop/`, `docs/deploy/`, or `docs/decisions/`).
+- **Follow the fixed page shape:** frontmatter (`title`, `faq`, `coffeeMachine.personas`, author-only `social.poll`, unique `fortune.quote`, `related`, `tags`), then `# Title`, `## Elevator answer` (one short bold paragraph—do not use bold callouts in the rest of the body), `<CoffeeMisconceptions />`, `## The real explanation`, `## Trade-offs`, and `## When TPF is not a good fit`. Do not add Mermaid diagrams to Coffee Machine FAQ pages.
+- **Respect build-time validation and visibility:** every FAQ must use registered persona IDs, a unique `fortune.quote`, valid `related` FAQ IDs, and an author-only `social.poll` with 2–4 unique options of at most 30 characters where `preferred` matches one option exactly. `social` frontmatter is stripped from public builds and audited by `npm --prefix docs run check:coffee-public`.
 
 A Coffee Machine conversation explores a subject. Architecture and product documentation state the resulting model clearly.
 
