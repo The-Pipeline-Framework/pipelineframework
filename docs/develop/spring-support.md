@@ -136,7 +136,7 @@ public class BillingConnectors {
 
 ## Retirement of legacy Spring host-parity adapters
 
-The earlier `pipelineframework-runtime-spring` adapter has been superseded by [ADR-0094](/decisions/0094-non-quarkus-jvm-frameworks-use-foreign-function-host) and retired from the BOM in favour of `pipelineframework-spring-host-starter`. The `rendererProfile=spring` compiler renderers are being retired in favour of `pipelineframework-spring-host-starter`.
+The earlier `pipelineframework-runtime-spring` adapter and `rendererProfile=spring` compiler renderers have been superseded by [ADR-0094](/decisions/0094-non-quarkus-jvm-frameworks-use-foreign-function-host) and retired in favour of `pipelineframework-spring-host-starter`.
 
 ## Related documentation
 

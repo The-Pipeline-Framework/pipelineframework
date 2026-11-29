@@ -38,13 +38,13 @@ tags:
 
 ## Elevator answer
 
-**Call ordinary Java for ordinary decisions. Boot Kafka, Postgres, or a provider simulator only when the test is specifically about Kafka, Postgres, or the provider—not because the rule lives in a pipeline.**
+**Call an ordinary Java, TypeScript, or Python function for ordinary decisions. Boot Kafka, Postgres, or a provider simulator only when the test is specifically about Kafka, Postgres, or the provider—not because the rule lives in a pipeline.**
 
 <CoffeeMisconceptions />
 
 ## The real explanation
 
-A pipeline should not make `calculateDiscount()` wait for Testcontainers. Pass explicit inputs, assert explicit output, and test rejection as ordinary Java. Bring up Kafka only to prove offset, acknowledgement, serialization, or duplicate-delivery behavior. The planet may remain unbooted for arithmetic.
+A pipeline should not make `calculateDiscount()` wait for Testcontainers. Pass explicit inputs, assert explicit output, and test rejection as a plain function call. When you do want to test the full durable loop—including crash recovery—the standalone native CLI runs the engine locally on disk without Docker, and without a JDK for Node or Python teams. Bring up Kafka or a cloud store only to prove offset, acknowledgement, serialisation, or distributed behaviour. The planet may remain unbooted for arithmetic.
 
 The pipeline model adds a different test layer: compilation and contract validation. Step resolution, mapper compatibility, connector declarations, cardinality, and generated artifacts can be checked before a runtime test begins. This catches structural mistakes that a perfectly isolated function test cannot see.
 

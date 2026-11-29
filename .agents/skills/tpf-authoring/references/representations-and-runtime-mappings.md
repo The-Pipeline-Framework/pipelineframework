@@ -92,6 +92,14 @@ does not survive it. Carry the canonical value or durable reference and let the 
 runtime materialize its own local form. Inspect the generated contract/metadata and the
 focused codec/adapter tests before assuming a Java object is portable.
 
+Canonical v3 contracts (`META-INF/pipeline/pipeline-contract.json`) also support
+class-free execution across ADR-0092/ADR-0094 foreign hosts (Node/TypeScript, Python,
+and Spring Boot via `pipelineframework-spring-host-starter`) without requiring
+user-authored Java domain classes on the engine classpath. Across language boundaries,
+canonical `int64` and `decimal` values must preserve exact precision and presence/nullability
+distinctions (never coercing `int64 > 2^53` or arbitrary-precision decimals through
+IEEE-754 float64).
+
 Search order: template DSL external-representation and Java-binding sections; current
 consumer docs; representation-provider API and generation phases; mapper inference;
 `PayloadReference`/materializer/object connector code; then generated-boundary and
