@@ -33,13 +33,19 @@ unsupported by this mode.
 
 The default typed coordination path requires the pinned Contract to equal the
 Coordinator's generated Contract, including its layout. For an application-free
-Coordinator, select
+Coordinator, the candidate opt-in path selects
 `pipeline.orchestrator.control-plane.payload-materialization=SERIALIZED`.
 That path validates the pinned canonical type catalogue and deferred-completion
 metadata from each Release, rather than loading its application classes or requiring
 one locally generated application Contract. It also accepts a qualifying whole-bundle
 `lambda-zip` alongside `application-archive`. It requires the corresponding immutable
 entry binding; a target URL alone is insufficient.
+
+The serialized path is a candidate implementation and requires a compatible
+compiler, Contract and runtime set; unsupported runtimes may fall back to the
+default `TYPED` path. See
+[runtime layouts](/deploy/runtime-layouts/#proposed-independently-packaged-application-runtimes)
+for the required set.
 
 ```mermaid
 flowchart LR

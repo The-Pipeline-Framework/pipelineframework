@@ -29,7 +29,10 @@ Keeping the orchestrator isolated is usually a good default when you want:
 - Stable migration path from grouped runtime to more modular layouts
 
 The Coordinator and the typed Application Runtime have separate responsibilities.
-In serialized coordination mode, the Coordinator retains canonical envelopes and
+The opt-in candidate serialized coordination mode is enabled with
+`pipeline.orchestrator.control-plane.payload-materialization=SERIALIZED` and
+registered remote workers, and requires a compatible compiler, Contract and
+runtime set. In this mode, the Coordinator retains canonical envelopes and
 pinned Contracts without loading application business classes. The typed workers
 own those classes and execute their business transitions. Several unrelated
 applications can share that Coordinator while preserving separate tenants,

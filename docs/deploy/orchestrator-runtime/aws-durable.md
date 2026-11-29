@@ -123,16 +123,18 @@ TPF semantic admission receipt. A lost acknowledgement must be reconciled using
 the original client key and immutable Release identity.
 
 ::: warning Version availability
-The Action operations below require a runtime version that includes
-`READ_EXECUTION_ADMISSION` and `READ_CURRENT_EXECUTION_LOCATOR`. Verify the selected
-runtime/model/host set before using them; the presence of these docs does not
-make an older published adapter support the operations.
+The Action operations below were introduced in
+[Runtime PR125](https://github.com/The-Pipeline-Framework/pipelineframework-runtime/pull/125)
+and require a published and qualified runtime/model/host version that includes
+`READ_EXECUTION_ADMISSION` and `READ_CURRENT_EXECUTION_LOCATOR`. Verify the
+selected runtime, model and host set before using them; the presence of these
+docs does not make an older published adapter support the operations.
 :::
 
 | Observation | Required identity | Meaning |
 | --- | --- | --- |
-| `READ_EXECUTION_ADMISSION` | Tenant, original client key, Pipeline, Contract and Release | Returns the canonical retained `ExecutionClientAdmission`, including semantic execution ID and optional original-input fingerprint. |
-| `READ_CURRENT_EXECUTION_LOCATOR` | Exact admitted tenant, execution, Pipeline, Contract and Release | Discovers the current provider generation and retained provider execution locator. The request generation is unused. |
+| `READ_EXECUTION_ADMISSION` | Tenant, original client key, Pipeline, Contract, Release and a positive `generation` | Returns the canonical retained `ExecutionClientAdmission`, including semantic execution ID and optional original-input fingerprint. |
+| `READ_CURRENT_EXECUTION_LOCATOR` | Exact admitted tenant, execution, Pipeline, Contract, Release and a positive `generation` | Discovers the current provider generation and retained provider execution locator. The lookup ignores the supplied generation value, but the request model still requires a positive value. |
 | `READ_EXECUTION_LOCATOR` | The same semantic pin and an explicit generation | Checks that the retained locator is still current for that generation. |
 | `TYPED_RESULT` | The same semantic pin and current generation | Returns the framework's `SerializedTransitionPayload` for the supported single terminal result, with generation checks around the read. |
 
@@ -246,14 +248,20 @@ and coordination roles together. Its resource contract includes:
 - the Await/binding and execution Stream wake-up handlers and the bounded terminal reconciliation handler;
 - for `HARDENED`, alarms for worker DLQs and Stream failure destinations with owned response routing; for `RESTRICTED_PILOT`, supervised failure checks for those same destinations.
 
-For independent workers, use the existing `aws-durable-shared-rest.yaml` regional
-host template and `aws-durable-pinned-worker.yaml` attachment template. The shared
-host operates without application business classes; each attachment supplies its
-own typed worker and immutable Release binding. Installing another application
-worker does not require another Coordinator or a new semantic resource graph.
-Complete-host profiles remain available for installations that choose them. Keep
-regional resources, application attachments and their lifecycle permissions
-separately owned, and retain old bindings until pinned executions drain.
+For the proposed independently packaged application worker mode (matching the
+status in [runtime layouts](/deploy/runtime-layouts/#proposed-independently-packaged-application-runtimes)
+and [Await setup](/deploy/orchestrator-runtime/await)), the corresponding
+candidate templates are `aws-durable-shared-rest.yaml` (regional host) and
+`aws-durable-pinned-worker.yaml` (worker attachment), requiring a compatible
+published compiler, Contract and runtime set with
+`pipeline.orchestrator.control-plane.payload-materialization=SERIALIZED`. The
+shared host operates without application business classes; each attachment
+supplies its own typed worker and immutable Release binding. Installing another
+application worker does not require another Coordinator or a new semantic
+resource graph. Complete-host profiles remain available for installations that
+choose them. Keep regional resources, application attachments and their
+lifecycle permissions separately owned, and retain old bindings until pinned
+executions drain.
 
 The reference SAM template processes transforms in this order:
 
