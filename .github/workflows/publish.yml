@@ -48,7 +48,7 @@ jobs:
           VERSION: ${{ steps.release.outputs.version }}
         run: |
           grep -Fqx -- "- [v${VERSION}](/) - Current released documentation" docs/versions.md
-          grep -Fqx -- "- [v${VERSION}](https://github.com/${GITHUB_REPOSITORY}/releases/tag/v${VERSION})" docs/versions.md
+          grep -Fqx -- "- [v${VERSION} release notes](https://github.com/${GITHUB_REPOSITORY}/releases/tag/v${VERSION})" docs/versions.md
 
       - name: Require the exact tested independent component selection
         env:

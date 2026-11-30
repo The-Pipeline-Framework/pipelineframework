@@ -1,36 +1,15 @@
 # Versions
 
-Use the current documentation for the latest release, or open a frozen snapshot for an older release.
+Use the current documentation for the latest release or the previous release notes.
 
 ## Current Release
 
 - [v26.11.2](/) - Current released documentation
+- [v26.11.2 release notes](https://github.com/The-Pipeline-Framework/pipelineframework/releases/tag/v26.11.2)
 
-## Recent Release Notes
+## Previous Release
 
-These releases do not have frozen documentation snapshots. Their release notes remain available:
-
-- [v26.11.2](https://github.com/The-Pipeline-Framework/pipelineframework/releases/tag/v26.11.2)
-- [v26.11.1](https://github.com/The-Pipeline-Framework/pipelineframework/releases/tag/v26.11.1)
-- [v26.10.1](https://github.com/The-Pipeline-Framework/pipelineframework/releases/tag/v26.10.1)
-
-- [v26.9.4](https://github.com/The-Pipeline-Framework/pipelineframework/releases/tag/v26.9.4)
-- [v26.9.3](https://github.com/The-Pipeline-Framework/pipelineframework/releases/tag/v26.9.3)
-- [v26.9.2](https://github.com/The-Pipeline-Framework/pipelineframework/releases/tag/v26.9.2)
-- [v26.9.1](https://github.com/The-Pipeline-Framework/pipelineframework/releases/tag/v26.9.1)
-
-## Frozen Documentation Snapshots
-
-- [v26.8.1](/versions/v26.8.1/) - Snapshot of the v26.8.1 docs
-- [v26.7.1](/versions/v26.7.1/) - Snapshot of the v26.7.1 docs
-- [v26.6.2](/versions/v26.6.2/) - Snapshot of the v26.6.2 docs
-- [v26.6.1](/versions/v26.6.1/) - Snapshot of the v26.6.1 docs
-- [v26.5.2](/versions/v26.5.2/) - Snapshot of the v26.5.2 docs
-- [v26.5.1](/versions/v26.5.1/) - Snapshot of the v26.5.1 docs
-- [v26.4.4](/versions/v26.4.4/) - Snapshot of the v26.4.4 docs
-- [v26.2](/versions/v26.2/) - Snapshot of the v26.2 docs
-- [v0.9.2](/versions/v0.9.2/) - Snapshot of the v0.9.2 docs
-- [v0.9.0](/versions/v0.9.0/) - Snapshot of the v0.9.0 docs
+- [v26.11.1 release notes](https://github.com/The-Pipeline-Framework/pipelineframework/releases/tag/v26.11.1)
 
 ## About Versioning
 
@@ -50,7 +29,8 @@ flowchart LR
 ## Documentation Snapshot Policy
 
 This site points the current release documentation to the root. Before tagging a release, update the
-current version entry and add its release-notes link. When the release receives a frozen documentation
+current version and release-notes entries to the new release, and set the previous release entry to the
+release being replaced. When the release receives a frozen documentation
 snapshot, create it with:
 
 ```bash
