@@ -5,7 +5,7 @@ Use the current documentation for the latest release or the previous release not
 ## Current Release
 
 - [v26.11.2](/) - Current released documentation
-- [v26.11.2](https://github.com/The-Pipeline-Framework/pipelineframework/releases/tag/v26.11.2)
+- [v26.11.2 release notes](https://github.com/The-Pipeline-Framework/pipelineframework/releases/tag/v26.11.2)
 
 ## Previous Release
 
@@ -29,7 +29,8 @@ flowchart LR
 ## Documentation Snapshot Policy
 
 This site points the current release documentation to the root. Before tagging a release, update the
-current version entry and add its release-notes link. When the release receives a frozen documentation
+current version and release-notes entries to the new release, and set the previous release entry to the
+release being replaced. When the release receives a frozen documentation
 snapshot, create it with:
 
 ```bash

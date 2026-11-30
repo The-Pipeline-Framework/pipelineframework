@@ -17,12 +17,9 @@ test('the documentation audit remains an unlisted internal record', () => {
   assert.match(documentationAudit, /name: robots\n\s+content: noindex/)
 })
 
-test('the versions page identifies the current and recent releases', () => {
+test('the versions page identifies only the current and previous releases', () => {
   assert.match(versions, /- \[v26\.11\.2]\(\/\) - Current released documentation/)
   assert.match(versions, /releases\/tag\/v26\.11\.2/)
-  assert.match(versions, /releases\/tag\/v26\.10\.1/)
-  assert.match(versions, /releases\/tag\/v26\.9\.4/)
-  assert.match(versions, /releases\/tag\/v26\.9\.3/)
-  assert.match(versions, /releases\/tag\/v26\.9\.2/)
-  assert.match(versions, /releases\/tag\/v26\.9\.1/)
+  assert.match(versions, /releases\/tag\/v26\.11\.1/)
+  assert.equal((versions.match(/releases\/tag\//g) ?? []).length, 2)
 })
