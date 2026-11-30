@@ -327,13 +327,20 @@ build in a new UTC ISO week:
 There is no background heartbeat. Failure or locked/corrupt state skips census and
 cannot change compilation success.
 
-Persistent random IDs are pseudonymous, not guaranteed anonymous. The proposed service
-retains private rows for 90 days, with separately disclosed [D1 recovery-history retention](https://developers.cloudflare.com/d1/reference/time-travel/);
-public statistics contain no IDs. The network edge necessarily sees IP addresses for
-transient abuse control; those addresses are excluded from census storage. Provider
-security processing must be disclosed before public reporting starts.
+Persistent random IDs are pseudonymous, not guaranteed anonymous. Accepted
+observations are stored in a dedicated EU-jurisdiction Cloudflare D1 database for up
+to 90 days, plus Cloudflare [D1 recovery-history retention](https://developers.cloudflare.com/d1/reference/time-travel/)
+(7 days on the current plan; up to 30 days if upgraded); public statistics contain no
+IDs. Cloudflare, Inc. delivers and protects the website and census endpoint as a data
+processor under the [Cloudflare Customer DPA](https://www.cloudflare.com/cloudflare-customer-dpa/)
+(EU Standard Contractual Clauses and Data Privacy Framework certifications). The edge
+processes client IP addresses and technical traffic metadata for routing, abuse
+protection, and aggregate security/traffic analytics retained for up to 31 days; IP
+addresses are excluded from census storage, request bodies are not stored in edge
+analytics, and data is never sold, shared, or used for advertising.
 
-Inspect `state.json` locally to find your installation ID for the documented privacy
-request process. Do not publish that file or preview output. Resetting local state creates
-new counting identities and does not erase previously received observations. Runtime
-observability is described separately under [Operate](/operate/).
+For privacy or deletion requests, inspect `state.json` locally to find your
+installation ID and email `team@pipelineframework.org`. Do not publish `state.json` or
+preview output. Resetting local state creates new counting identities and does not
+erase previously received observations. Runtime observability is described separately
+under [Operate](/operate/).

@@ -34,6 +34,8 @@ Unknown values are excluded from that denominator. The rounded bands may not add
 the headline total. Application structure is shown in bands, without estimated averages.
 
 The census observes eligible compiler builds and collects no runtime activity. Disable it with
-`TPF_CENSUS_ENABLED=false`. See the [census protocol and privacy runbook](https://github.com/The-Pipeline-Framework/pipelineframework-census/tree/be29b3d3047d450c4302100a2ced5900e687a814/docs),
+`TPF_CENSUS_ENABLED=false`. Privacy and deletion requests go to `team@pipelineframework.org`.
+See the [build census documentation](/develop/pipeline-compilation/generated-artifacts#build-census),
+the [census protocol and privacy runbook](https://github.com/The-Pipeline-Framework/pipelineframework-census/tree/be29b3d3047d450c4302100a2ced5900e687a814/docs),
 the [observation schema](https://github.com/The-Pipeline-Framework/pipelineframework-census/blob/be29b3d3047d450c4302100a2ced5900e687a814/protocol/v1.schema.json),
 and the [public aggregate schema](/ecosystem/schema/public-usage-v1.json).
