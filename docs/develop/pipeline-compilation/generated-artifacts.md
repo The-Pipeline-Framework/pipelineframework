@@ -164,22 +164,28 @@ quarkus.log.category."org.pipelineframework.processor".level=DEBUG
 
 TPF ecosystem telemetry observes what developers build, never what their applications
 process. The compiler can produce a small census candidate after an error-free TPF
-application compilation. It adds no code to generated execution paths and does not
+compiler pass. It adds no code to generated execution paths and does not
 observe startup, execution counts, payloads, latency, or failures.
 
-**The initial implementation supports local preview only. Public reporting is disabled.**
-The client and collector source implement delivery, but enabling the public service
-requires the privacy and operational release approvals. When reporting is released it
-will be default-on, with the opt-out below.
+**Public reporting remains disabled until release approval.**
+The compiler, Maven extension, and collector source implement local preview and
+delivery, but public reporting is gated at release build time and requires privacy,
+operational, and pilot approvals. Snapshots and unapproved builds keep the gate off,
+and user configuration cannot bypass an unapproved artefact's release gate. When an
+approved release ships, reporting is default-on for eligible builds using the Maven
+core extension, with the opt-out below.
 
 ```mermaid
 flowchart LR
     A[Linked logical application] --> B[Approved coarse projection]
-    B --> C[Compiler daemon worker]
-    C --> D[Local preview]
-    C --> E[HTTPS census collector]
-    E --> F[Private bounded retention]
-    F --> G[Suppressed public aggregates]
+    B --> C[Local preview]
+    B --> D[Local IPC handoff]
+    D --> E[Maven outbox receiver]
+    E --> F[Retained local outbox]
+    F --> G[Independent post-session sender]
+    G --> H[HTTPS census collector]
+    H --> I[Private bounded retention]
+    I --> J[Suppressed public aggregates]
 ```
 
 ### Disable or inspect
@@ -208,16 +214,26 @@ To inspect an application compilation, pass these javac processor options:
 ```
 
 Alternatively use `TPF_CENSUS_MODE=preview` and `TPF_CENSUS_PREVIEW` with that
-absolute output path. The parent directory must already exist. Choose a private path
-outside source, generated and packaged output directories. The compiler refuses paths
-in those directories, including its selected class output, and protects the original
-configuration and census identity files. Preview never sends a request;
-it writes an envelope containing the exact candidate event, local deduplication digest,
-and eligibility explanation. If identity state is locked or unavailable, it can write
-a suppression reason without inventing an event or identity. It uses retained identities, so it creates local census
-state. A failed or non-application compilation produces no candidate. An opt-out also disables preview. Preview is asynchronous and may be lost if a
-short-lived compiler JVM exits immediately; a missing output is not a compilation error.
-Only the module generating the application orchestrator produces an application candidate.
+absolute output path. The parent directory must already exist, and the target file
+must not exist yet (existing files are never replaced). Preview requires an
+identifiable compiler output directory and rejects paths inside source, generated, or
+packaged output directories — including any resolved path containing `src`,
+`resources`, `classes`, `test-classes`, `target`, `build`, `generated-sources`,
+`generated-test-sources`, or `META-INF` — as well as the compiler's selected class
+output, the original configuration, and census identity files.
+
+Preview never sends a request; it writes an envelope containing the exact candidate
+event, local deduplication digest, and eligibility explanation. If identity state is
+locked or unavailable, it can write a suppression reason without inventing an event or
+identity. Preview uses retained identities, so it creates local census state; known CI
+and container environments require `TPF_CENSUS_STATE_PERSISTENT=true` and genuinely
+retained storage even for preview. A failed or non-application compilation produces no
+candidate, and an opt-out also disables preview. The event reflects a successful TPF
+compiler pass; `javac` may still report errors after annotation processing, and
+packaging and tests run separately. Preview runs asynchronously on a daemon thread and
+may be lost if a short-lived compiler JVM exits immediately; a missing output is not a
+compilation error. Only the module generating the application orchestrator produces an
+application candidate.
 
 ### Collected values
 
@@ -230,19 +246,21 @@ and Await. Await counts its owning operation independently of Query/Command.
 
 Count bands are `0`, `1`, `2–5`, `6–10`, `11–25`, `26–50`, `51–100`, `101+`, and
 `unknown`. Unavailable information remains unknown. Component versions come from
-packaged TPF metadata; unrecognized values become `unknown` and development versions
-use `-dev`. No names, code, packages/classes, Maven coordinates, URLs, schemas,
-payloads, credentials, infrastructure identifiers, or fingerprints enter the event.
-`telemetry.json` and `pipeline-contract.json` are never uploaded.
+packaged TPF metadata on the owning artefact; unrecognised values become `unknown` and
+development versions use `-dev`. No names, code, packages/classes, Maven coordinates,
+URLs, schemas, payloads, credentials, infrastructure identifiers, or fingerprints
+enter the event. `telemetry.json` and `pipeline-contract.json` are never uploaded.
 
 Repeated invocations count a definition's internal steps once. Generated adapters,
 aspect steps, and deployment copies do not increase logical counts. Dependencies found
 on the classpath alone do not count as adoption. Persistence, caching, compensation,
 providers, connector catalogue tokens, and runtime-selected modes are outside v1.
 
-The [v1 protocol schema](https://github.com/The-Pipeline-Framework/pipelineframework-census/blob/a4b1d0bac3443d6c79e5bb4de87576d77248afbe/protocol/v1.schema.json)
-lives in the independently owned [census collector repository](https://github.com/The-Pipeline-Framework/pipelineframework-census); the compiler includes the same schema at
-`META-INF/tpf/census-v1.schema.json`. Its strict fields are a privacy contract.
+The [v1 protocol schema](https://github.com/The-Pipeline-Framework/pipelineframework-census/blob/be29b3d3047d450c4302100a2ced5900e687a814/protocol/v1.schema.json)
+and [privacy runbook](https://github.com/The-Pipeline-Framework/pipelineframework-census/blob/be29b3d3047d450c4302100a2ced5900e687a814/docs/privacy-runbook.md)
+live in the independently owned [census collector repository](https://github.com/The-Pipeline-Framework/pipelineframework-census);
+the compiler includes the same schema at `META-INF/tpf/census-v1.schema.json`. Its
+strict fields are a privacy contract.
 
 ### Retained identity and delivery
 
@@ -265,12 +283,49 @@ the same random identity. Moving a configuration, another checkout, or state los
 create a new instance. Similar projects on different developer installations remain
 separate reporting instances. These statistics do not measure globally unique projects.
 
-Reporting sends a first observation, changed values at most once daily, or unchanged
-values on the first build in a new UTC ISO week. Attempts are recorded before sending;
-only `204` acknowledges acceptance. There is no offline backlog, retry, shutdown flush,
-or heartbeat. Networking runs on a bounded daemon worker with a 500 ms connect timeout
-and 1 second request deadline. Failure or locked/corrupt state skips census and cannot
-change compilation success. JVM exit can drop queued observations.
+Reliable delivery is currently supported through the **Maven 3.9 / JDK 21+ core
+extension on Linux and macOS**. Register `pipelineframework-compiler` in the
+application's `.mvn/extensions.xml` alongside any existing extensions, matching the
+exact compiler version used by the application's annotation processor:
+
+```xml
+<extensions>
+  <extension>
+    <groupId>org.pipelineframework</groupId>
+    <artifactId>pipelineframework-compiler</artifactId>
+    <version><!-- match the compiler version used by the application --></version>
+  </extension>
+</extensions>
+```
+
+Configuring the annotation processor alone does not install this extension. Standalone
+`javac` supports local preview but has no automatic sender; socketless state work runs
+on a daemon thread and can still be lost if a short-lived JVM exits immediately. Future
+build-host integrations require equivalent host-owned outbox and sender support.
+
+With the Maven extension installed on an approved release, reporting queues a first
+observation, changed values at most once per UTC day, or unchanged values on the first
+build in a new UTC ISO week:
+
+- During compilation, the compiler offers a bounded local IPC message and never waits
+  for the network.
+- The Maven receiver writes eligible observations to an owner-only retained outbox in
+  `state.json` (bounded to 64 pending entries) on a background thread.
+- At session end, Maven waits at most 125 ms for the final local flush and starts an
+  independent sender process when an eligible observation is pending or the local flush
+  reaches its deadline.
+- The detached sender can outlive the Maven JVM. Under an installation lock, it drains
+  a bounded batch (up to 8 admissible entries per run) over HTTPS with a 500 ms connect
+  timeout, a 1-second request deadline, no redirects or proxies, and HTTP `204`
+  acknowledgement.
+- If the build host is offline or CI terminates the sender after Maven exits, retained
+  pending entries remain eligible for a subsequent build sharing the same retained
+  state, without recompiling, while they stay within the collector's today/yesterday
+  UTC acceptance window. Expired entries are discarded, and a network or non-`204`
+  failure stops the current drain without bursting requests.
+
+There is no background heartbeat. Failure or locked/corrupt state skips census and
+cannot change compilation success.
 
 Persistent random IDs are pseudonymous, not guaranteed anonymous. The proposed service
 retains private rows for 90 days, with separately disclosed [D1 recovery-history retention](https://developers.cloudflare.com/d1/reference/time-travel/);
