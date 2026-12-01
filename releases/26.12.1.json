@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "productVersion": "26.12.1",
+  "previousVersion": "26.11.3",
+  "components": {
+    "contracts": {
+      "repository": "The-Pipeline-Framework/pipelineframework-contracts",
+      "sha": "7b62c53f1ad455cd086cc9377e962d8cefca5fe7",
+      "mavenVersion": "26.11.3",
+      "release": "reuse"
+    },
+    "compiler": {
+      "repository": "The-Pipeline-Framework/pipelineframework-compiler",
+      "sha": "0806528ecb0a7379d970c01b32f7933714f9a045",
+      "mavenVersion": "26.12.1",
+      "release": "new"
+    },
+    "cli": {
+      "repository": "The-Pipeline-Framework/pipelineframework-cli",
+      "sha": "61b193ebfe3fe98078da05b5feb470fb9ab37534",
+      "mavenVersion": "26.11.3",
+      "release": "reuse"
+    },
+    "runtime": {
+      "repository": "The-Pipeline-Framework/pipelineframework-runtime",
+      "sha": "91878e5cc7a45b52c797e8d11322e43073e98e59",
+      "mavenVersion": "26.11.3",
+      "release": "reuse"
+    },
+    "connectors": {
+      "repository": "The-Pipeline-Framework/pipelineframework-connectors",
+      "sha": "3efca2d51bb6ad0dfe8ade4d9c4efed7b177d8ef",
+      "mavenVersion": "26.10.1",
+      "release": "reuse"
+    },
+    "blocks": {
+      "repository": "The-Pipeline-Framework/pipelineframework-blocks",
+      "sha": "30c55bc441a8a6dd296411caa8df53818970a050",
+      "mavenVersion": "26.11.3",
+      "release": "reuse"
+    },
+    "expansions": {
+      "repository": "The-Pipeline-Framework/pipelineframework-expansions",
+      "sha": "fa18aa035916052e12bbd4ed75db6a26ca4b54a8",
+      "mavenVersion": "26.10.1",
+      "release": "reuse"
+    }
+  },
+  "testHarnesses": {
+    "examples": {
+      "repository": "The-Pipeline-Framework/pipelineframework-examples",
+      "sha": "2f31119d8bbcf5f58c27ff690ffc28ee98e08831"
+    },
+    "references": {
+      "repository": "The-Pipeline-Framework/pipelineframework-reference-implementations",
+      "sha": "d3f228e681732b2cb733fa2a616548a019a444f9"
+    },
+    "csvPayments": {
+      "repository": "The-Pipeline-Framework/csv-kafka-payments",
+      "sha": "1da68190958cf60ff73488ae006159de0583f862"
+    },
+    "ragTurnkey": {
+      "repository": "The-Pipeline-Framework/rag-turnkey",
+      "sha": "babe838b657a92215df414bd53429560e7f6abdf"
+    }
+  }
+}
