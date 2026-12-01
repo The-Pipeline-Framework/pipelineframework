@@ -8,21 +8,26 @@
 
 ## Build with AI. Run with guarantees.
 
-The Pipeline Framework (TPF) is a Java framework for strongly typed application flows. Compose
-model decisions, authorised SaaS capabilities, deterministic business logic, and long-running work
-in one application model. TPF generates and runs the imperative shell around that model: transport,
-connections, persistence, retries, durable effects, waits, replay, telemetry, and deployment
-integration.
+The Pipeline Framework (TPF) runs **one strongly typed execution engine** behind **any business language**.
+Compose model decisions, authorised SaaS capabilities, deterministic business logic, and long-running
+work in one canonical application model — authored in **Quarkus Java**, **Spring Boot**, **TypeScript
+(Node 22+)**, **Python**, or **PHP 8.2+**. TPF generates and runs the imperative shell around that
+model: transport, connections, persistence, retries, durable effects, waits, replay, telemetry, and
+deployment integration.
 
 **Keep the core pure. Connect to reality.**
 
 [Documentation](https://pipelineframework.org) ·
+[Polyglot (TS, Python, PHP & Spring)](https://pipelineframework.org/develop/polyglot/) ·
 [AI and agentic applications](https://pipelineframework.org/value/ai-and-agentic-applications) ·
 [SaaS integration](https://pipelineframework.org/value/saas-integration) ·
 [Examples](https://pipelineframework.org/develop/examples/)
 
 ## What TPF Lets You Build
 
+- **Polyglot and Spring Boot applications behind one durable engine** — write pure business steps in
+  Quarkus Java, Spring Boot (`@TpfFunction`), TypeScript, Python, or PHP (even mixed in one pipeline),
+  and develop locally without installing a JDK or Docker using the standalone native `tpf` CLI.
 - **AI-assisted applications** where a model returns one schema-checked business decision.
 - **Composable agentic applications** whose reads, effects, policy, approvals, waits, nested
   pipelines, recurrence, and completion follow the business—not a fixed Agent loop.
@@ -42,23 +47,55 @@ later completion.
 
 ```mermaid
 flowchart TB
-    Y[Pipeline YAML and typed Java] --> C[Build-time compiler]
-    C --> P[Validated application Pipeline]
-    MCP[MCP catalogues] --> K[Pinned capabilities]
-    GQL[GraphQL Expansion] --> K
-    API[OpenAPI Expansion] --> K
+    Y["Pipeline YAML (v3) and typed steps"] --> C["Build-time compiler / tpf CLI"]
+    C --> P["Validated application Pipeline"]
+    MCP["MCP catalogues"] --> K["Pinned capabilities"]
+    GQL["GraphQL Expansion"] --> K
+    API["OpenAPI Expansion"] --> K
     K --> P
-    P --> Q[Query: captured observation]
-    P --> CMD[Command: durable effect]
-    P --> A[Await: correlated suspension]
-    P --> F[Pure typed transformation]
-    Q --> R[Generated runtime shell]
+    P --> Q["Query: captured observation"]
+    P --> CMD["Command: durable effect"]
+    P --> A["Await: correlated suspension"]
+    P --> F["Pure typed transformation (Java, Spring, TS, Python, PHP)"]
+    Q --> R["Single TPF execution engine"]
     CMD --> R
     A --> R
     F --> R
-    H[Host-owned connections and credentials] --> R
-    R --> O[Replay, lineage, telemetry, retries, and deployment]
+    H["Host-owned connections and credentials"] --> R
+    R --> O["Replay, lineage, telemetry, retries, and deployment"]
 ```
+
+## One Execution Engine, Many Languages
+
+Re-implementing retries, streaming backpressure, split/merge lineage, durable Await, and effect
+reconciliation in every language creates five drifting runtimes. TPF runs **one execution engine** —
+packaged as the standalone native `tpf` CLI (`tpf generate`, `tpf dev`) for JVM-free local
+development with crash-safe disk recovery, and Quarkus + `QueueAsyncCoordinator` in production — and
+calls thin, authenticated Foreign Function & Tier-2 Custom Connector Hosts over HTTPS + HMAC-SHA256
++ canonical JSON/NDJSON.
+
+```mermaid
+flowchart LR
+    YAML["pipeline.yaml (v3)"] --> ENG["Single TPF Execution Engine (Native tpf CLI / Quarkus)"]
+    ENG --> Q["Quarkus Java (In-Process)"]
+    ENG -->|"HTTPS + HMAC + Canonical JSON/NDJSON"| SB["Spring Boot (@TpfFunction)"]
+    ENG -->|"HTTPS + HMAC + Canonical JSON/NDJSON"| TS["Node / TypeScript (22+)"]
+    ENG -->|"HTTPS + HMAC + Canonical JSON/NDJSON"| PY["Python (3.11+)"]
+    ENG -->|"HTTPS + HMAC + Canonical JSON/NDJSON"| PHP["PHP (8.2+ Fiber Host)"]
+```
+
+- **Full cardinality parity:** `ONE_TO_ONE`, `ONE_TO_MANY`, `MANY_TO_ONE`, and true interleaved
+  full-duplex `MANY_TO_MANY` streams work across every supported host language.
+- **Exact numeric fidelity:** Canonical `int64` and `decimal` values never suffer IEEE-754 float64
+  coercion (`bigint` + `JSON.rawJSON` in TypeScript, `int` + `Decimal` in Python, 64-bit `int` +
+  exact decimal strings in PHP, `long` + `BigDecimal` in Java/Spring).
+- **Strict secret isolation:** Pure business functions never receive provider credentials or durable
+  stores. Credentials stay inside the engine (Tier 1 built-in Connectors) or are delivered selectively
+  to isolated, authenticated Tier-2 custom Connector hosts.
+
+Explore the [Polyglot Development Guide](https://pipelineframework.org/develop/polyglot/),
+[Spring Boot Integration](https://pipelineframework.org/develop/spring-support), and
+[Deploying Polyglot Applications](https://pipelineframework.org/deploy/polyglot).
 
 ## AI Is Part of the Application, Not a Second Runtime
 
@@ -101,17 +138,19 @@ The same integration model spans:
 
 | Concern | TPF model |
 | --- | --- |
-| Business logic | Explicit canonical input/output types and transport-neutral Java functions |
+| Business logic | Explicit canonical input/output types and transport-neutral functions in Quarkus Java, Spring Boot (`@TpfFunction`), TypeScript, Python, or PHP |
 | External reads | Query captures typed observations for replay without repeating the provider call |
 | External writes | Command owns stable effect identity, duplicate policy, confirmation, and ambiguity |
 | Deferred work | Await owns durable suspension, correlation, completion admission, timeout, and resume |
 | AI decisions | Canonical schema validation, pinned callable catalogues, trusted context, and one inference per Query execution |
-| Runtime execution | Generated adapters, lineage, retries, DLQ handling, telemetry, persistence, caching, and replay |
-| Deployment | Separate transport, platform, runtime-layout, and build-topology decisions |
+| Runtime execution | One durable execution engine (native `tpf` CLI locally, Quarkus in production) with generated adapters, lineage, retries, DLQ handling, telemetry, persistence, caching, and replay |
+| Deployment | Separate transport, platform, runtime-layout, and build-topology decisions across Quarkus and remote foreign hosts |
 
-Quarkus is the mature production runtime. Spring support is emerging behind the same semantic model
-with limited local/REST unary coverage; it is not production parity. See the
-[Spring support status](https://pipelineframework.org/develop/spring-support).
+Quarkus runs the canonical production execution engine. **Spring Boot**, **Node/TypeScript**,
+**Python**, and **PHP** plug into that same engine as thin authenticated foreign hosts — with full
+`1:1`, `1:N`, `N:1`, and full-duplex `N:N` streaming, Tier-2 Connectors, Await, and DynamoDB
+durability. See [Polyglot Development](https://pipelineframework.org/develop/polyglot/) and
+[Spring Boot Integration](https://pipelineframework.org/develop/spring-support).
 
 ## Author with Your Coding Agent
 
@@ -126,6 +165,8 @@ gh skill install The-Pipeline-Framework/pipelineframework tpf-authoring --allow-
 
 ## Start from Working Proof
 
+- [`polyglot-proof`](https://github.com/The-Pipeline-Framework/pipelineframework-examples/tree/main/polyglot-proof) proves byte-identical contracts, exact `int64`/`decimal` fidelity, `1:1`/`1:N`/`N:1`/full-duplex `N:N` streaming, Tier-2 Connectors with secret isolation, Await, `SIGKILL` recovery, and DynamoDB equivalence across **Node/TypeScript**, **Python**, and **PHP 8.2+**.
+- [`spring-foreign-host-proof`](https://github.com/The-Pipeline-Framework/pipelineframework-examples/tree/main/spring-foreign-host-proof) exposes ordinary Spring Boot `@Service` beans (`@TpfFunction`, `@TpfQueryConnector`, `@TpfCommandConnector`, `@TpfCommandReconciler`) behind TPF's single execution engine with zero Quarkus dependencies.
 - [`callable-loop-proof`](https://github.com/The-Pipeline-Framework/pipelineframework-examples/tree/main/callable-loop-proof) packages a domain-neutral typed
   callable loop while the application supplies bindings and Command authority.
 - [`graphql-block-proof`](https://github.com/The-Pipeline-Framework/pipelineframework-examples/tree/main/graphql-block-proof) runs the production GraphQL agent
@@ -149,6 +190,9 @@ standalone examples and application repositories.
 
 ## Choose a Documentation Path
 
+- [Polyglot Development (Node/TypeScript, Python & PHP)](https://pipelineframework.org/develop/polyglot/)
+- [Spring Boot Integration](https://pipelineframework.org/develop/spring-support)
+- [Deploying Polyglot Applications](https://pipelineframework.org/deploy/polyglot)
 - [Functional Core / Imperative Shell](https://pipelineframework.org/architecture/fcis)
 - [Pipeline Template Guide](https://pipelineframework.org/develop/pipeline-template/)
 - [One-turn LLM Query and callable composition](https://pipelineframework.org/develop/extension/llm-query)
@@ -171,7 +215,9 @@ standalone examples and application repositories.
 - The standalone [`pipelineframework-connectors`](https://github.com/The-Pipeline-Framework/pipelineframework-connectors)
   repository owns typed I/O, representation providers, authorized hosts, and external-observation/effect boundaries.
 - The standalone [`pipelineframework-runtime`](https://github.com/The-Pipeline-Framework/pipelineframework-runtime)
-  repository owns the Quarkus runtime, deployment, Spring runtime, and foundational plugins.
+  repository owns the Quarkus runtime, deployment, Spring Boot foreign host starter, and foundational plugins.
+- The standalone [`pipelineframework-cli`](https://github.com/The-Pipeline-Framework/pipelineframework-cli)
+  repository owns the standalone native `tpf` CLI (`tpf generate`, `tpf dev`, and deployment commands) for JVM-free local polyglot development and crash-safe disk recovery.
 - The standalone [`pipelineframework-blocks`](https://github.com/The-Pipeline-Framework/pipelineframework-blocks)
   repository owns reusable compile-time Pipeline definitions, including packaged specialised loops.
 - The standalone [`pipelineframework-expansions`](https://github.com/The-Pipeline-Framework/pipelineframework-expansions)

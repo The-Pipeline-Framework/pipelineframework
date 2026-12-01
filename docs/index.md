@@ -4,7 +4,7 @@ layout: home
 hero:
   name: Build with AI.
   text: Run with guarantees.
-  tagline: "Compose model decisions, authorised SaaS capabilities, and long-running business work as strongly typed application flows. TPF keeps effects explicit, loops bounded, state replayable, and infrastructure outside the business core."
+  tagline: "Compose model decisions, authorised SaaS capabilities, and long-running business work as strongly typed application flows—authored in Quarkus Java, Spring Boot, TypeScript, Python, or PHP behind one durable execution engine."
   image:
     src: /logo.png
     alt: The Pipeline Framework
@@ -12,6 +12,9 @@ hero:
     - theme: brand
       text: Explore AI Applications
       link: /value/ai-and-agentic-applications
+    - theme: alt
+      text: Build in TS, Python, PHP & Spring
+      link: /develop/polyglot/
     - theme: alt
       text: Connect SaaS Capabilities
       link: /value/saas-integration
@@ -58,6 +61,10 @@ gh skill install The-Pipeline-Framework/pipelineframework tpf-authoring --allow-
 ## Why TPF Now
 
 <div class="home-capability-grid">
+  <a class="home-capability-card" href="/develop/polyglot/">
+    <h3>One engine, many languages</h3>
+    <p>Author pure typed business steps in Quarkus Java, Spring Boot, TypeScript, Python, or PHP behind one durable execution engine—and run locally without a JDK via the native <code>tpf</code> CLI.</p>
+  </a>
   <a class="home-capability-card" href="/develop/extension/llm-query">
     <h3>AI decisions are typed Queries</h3>
     <p>Ask a model for one schema-checked decision. TPF exposes only the release-pinned capabilities you authorise and validates the result before application code sees it.</p>
@@ -125,6 +132,43 @@ The functional core remains ordinary typed application logic. TPF owns the imper
 it: catalogue binding, generated adapters, connection resolution, durable effects, waiting, replay,
 telemetry, retries, and deployment integration.
 
+## One Execution Engine. Any Business Language.
+
+Re-implementing retries, streaming backpressure, split/merge lineage, durable Await, and effect
+reconciliation in every language creates five drifting runtimes. TPF runs **one durable execution
+engine**—the standalone native `tpf` CLI (`tpf generate`, `tpf dev`) for JVM-free local development
+with crash-safe disk recovery, and Quarkus + `QueueAsyncCoordinator` in production—calling thin,
+authenticated foreign hosts over HTTPS + HMAC-SHA256 + canonical JSON/NDJSON.
+
+```mermaid
+flowchart LR
+    YAML["pipeline.yaml (v3)"] --> ENG["Single TPF Execution Engine (Native tpf CLI / Quarkus)"]
+    ENG --> Q["Quarkus Java (In-Process)"]
+    ENG -->|"HTTPS + HMAC + Canonical JSON/NDJSON"| SB["Spring Boot (@TpfFunction)"]
+    ENG -->|"HTTPS + HMAC + Canonical JSON/NDJSON"| TS["Node / TypeScript (22+)"]
+    ENG -->|"HTTPS + HMAC + Canonical JSON/NDJSON"| PY["Python (3.11+)"]
+    ENG -->|"HTTPS + HMAC + Canonical JSON/NDJSON"| PHP["PHP (8.2+ Fiber Host)"]
+```
+
+<div class="home-capability-grid">
+  <a class="home-capability-card" href="/develop/polyglot/typescript">
+    <h3>Node &amp; TypeScript</h3>
+    <p>Generate zero-dependency types and HTTP/1.1 hosts for Node 22+ with exact <code>bigint</code> / <code>JSON.rawJSON</code> decimals and async-generator <code>MANY_TO_MANY</code> streaming.</p>
+  </a>
+  <a class="home-capability-card" href="/develop/polyglot/python">
+    <h3>Python 3.11+</h3>
+    <p>Generate frozen <code>@dataclass</code> bindings and stdlib hosts preserving exact <code>Decimal</code> precision, streaming iterators, and isolated Tier-2 custom Connectors.</p>
+  </a>
+  <a class="home-capability-card" href="/develop/polyglot/php">
+    <h3>PHP 8.2+</h3>
+    <p>Generate <code>final readonly</code> value classes and a zero-dependency Fiber HTTP/1.1 host with exact 64-bit <code>int</code>, exact decimal strings, and full-duplex streaming.</p>
+  </a>
+  <a class="home-capability-card" href="/develop/spring-support">
+    <h3>Spring Boot</h3>
+    <p>Expose ordinary <code>@Service</code> beans (<code>@TpfFunction</code>, <code>@TpfQueryConnector</code>, <code>@TpfCommandConnector</code>) via <code>pipelineframework-spring-host-starter</code> with zero Quarkus dependencies.</p>
+  </a>
+</div>
+
 ## What TPF Helps You Build Now
 
 <div class="home-proof-grid">
@@ -149,8 +193,8 @@ telemetry, retries, and deployment integration.
     <p>Distribute approved flows as Blocks, stable I/O contracts as Connectors, and coherent capability families as Expansions instead of copying service glue between teams.</p>
   </div>
   <div>
-    <h3>Applications that can change shape</h3>
-    <p>Keep the typed core stable while generated local, REST, gRPC, service, queue-backed, container, and function-platform shells evolve around it.</p>
+    <h3>Applications that can change shape and language</h3>
+    <p>Keep the typed core stable across Quarkus Java, Spring Boot, TypeScript, Python, and PHP—even mixed in one pipeline—while local, REST, gRPC, queue-backed, container, and function shells evolve around it.</p>
   </div>
 </div>
 
@@ -184,12 +228,15 @@ Query/Command/Await effects, durable identity, captured observations, and replay
 
 The [Functional Core, Imperative Shell](/architecture/fcis) page explains the model. For the
 skeptical version, take a coffee break with
+[Is Java now part of the architecture contract?](/architecture/coffee-machine/the-spiky-bits/java-and-other-languages),
 [AI and boundary safety](/architecture/coffee-machine/the-spiky-bits/ai-and-boundary-safety),
 [AI and machine-readable contracts](/architecture/coffee-machine/the-spiky-bits/ai-and-machine-readable-contracts),
 or [hiding I/O without hiding reality](/architecture/coffee-machine/why-tpf-exists/hiding-io-without-hiding-reality).
 
 ## Working Proofs
 
+- [Polyglot Cross-Language Proof](https://github.com/The-Pipeline-Framework/pipelineframework-examples/tree/main/polyglot-proof) — byte-identical contracts, exact `int64`/`decimal` fidelity, `1:1`/`1:N`/`N:1`/full-duplex `N:N` streaming, Tier-2 Connectors with secret isolation, Await, `SIGKILL` recovery, and DynamoDB equivalence across TypeScript, Python, and PHP 8.2+.
+- [Spring Foreign Host Proof](https://github.com/The-Pipeline-Framework/pipelineframework-examples/tree/main/spring-foreign-host-proof) — ordinary Spring Boot `@Service` beans running behind TPF's single execution engine via `pipelineframework-spring-host-starter`.
 - [Callable Loop Proof](https://github.com/The-Pipeline-Framework/pipelineframework-examples/tree/main/callable-loop-proof) — a reusable Block owning typed decision, dynamic Query/Command routing, trusted context, reduction, completion, and bounded recursion while the application supplies authority.
 - [QuickBooks Collections Briefing](https://github.com/The-Pipeline-Framework/pipelineframework-reference-implementations/tree/main/quickbooks-collections-briefing) — a read-only QuickBooks Online briefing through an imported MCP operation and a host-managed process boundary.
 - [GraphQL Block Proof](https://github.com/The-Pipeline-Framework/pipelineframework-examples/tree/main/graphql-block-proof) — the production `graphql-agent` Block running persisted Query → Mutation → typed completion with application-owned documents, connections, and Command authority.
@@ -200,6 +247,7 @@ proves.
 
 ## Choose a Path
 
+- [Build in TypeScript, Python, PHP, or Spring Boot](/develop/polyglot/)
 - [Build AI and agentic applications](/value/ai-and-agentic-applications)
 - [Connect SaaS capabilities](/value/saas-integration)
 - [Author a typed pipeline](/develop/pipeline-template/)
