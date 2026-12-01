@@ -10,7 +10,8 @@ const sha = 'abcdef1234567890abcdef1234567890abcdef12';
 const target = (component, pullRequestNumber) => ({component, pullRequestNumber, sourceSha: sha, baseSha: sha, baseRef: 'main', merged: false});
 const currentHead = (value) => ({baseRef: 'main', sha: value});
 
-test('CLI consumes the exact Runtime release tooling candidate', () => {
+test('CLI consumes the exact Compiler and Runtime candidates', () => {
+  assert.equal(config.components.cli.consumerVersionProperties.compiler, 'tpf.compiler.version');
   assert.equal(config.components.cli.consumerVersionProperties.runtime, 'tpf.runtime.version');
   assert.equal(config.components.runtime.consumerVersionProperties.cli, undefined);
   const baselineSha = '1'.repeat(40);

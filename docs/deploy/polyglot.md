@@ -1,6 +1,6 @@
 # Deploying Polyglot Applications
 
-In production, a polyglot TPF application runs **one Java execution engine** (Quarkus + `QueueAsyncCoordinator`) paired with remote **Node/TypeScript**, **Python**, and **Spring Boot** foreign function and custom Connector hosts. Your application keeps the same durable execution guarantees as a pure-Quarkus TPF deployment without rewriting your business steps.
+In production, a polyglot TPF application runs **one Java execution engine** (Quarkus + `QueueAsyncCoordinator`) paired with remote **Node/TypeScript**, **Python**, **PHP**, and **Spring Boot** foreign function and custom Connector hosts. Your application keeps the same durable execution guarantees as a pure-Quarkus TPF deployment without rewriting your business steps.
 
 ```mermaid
 flowchart TB
@@ -8,6 +8,7 @@ flowchart TB
     ENGINE --> DDB["Durable Stores (DynamoDB: Execution, Await, Command Effect, Query Capture, Dispatch Intent)"]
     ENGINE -->|"HTTPS (TLS + SNI) + HMAC-SHA256"| NODE["Node / TypeScript Foreign Function Host"]
     ENGINE -->|"HTTPS (TLS + SNI) + HMAC-SHA256"| PY["Python Foreign Function Host"]
+    ENGINE -->|"HTTPS (TLS + SNI) + HMAC-SHA256"| PHP["PHP 8.2+ Fiber Foreign Function Host"]
     ENGINE -->|"HTTPS (TLS + SNI) + HMAC-SHA256"| SPRING["Spring Boot Foreign Function Host"]
     ENGINE -->|"Tier 1 Built-in"| T1["http.client v1 (Credentials Stay in Engine)"]
     ENGINE -->|"Tier 2 HTTPS + HMAC + Scoped Secrets"| T2["Polyglot / Spring Custom Connector Host"]
@@ -36,7 +37,7 @@ pipeline.polyglot.function-host-uri=https://node-functions.internal:8443
 
 # Route specific steps to different language hosts in the same pipeline
 pipeline.polyglot.step-uris.score-risk=https://python-functions.internal:8443
-pipeline.polyglot.step-uris.enrich-lines=https://python-functions.internal:8443
+pipeline.polyglot.step-uris.enrich-lines=https://php-functions.internal:8443
 
 # Shared HMAC secret (inject from your secret manager)
 pipeline.polyglot.shared-secret=${TPF_POLYGLOT_SHARED_SECRET}
@@ -71,7 +72,19 @@ When `pipeline.polyglot.dispatch-intent-store=dynamo` is active under `QueueAsyn
 For durable long-running workflows combining foreign functions, Await boundaries, Commands, Queries, and checkpoints:
 
 1. Deploy the Quarkus engine with [Queue-Async Runtime](/deploy/orchestrator-runtime/queue-async) backed by DynamoDB (`ExecutionStateStore`, `AwaitUnitStore`, `CommandEffectStore`, `QueryCaptureStore`, and `DynamoForeignDispatchIntentStore`).
-2. Deploy each Node/TypeScript or Python foreign host as a stateless horizontal service behind internal HTTPS (mTLS or private CA trusted by the JVM truststore).
+2. Deploy each Node/TypeScript, Python, or PHP foreign host as a stateless horizontal service behind internal HTTPS (mTLS or private CA trusted by the JVM truststore). For PHP hosts, run the generated long-lived PHP 8.2+ Fiber host behind a co-located internal TLS reverse proxy (such as an Nginx, Envoy, or Caddy sidecar in the same pod/host over loopback) rather than PHP-FPM, or protect any cross-host proxy-to-PHP hop with TLS/mTLS (never forward signed requests and HMAC headers over plaintext HTTP across machines). Explicitly disable request and response buffering and raise the proxy request-body limit above Nginx's 1 MiB default so chunked `MANY_TO_MANY` NDJSON streams flow incrementally without truncation. For example, in a co-located Nginx sidecar:
+
+   ```nginx
+   location / {
+       proxy_pass http://127.0.0.1:<port>;
+       proxy_http_version 1.1;
+       proxy_buffering off;
+       proxy_request_buffering off;
+       client_max_body_size 0; # or set a workload-appropriate stream ceiling
+   }
+   ```
+
+   Configure Envoy, Caddy, or a service mesh with equivalent unbuffered bidirectional streaming and stream-size settings.
 3. Keep pure business function hosts and Tier-2 custom Connector hosts in **separate processes or services** with distinct HMAC secrets and least-privilege network policies so business logic cannot reach provider credentials.
 4. For heavy JVM ecosystem integrations (Hibernate/JPA, pgvector, enterprise Java SDKs), deploy them as Tier-3 JVM Connector services alongside your polyglot steps in the same pipeline topology.
 

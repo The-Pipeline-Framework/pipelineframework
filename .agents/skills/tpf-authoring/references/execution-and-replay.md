@@ -97,14 +97,14 @@ policy remains application code unless a missing framework semantic is proven.
 
 ### Three-tier Connectors across polyglot and Spring Boot hosts
 
-When authoring applications with Node/TypeScript, Python, or Spring Boot foreign hosts
+When authoring applications with Node/TypeScript, Python, PHP, or Spring Boot foreign hosts
 (ADR-0092 / ADR-0094), choose the lightest Connector tier that owns the boundary cleanly:
 
 - **Tier 1 — Built-in pinned Connectors:** Portable Connectors such as `http.client` v1
   compiled directly into the execution engine and native `tpf` CLI. Requires zero foreign
   adapter code; credentials stay 100% inside the engine via host `ConnectionResolver`.
 - **Tier 2 — Polyglot / Spring custom Connector host:** App-authored provider-specific
-  Query, Command dispatch, and Command reconcile handlers (TypeScript/Python handlers or
+  Query, Command dispatch, and Command reconcile handlers (TypeScript/Python/PHP handlers or
   Spring `@TpfQueryConnector`, `@TpfCommandConnector`, `@TpfCommandReconciler`). The TPF
   execution engine retains 100% authority over `CommandEffectStore`, `QueryCaptureStore`,
   `providerIdempotencyKey`, pre-send `CommandRecoveryBinding`, `RETURN_RECORDED` replay,

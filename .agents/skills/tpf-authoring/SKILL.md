@@ -35,7 +35,7 @@ local composition                  -> pipeline step / nested pipeline
 reusable packaged composition      -> Block
 capability distribution            -> Expansion package
 typed iteration / agentic looping  -> bounded pipeline self-call (root or nested)
-Node/TS, Python, or Spring step    -> thin Foreign Function Host behind the single TPF engine (ADR-0092 / ADR-0094)
+Node/TS, Python, PHP, or Spring    -> thin Foreign Function Host behind the single TPF engine (ADR-0092 / ADR-0094)
 custom polyglot / Spring Connector -> Tier-2 Connector Host (isolated process & HMAC secret from pure functions)
 ```
 
@@ -117,10 +117,10 @@ Start with the simplest supported deployment shape. Add runtime/deployment separ
 
 TPF runs **one canonical execution engine** — the standalone native `tpf` CLI (`tpf generate`, `tpf dev`) for JVM-free local development and crash-safe disk recovery, and Quarkus + `QueueAsyncCoordinator` in production — and invokes thin, authenticated Foreign Function & Connector Hosts over HTTPS + HMAC-SHA256 + canonical JSON/NDJSON ([ADR-0092](/decisions/0092-polyglot-java-execution-engine-and-foreign-function-host), [ADR-0094](/decisions/0094-non-quarkus-jvm-frameworks-use-foreign-function-host)).
 
-- **Same canonical contract, idiomatic host code:** Author plain typed business functions in Node/TypeScript (`async function` / `async function*`), Python (`async def` / async generators), or Spring Boot (`@TpfFunction` on ordinary `@Service` beans via `pipelineframework-spring-host-starter`, with zero Quarkus, Vert.x, or Mutiny dependencies). All four cardinalities (`ONE_TO_ONE`, `ONE_TO_MANY`, `MANY_TO_ONE`, and full-duplex `MANY_TO_MANY`) run behind the single TPF engine and may be mixed across languages and frameworks in one `pipeline.yaml`.
-- **Never re-host the execution engine:** Do not rebuild graph sequencing, retry loops, Await stores, or effect ledgers inside Node, Python, or Spring Boot. The legacy `pipelineframework-runtime-spring` adapter and `-Apipeline.codegen.rendererProfile=spring` compiler renderers are retired.
-- **Exact numeric fidelity across languages:** Preserve canonical `int64` and `decimal` precision without IEEE-754 float64 coercion (`bigint` + exact decimal strings via `JSON.rawJSON` in TypeScript/Node 22+, `int` + `decimal.Decimal` in Python, `long` + `BigDecimal` in Java/Spring).
-- **Use the three-tier Connector boundary:** Prefer Tier 1 built-in pinned Connectors (`http.client` v1 — credentials stay inside the engine), use Tier 2 custom foreign/Spring Connector hosts (`@TpfQueryConnector`, `@TpfCommandConnector`, `@TpfCommandReconciler` or TS/Python handlers) only for provider-specific SDKs while letting the engine retain `CommandEffectStore`, `QueryCaptureStore`, `providerIdempotencyKey`, and `ConnectionResolver`, and reserve Tier 3 for distributed JVM ecosystem Connector services (JPA, pgvector, enterprise Java SDKs).
+- **Same canonical contract, idiomatic host code:** Author plain typed business functions in Node/TypeScript (`async function` / `async function*`), Python (`def` / `Iterator` generators), PHP 8.2+ (`final readonly` classes, `FunctionHandlers`, `Generator`), or Spring Boot (`@TpfFunction` on ordinary `@Service` beans via `pipelineframework-spring-host-starter`, with zero Quarkus, Vert.x, or Mutiny dependencies). All four cardinalities (`ONE_TO_ONE`, `ONE_TO_MANY`, `MANY_TO_ONE`, and full-duplex `MANY_TO_MANY`) run behind the single TPF engine and may be mixed across languages and frameworks in one `pipeline.yaml`.
+- **Never re-host the execution engine:** Do not rebuild graph sequencing, retry loops, Await stores, or effect ledgers inside Node, Python, PHP, or Spring Boot. The legacy `pipelineframework-runtime-spring` adapter and `-Apipeline.codegen.rendererProfile=spring` compiler renderers are retired.
+- **Exact numeric fidelity across languages:** Preserve canonical `int64` and `decimal` precision without IEEE-754 float64 coercion (`bigint` + exact decimal strings via `JSON.rawJSON` in TypeScript/Node 22+, `int` + `decimal.Decimal` in Python, 64-bit `int` + exact base-10 decimal `string` via raw JSON tokens in PHP 8.2+, `long` + `BigDecimal` in Java/Spring).
+- **Use the three-tier Connector boundary:** Prefer Tier 1 built-in pinned Connectors (`http.client` v1 — credentials stay inside the engine), use Tier 2 custom foreign/Spring Connector hosts (`@TpfQueryConnector`, `@TpfCommandConnector`, `@TpfCommandReconciler` or TS/Python/PHP handlers) only for provider-specific SDKs while letting the engine retain `CommandEffectStore`, `QueryCaptureStore`, `providerIdempotencyKey`, and `ConnectionResolver`, and reserve Tier 3 for distributed JVM ecosystem Connector services (JPA, pgvector, enterprise Java SDKs).
 - **Enforce strict secret isolation:** Pure business functions never receive provider credentials, resolved connections, or durable stores. Deploy pure function hosts and Tier-2 custom Connector hosts in separate processes/services with distinct HMAC secrets in production.
 
 ## Author conversation context deliberately
@@ -203,7 +203,7 @@ Implementation classes prove capability; they do not define application architec
 
 1. Define one observable user outcome and a meaningful failure case. Sketch the complete journey from entry point to visible result in `pipeline.yaml` and canonical types. Identify the data, observations, effects and suspension, then choose their TPF boundaries.
 2. Use the pinned TPF release and load only the relevant reference. Compile the authored shape and probe the hardest uncertain behavior early. When the evidence answers the question, continue building. Isolate confirmed framework gaps in a focused reproduction and keep building the parts that can proceed independently.
-3. Connect the whole journey with the smallest authored code (Java services/operators for Quarkus-native steps, or thin `@TpfFunction` / TypeScript / Python foreign host handlers exercised locally with `tpf dev`) and supported local bindings. Put a runnable version in front of the user as soon as they can exercise the flow. Label fixture bindings, known defects and pending acceptance checks so early feedback is grounded in what actually runs.
+3. Connect the whole journey with the smallest authored code (Java services/operators for Quarkus-native steps, or thin `@TpfFunction` / TypeScript / Python / PHP foreign host handlers exercised locally with `tpf dev`) and supported local bindings. Put a runnable version in front of the user as soon as they can exercise the flow. Label fixture bindings, known defects and pending acceptance checks so early feedback is grounded in what actually runs.
 4. Identify required deployment bindings and their owners early. Run focused checks during authoring, then run every applicable acceptance gate on the integrated slice, including full verification, packaging and hosted verification where required. Reuse evidence that still applies to the current inputs. Acceptance and release require all applicable gates to pass.
 
 For example, let a developer run a ready feature node, see its result and retry using the same receipt. Connect the typed Query, Command, Await and persistence aspect with local bindings. Probe nested Await continuation early if it is uncertain on the pinned Runtime. Run the full suite, PostgreSQL receipt proof and applicable package checks once the journey is connected.
@@ -224,7 +224,7 @@ retry variants in every happy-path type       vs typed failure plus runtime retr
 browser/model echoes trusted context          vs framework combines trusted state with untrusted observation
 connector config sequences business logic     vs pipeline.yaml owns flow; connector config selects capability
 layout flag assumed to create JARs             vs align runtime layout with the intended build topology
-re-hosting TPF engine in Spring/Node/Python   vs single TPF engine + thin Foreign Function Host (ADR-0092 / ADR-0094)
+re-hosting TPF engine in Spring/Node/Py/PHP  vs single TPF engine + thin Foreign Function Host (ADR-0092 / ADR-0094)
 function host shares process/secret w/ Tier-2 vs separate hosts and HMAC secrets; pure functions stay credential-free
 IEEE-754 float64 number for int64 or decimal  vs exact bigint/int/long and exact decimal string/Decimal/BigDecimal
 ```
