@@ -72,7 +72,18 @@ When `pipeline.polyglot.dispatch-intent-store=dynamo` is active under `QueueAsyn
 For durable long-running workflows combining foreign functions, Await boundaries, Commands, Queries, and checkpoints:
 
 1. Deploy the Quarkus engine with [Queue-Async Runtime](/deploy/orchestrator-runtime/queue-async) backed by DynamoDB (`ExecutionStateStore`, `AwaitUnitStore`, `CommandEffectStore`, `QueryCaptureStore`, and `DynamoForeignDispatchIntentStore`).
-2. Deploy each Node/TypeScript, Python, or PHP foreign host as a stateless horizontal service behind internal HTTPS (mTLS or private CA trusted by the JVM truststore). For PHP hosts, run the generated long-lived PHP 8.2+ Fiber host behind an internal TLS reverse proxy (Nginx, Envoy, Caddy, or a service mesh) rather than PHP-FPM so streaming `MANY_TO_MANY` NDJSON responses flow without request/response buffering.
+2. Deploy each Node/TypeScript, Python, or PHP foreign host as a stateless horizontal service behind internal HTTPS (mTLS or private CA trusted by the JVM truststore). For PHP hosts, run the generated long-lived PHP 8.2+ Fiber host behind an internal TLS reverse proxy rather than PHP-FPM, and explicitly disable request and response buffering so chunked `MANY_TO_MANY` NDJSON streams flow incrementally. For example, in Nginx (which enables both `proxy_buffering` and `proxy_request_buffering` by default and requires HTTP/1.1 or HTTP/2 for chunked request streaming):
+
+   ```nginx
+   location / {
+       proxy_pass http://<php-host>:<port>;
+       proxy_http_version 1.1;
+       proxy_buffering off;
+       proxy_request_buffering off;
+   }
+   ```
+
+   Configure Envoy, Caddy, or a service mesh with equivalent unbuffered bidirectional streaming settings.
 3. Keep pure business function hosts and Tier-2 custom Connector hosts in **separate processes or services** with distinct HMAC secrets and least-privilege network policies so business logic cannot reach provider credentials.
 4. For heavy JVM ecosystem integrations (Hibernate/JPA, pgvector, enterprise Java SDKs), deploy them as Tier-3 JVM Connector services alongside your polyglot steps in the same pipeline topology.
 

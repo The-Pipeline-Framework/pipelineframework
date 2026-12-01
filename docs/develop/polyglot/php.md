@@ -98,10 +98,15 @@ final class Handlers implements FunctionHandlers
     public function summariseInvoice(iterable $inputs, FunctionContext $ctx): InvoiceSummary
     {
         $total = '0';
+        $scale = 0;
         $count = 0;
         foreach ($inputs as $line) {
-            // Use bcadd(..., ..., 6), PHP 8.4 BcMath\Number, or brick/math for arbitrary-precision decimals
-            $total = bcadd($total, $line->lineTotal, 6);
+            // Preserve the full decimal scale of every input (or use PHP 8.4 BcMath\Number / brick/math)
+            $dot = strpos($line->lineTotal, '.');
+            if ($dot !== false) {
+                $scale = max($scale, strlen($line->lineTotal) - $dot - 1);
+            }
+            $total = bcadd($total, $line->lineTotal, $scale);
             $count++;
         }
         if ($count === 0) {
@@ -196,7 +201,7 @@ Then run the full pipeline end-to-end with `tpf dev` (see [Local Development and
 
 ### Production hosting note: long-lived Fiber host vs PHP-FPM
 
-Run the generated PHP host (`php app.php`) as a **long-lived stateless process or container** behind an internal TLS reverse proxy (Nginx, Envoy, Caddy, or a service mesh) rather than behind PHP-FPM:
+Run the generated PHP host (`php app.php`) as a **long-lived process or container** behind an internal TLS reverse proxy (Nginx with `proxy_http_version 1.1`, `proxy_buffering off`, and `proxy_request_buffering off`, or Envoy/Caddy/a service mesh configured for unbuffered bidirectional streaming) rather than behind PHP-FPM:
 
 - **Why:** PHP-FPM buffers full request and response bodies per worker invocation and cannot stream interleaved full-duplex `MANY_TO_MANY` NDJSON frames incrementally.
-- **How to scale:** Run multiple replicas of the stateless PHP host process behind your internal TLS terminator, and keep pure business function hosts separate from Tier-2 custom Connector hosts with distinct HMAC secrets. See [Deploying Polyglot Applications](/deploy/polyglot).
+- **How to scale & nonce replay scope:** You can run multiple replicas of the PHP host behind your internal TLS terminator, keeping pure business function hosts separate from Tier-2 custom Connector hosts with distinct HMAC secrets. Note that the generated host's bounded nonce replay cache lives **in process memory per replica** — there is no built-in shared cross-replica HTTP nonce store. Cross-replica replay within the timestamp skew window is mitigated on the transport layer by internal TLS/mTLS (preventing capture in transit) and, for Tier-2 Command Connectors, by the engine-owned `CommandEffectStore` and idempotent provider submission via `$ctx->dispatchIdentity->providerIdempotencyKey`. If your threat model requires strict cross-replica HTTP nonce deduplication for non-idempotent Tier-2 Connector endpoints, enforce it at an upstream API gateway/shared store or restrict that Connector host to a single active replica. See [Deploying Polyglot Applications](/deploy/polyglot).

@@ -129,7 +129,9 @@ canonical TPF execution engine**:
   stateless remote Node/TypeScript, Python, PHP 8.2+ Fiber, and Spring Boot hosts over HTTPS (TLS + SNI)
   with HMAC-SHA256 signing (`pipeline.polyglot.allow-loopback-http=false` by default;
   run PHP hosts as long-lived Fiber processes behind an internal TLS reverse proxy
-  rather than PHP-FPM so `MANY_TO_MANY` NDJSON streams flow unbuffered).
+  rather than PHP-FPM, explicitly disabling request/response buffering — e.g. Nginx
+  `proxy_http_version 1.1`, `proxy_buffering off`, `proxy_request_buffering off` or
+  equivalent Envoy/Caddy/mesh streaming settings — so `MANY_TO_MANY` NDJSON streams flow unbuffered).
 - **Mixed-language/framework routing:** Route steps per host via
   `pipeline.polyglot.step-uris.<step-id>` using one canonical v3 `pipeline-contract.json`
   with zero user-authored Java domain classes required on the engine classpath.
