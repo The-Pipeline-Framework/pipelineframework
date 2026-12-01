@@ -128,10 +128,13 @@ canonical TPF execution engine**:
 - **Production:** Quarkus + `QueueAsyncCoordinator` backed by DynamoDB stores, invoking
   stateless remote Node/TypeScript, Python, PHP 8.2+ Fiber, and Spring Boot hosts over HTTPS (TLS + SNI)
   with HMAC-SHA256 signing (`pipeline.polyglot.allow-loopback-http=false` by default;
-  run PHP hosts as long-lived Fiber processes behind an internal TLS reverse proxy
-  rather than PHP-FPM, explicitly disabling request/response buffering — e.g. Nginx
-  `proxy_http_version 1.1`, `proxy_buffering off`, `proxy_request_buffering off` or
-  equivalent Envoy/Caddy/mesh streaming settings — so `MANY_TO_MANY` NDJSON streams flow unbuffered).
+  run PHP hosts as long-lived Fiber processes behind a co-located TLS reverse-proxy sidecar
+  over loopback — or protect any cross-host proxy-to-PHP hop with TLS/mTLS — rather than
+  PHP-FPM, explicitly disabling request/response buffering and raising the proxy body-size
+  limit — e.g. Nginx `proxy_http_version 1.1`, `proxy_buffering off`,
+  `proxy_request_buffering off`, and a workload-appropriate `client_max_body_size` or `0`
+  for streaming, or equivalent Envoy/Caddy/mesh settings — so `MANY_TO_MANY` NDJSON streams
+  flow unbuffered without hitting Nginx's 1 MiB default).
 - **Mixed-language/framework routing:** Route steps per host via
   `pipeline.polyglot.step-uris.<step-id>` using one canonical v3 `pipeline-contract.json`
   with zero user-authored Java domain classes required on the engine classpath.

@@ -119,7 +119,7 @@ final class Handlers implements FunctionHandlers
 $host = Host::start(
     handlers: new Handlers(),
     sharedSecret: getenv('TPF_SHARED_SECRET') ?: '',
-    host: '127.0.0.1',
+    host: getenv('TPF_BIND_HOST') ?: '127.0.0.1',
     port: (int) (getenv('PORT') ?: '0'),
 );
 
@@ -201,7 +201,8 @@ Then run the full pipeline end-to-end with `tpf dev` (see [Local Development and
 
 ### Production hosting note: long-lived Fiber host vs PHP-FPM
 
-Run the generated PHP host (`php app.php`) as a **long-lived process or container** behind an internal TLS reverse proxy (Nginx with `proxy_http_version 1.1`, `proxy_buffering off`, and `proxy_request_buffering off`, or Envoy/Caddy/a service mesh configured for unbuffered bidirectional streaming) rather than behind PHP-FPM:
+Run the generated PHP host (`php app.php`) as a **long-lived process or container** behind a co-located internal TLS reverse proxy (such as an Nginx sidecar on loopback with `proxy_http_version 1.1`, `proxy_buffering off`, `proxy_request_buffering off`, and a workload-appropriate `client_max_body_size` or `0` for streaming, or Envoy/Caddy/a service mesh configured for unbuffered bidirectional streaming) rather than behind PHP-FPM:
 
 - **Why:** PHP-FPM buffers full request and response bodies per worker invocation and cannot stream interleaved full-duplex `MANY_TO_MANY` NDJSON frames incrementally.
-- **How to scale & nonce replay scope:** You can run multiple replicas of the PHP host behind your internal TLS terminator, keeping pure business function hosts separate from Tier-2 custom Connector hosts with distinct HMAC secrets. Note that the generated host's bounded nonce replay cache lives **in process memory per replica** — there is no built-in shared cross-replica HTTP nonce store. Cross-replica replay within the timestamp skew window is mitigated on the transport layer by internal TLS/mTLS (preventing capture in transit) and, for Tier-2 Command Connectors, by the engine-owned `CommandEffectStore` and idempotent provider submission via `$ctx->dispatchIdentity->providerIdempotencyKey`. If your threat model requires strict cross-replica HTTP nonce deduplication for non-idempotent Tier-2 Connector endpoints, enforce it at an upstream API gateway/shared store or restrict that Connector host to a single active replica. See [Deploying Polyglot Applications](/deploy/polyglot).
+- **Bind address:** Keep the default `TPF_BIND_HOST=127.0.0.1` when the TLS reverse proxy runs as a co-located sidecar in the same pod or host. If the proxy runs in another container or host, set `TPF_BIND_HOST` to an internal interface reachable by the proxy and protect the proxy-to-host hop with TLS/mTLS (never forward signed requests over plaintext HTTP across a network).
+- **How to scale & nonce replay scope:** You can run multiple replicas of the PHP host behind your internal TLS terminator, keeping pure business function hosts separate from Tier-2 custom Connector hosts with distinct HMAC secrets. Note that the generated host's bounded nonce replay cache lives **in process memory per replica** — there is no built-in shared cross-replica HTTP nonce store. Cross-replica replay within the timestamp skew window is mitigated on the transport layer only when TLS/mTLS protects the **entire path** from the engine to the PHP host (either via a co-located loopback sidecar or TLS/mTLS on the proxy-to-host hop as well, preventing request capture in transit) and, for Tier-2 Command Connectors, by the engine-owned `CommandEffectStore` and idempotent provider submission via `$ctx->dispatchIdentity->providerIdempotencyKey`. If your threat model requires strict cross-replica HTTP nonce deduplication for non-idempotent Tier-2 Connector endpoints, enforce it at an upstream API gateway/shared store or restrict that Connector host to a single active replica. See [Deploying Polyglot Applications](/deploy/polyglot).

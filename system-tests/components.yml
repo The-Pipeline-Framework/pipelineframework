@@ -80,7 +80,10 @@
         "org.pipelineframework:tpf-deployment-target-cloud:jar",
         "org.pipelineframework:tpf-deployment-target-local:jar"
       ],
-      "consumerVersionProperties": {"runtime": "tpf.runtime.version"},
+      "consumerVersionProperties": {
+        "compiler": "tpf.compiler.version",
+        "runtime": "tpf.runtime.version"
+      },
       "suiteManifest": ".github/tpf-system-tests.json"
     },
     "connectors": {
