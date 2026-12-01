@@ -29,11 +29,14 @@ identity may be absent. These figures do not estimate the entire TPF population.
 
 Counts are rounded independently to tens. Weeks and distribution cells require at least
 20 contributing installations; a sparse cell suppresses the entire distribution. Feature
-percentages use the displayed rounded counts: nonzero bands divided by all known bands.
-Unknown values are excluded from that denominator. The rounded bands may not add up to
-the headline total. Application structure is shown in bands, without estimated averages.
+percentages use the displayed rounded counts: non-zero bands divided by all known bands.
+Unknown values are excluded from that denominator, so rounded bands may not sum to the
+headline total. Application structure is shown in bands, without estimated averages.
 
-The census observes eligible compiler builds and collects no runtime activity. Disable it with
-`TPF_CENSUS_ENABLED=false`. See the [census protocol and privacy runbook](https://github.com/The-Pipeline-Framework/pipelineframework-census/tree/dc320be0e7549abebf2912b46e0ea5c9a4642d5a/docs),
-the [observation schema](https://github.com/The-Pipeline-Framework/pipelineframework-census/blob/145b54754ca301127491a23519aaa94d5adae939/protocol/v1.schema.json),
+The census observes eligible compiler builds and collects no runtime activity. Opt out
+with `TPF_CENSUS_ENABLED=false`. Privacy and deletion requests go to
+`team@pipelineframework.org`. See the
+[build census documentation](/develop/pipeline-compilation/generated-artifacts#build-census),
+the [census protocol and privacy runbook](https://github.com/The-Pipeline-Framework/pipelineframework-census/tree/be29b3d3047d450c4302100a2ced5900e687a814/docs),
+the [observation schema](https://github.com/The-Pipeline-Framework/pipelineframework-census/blob/be29b3d3047d450c4302100a2ced5900e687a814/protocol/v1.schema.json),
 and the [public aggregate schema](/ecosystem/schema/public-usage-v1.json).
