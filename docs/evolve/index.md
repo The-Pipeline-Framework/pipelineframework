@@ -17,5 +17,4 @@ flowchart LR
 
 - [Polyglot applications assessment](/evolve/polyglot-applications-assessment)
 
-- [Build census release checklist](/evolve/build-census-release)
 - [Publishing ecosystem usage](/evolve/ecosystem-usage-publication)
