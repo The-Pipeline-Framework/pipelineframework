@@ -117,7 +117,7 @@ and current examples decide what remains necessary.
 
 ## Single execution engine and foreign hosts (polyglot and Spring Boot)
 
-Per ADR-0092 and ADR-0094, polyglot applications (Node/TypeScript, Python) and
+Per ADR-0092 and ADR-0094, polyglot applications (Node/TypeScript, Python, PHP) and
 non-Quarkus JVM frameworks (starting with Spring Boot via
 `org.pipelineframework:pipelineframework-spring-host-starter`) run behind **one
 canonical TPF execution engine**:
@@ -126,8 +126,10 @@ canonical TPF execution engine**:
   the standard execution engine with crash-safe disk-backed stores (`fsync` + atomic
   replace, zero JDK/Maven/Docker required for polyglot workflows).
 - **Production:** Quarkus + `QueueAsyncCoordinator` backed by DynamoDB stores, invoking
-  stateless remote Node/TypeScript, Python, and Spring Boot hosts over HTTPS (TLS + SNI)
-  with HMAC-SHA256 signing (`pipeline.polyglot.allow-loopback-http=false` by default).
+  stateless remote Node/TypeScript, Python, PHP 8.2+ Fiber, and Spring Boot hosts over HTTPS (TLS + SNI)
+  with HMAC-SHA256 signing (`pipeline.polyglot.allow-loopback-http=false` by default;
+  run PHP hosts as long-lived Fiber processes behind an internal TLS reverse proxy
+  rather than PHP-FPM so `MANY_TO_MANY` NDJSON streams flow unbuffered).
 - **Mixed-language/framework routing:** Route steps per host via
   `pipeline.polyglot.step-uris.<step-id>` using one canonical v3 `pipeline-contract.json`
   with zero user-authored Java domain classes required on the engine classpath.

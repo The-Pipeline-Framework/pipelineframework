@@ -53,7 +53,8 @@ bridge/offload; authored code should not create its own executor.
 
 All four cardinalities (`ONE_TO_ONE`, `ONE_TO_MANY`, `MANY_TO_ONE`, and full-duplex
 `MANY_TO_MANY`) apply identically to ADR-0092/ADR-0094 foreign hosts: TypeScript
-(`async function` / `async function*`), Python (`async def` / async generators), and
+(`async function` / `async function*`), Python (`def` / `Iterator` generators), PHP 8.2+
+(`final readonly` classes, `FunctionHandlers`, `Generator`), and
 Spring Boot (`@TpfFunction` on ordinary `@Service` beans supporting synchronous methods
 offloaded onto Reactor's bounded elastic scheduler, `Mono`, `Flux`, `CompletionStage`,
 `Stream`, and `Iterable`). Foreign hosts classify expected rejections vs retryable

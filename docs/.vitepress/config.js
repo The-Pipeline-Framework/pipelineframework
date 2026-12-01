@@ -164,13 +164,14 @@ const mainSidebar = [
             },
             {text: 'Public OpenAPI Contract', link: '/develop/openapi-contract'},
             {
-                text: 'Polyglot (Node/TS & Python)',
+                text: 'Polyglot (Node/TS, Python & PHP)',
                 link: '/develop/polyglot/',
                 collapsed: true,
                 items: [
                     {text: 'Overview', link: '/develop/polyglot/'},
                     {text: 'Node and TypeScript', link: '/develop/polyglot/typescript'},
                     {text: 'Python', link: '/develop/polyglot/python'},
+                    {text: 'PHP', link: '/develop/polyglot/php'},
                     {text: 'Local Dev and Testing', link: '/develop/polyglot/testing-and-local-dev'}
                 ]
             },

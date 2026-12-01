@@ -30,11 +30,17 @@ Or for Python:
 tpf generate --pipeline pipeline.yaml --lang python --out ./generated
 ```
 
+Or for PHP:
+
+```sh
+tpf generate --pipeline pipeline.yaml --lang php --out ./generated
+```
+
 `tpf generate` validates your canonical v3 schema, emits `META-INF/pipeline/pipeline-contract.json` and `polyglot-manifest.json`, and writes only the thin typed interfaces and host helper for your chosen language.
 
 ### Start the local execution engine (`tpf dev`)
 
-Start your TypeScript or Python host(s) with a shared HMAC secret, then launch `tpf dev` pointing at `pipeline.yaml`, your durable state directory, and foreign host URL(s):
+Start your TypeScript, Python, or PHP host(s) with a shared HMAC secret, then launch `tpf dev` pointing at `pipeline.yaml`, your durable state directory, and foreign host URL(s):
 
 ```sh
 export TPF_DEV_SECRET="local-dev-secret"
@@ -77,6 +83,6 @@ Remote deployments always require HTTPS with certificate and hostname validation
 
 Use three fast test layers matching your native toolchain:
 
-1. **Pure unit tests (TypeScript `node --test` / Python `pytest` or `unittest`):** call your handler functions directly with plain in-memory inputs. Verify domain logic, exact `bigint`/`Decimal` arithmetic, and `TpfBusinessRejectionError` / `TpfTransientError` cases in milliseconds.
-2. **Host boundary tests:** start `startAppHost(...)` on an ephemeral loopback port (`port: 0`), verify HMAC rejection (`401`) on unsigned requests, and exercise NDJSON streaming / full-duplex interleaving.
-3. **End-to-end engine tests with `tpf dev`:** run the real `tpf` binary against your live Node/Python hosts, submit an execution, optionally inject a `SIGKILL` across an Await or Command boundary, restart `tpf dev`, and assert final canonical output and effect counts.
+1. **Pure unit tests (TypeScript `node --test` / Python `pytest` or `unittest` / PHP `phpunit`):** call your handler functions directly with plain in-memory inputs. Verify domain logic, exact `bigint`/`Decimal`/decimal-string arithmetic, and business rejection or transient failure cases in milliseconds.
+2. **Host boundary tests:** start the generated host (`startAppHost(...)` in TypeScript, `start_app_host(...)` in Python, or `Host::start(...)` in PHP) on an ephemeral loopback port (`port: 0`), verify HMAC rejection (`401`) on unsigned requests, and exercise NDJSON streaming / full-duplex interleaving.
+3. **End-to-end engine tests with `tpf dev`:** run the real `tpf` binary against your live Node, Python, or PHP hosts, submit an execution, optionally inject a `SIGKILL` across an Await or Command boundary, restart `tpf dev`, and assert final canonical output and effect counts.
