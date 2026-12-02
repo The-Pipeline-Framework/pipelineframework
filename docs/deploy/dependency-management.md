@@ -70,12 +70,13 @@ When packaging on **OpenJDK 25** while preserving `<maven.compiler.release>21</m
 (Java 21 bytecode), you can opt into automated Project Leyden AOT cache generation per build
 without adding Maven profiles by passing
 `-Dquarkus.package.jar.aot.enabled=true -Dquarkus.package.jar.aot.type=aot -Dquarkus.package.jar.aot.phase=build`
-and starting from `target/quarkus-app` with `-XX:AOTMode=on -XX:AOTCache=app.aot -jar quarkus-run.jar`
-(or passing `-XX:AOTCache=target/quarkus-app/app.aot` when launching from the module root).
-Running with those AOT flags requires the same OpenJDK 25 runtime version used at build time; Java 21
-runtimes cannot load a JDK 25 AOT cache. Explicitly setting `aot.type=aot` and `aot.phase=build`
-ensures Quarkus produces a Leyden `app.aot` cache instead of falling back to `app-cds.jsa` when
-`aot.type=auto` inspects the Java 21 release target.
+and starting from `target/quarkus-app` with `-XX:AOTCache=app.aot -jar quarkus-run.jar`
+(or passing `-XX:AOTCache=target/quarkus-app/app.aot` when launching from the module root). The JVM
+defaults to `-XX:AOTMode=auto`, falling back cleanly if runtime flags diverge; add `-XX:AOTMode=on`
+only when you want fail-fast cache validation. Using an AOT cache requires the same OpenJDK 25
+runtime version used at build time; Java 21 runtimes cannot load a JDK 25 AOT cache. Explicitly
+setting `aot.type=aot` and `aot.phase=build` ensures Quarkus produces a Leyden `app.aot` cache
+instead of falling back to `app-cds.jsa` when `aot.type=auto` inspects the Java 21 release target.
 
 For the upstream changes, see the Quarkus migration guide for
 [4.0](https://github.com/quarkusio/quarkus/wiki/Migration-Guide-4.0) alongside the
