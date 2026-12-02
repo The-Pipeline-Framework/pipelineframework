@@ -93,7 +93,8 @@ flowchart LR
   `persistence-plugin` free of blocking `quarkus-hibernate-orm` transitive dependencies.
 - **Zero-surprise migration:** Keeping `ReactivePanachePersistenceProvider` as the default prevents
   silent breakage for existing JPA entity graphs that require cascades, while giving streaming
-  applications a one-line opt-in switch via `persistence.provider.class`.
+  applications an opt-in switch configured consistently via `persistence.provider.class` and
+  `-Apersistence.provider.class`.
 
 ## Consequences
 

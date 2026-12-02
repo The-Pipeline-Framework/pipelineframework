@@ -66,10 +66,13 @@ and timestamp columns and collection-set constraints. Quarkus `4.0.1` aligns on
 candidate releases (`hibernate-core:8.0.0.CR2` and `hibernate-reactive-core:5.1.0.CR3`);
 track upcoming Quarkus `4.0.x` patch releases for Hibernate Final alignment.
 
-When building on OpenJDK 24 or 25 while preserving `<maven.compiler.release>21</maven.compiler.release>`,
-you can opt into Project Leyden AOT caching per build without adding Maven profiles by passing
-`-Dquarkus.package.jar.aot.enabled=true` and starting the packaged `quarkus-app` with
-`-XX:AOTMode=on -XX:AOTCache=app.aot`.
+When packaging on **OpenJDK 25** while preserving `<maven.compiler.release>21</maven.compiler.release>`
+(Java 21 bytecode), you can opt into automated Project Leyden AOT cache generation per build
+without adding Maven profiles by passing
+`-Dquarkus.package.jar.aot.enabled=true -Dquarkus.package.jar.aot.type=aot -Dquarkus.package.jar.aot.phase=build`
+and starting the packaged `quarkus-app` with `-XX:AOTMode=on -XX:AOTCache=app.aot`.
+Explicitly setting `aot.type=aot` and `aot.phase=build` ensures Quarkus produces a Leyden `app.aot`
+cache instead of falling back to `app-cds.jsa` when `aot.type=auto` inspects the Java 21 release target.
 
 For the upstream changes, see the Quarkus migration guide for
 [4.0](https://github.com/quarkusio/quarkus/wiki/Migration-Guide-4.0) alongside the

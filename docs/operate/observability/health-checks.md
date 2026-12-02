@@ -80,10 +80,13 @@ sequenceDiagram
     Q->>Q: Close HTTP/gRPC, DB pools & broker clients
 ```
 
-Enable Quarkus's pre-shutdown delay and drain timeout in rolling deployments so load balancers observe `DOWN` on `/q/health/ready` before in-flight work finishes and connections close:
+Enable Quarkus's pre-shutdown delay at **build time** (so the pre-shutdown lifecycle hook is compiled into the artefact) and configure both the pre-shutdown delay window and drain timeout in rolling deployments so load balancers observe `DOWN` on `/q/health/ready` before in-flight work finishes and connections close:
 
 ```properties
+# Build-time property: must be set when building the deployable artefact
 quarkus.shutdown.delay-enabled=true
+# Runtime properties: set delay long enough for readiness polling and routing propagation
+quarkus.shutdown.delay=10S
 quarkus.shutdown.timeout=30S
 ```
 
