@@ -1,15 +1,15 @@
 ---
-title: Quarkus Data stateless sessions own the default reactive persistence plugin driver
-status: draft
+title: Opt-in Hibernate Reactive stateless persistence provider for the persistence plugin
+status: accepted
 ---
 
-# ADR-0095: Quarkus Data stateless sessions own the default reactive persistence plugin driver
+# ADR-0095: Opt-in Hibernate Reactive stateless persistence provider for the persistence plugin
 
 ## Context
 
 TPF's foundational persistence plugin records domain step outputs across configured aspect boundaries
-(typically `AFTER_STEP` side effects) without changing pipeline business semantics. On Quarkus 3.x,
-the default reactive driver (`ReactivePanachePersistenceProvider` / `PersistenceService` in
+(typically `AFTER_STEP` side effects) without changing pipeline business semantics. Its default
+reactive driver (`ReactivePanachePersistenceProvider` / `PersistenceService` in
 `pipelineframework-runtime`) relies on a managed Hibernate Reactive `Mutiny.Session` backed by
 Vert.x duplicated contexts and `VertxContextSafetyToggle`.
 
@@ -17,43 +17,50 @@ In high-throughput streaming pipelines (`ONE_TO_MANY` and `MANY_TO_MANY`), a man
 context adds overhead that the persistence aspect rarely needs:
 
 1. Every persisted step output is tracked in a first-level session cache for dirty-checking and
-   lazy-loading proxies, even though TPF persistence side effects write immutable snapshots.
-2. Managed session lifecycle rules require explicit Vert.x context hopping and safety toggles across
-   reactive boundaries, creating fragile coupling to Vert.x context internals during the Vert.x 5
-   upgrade.
-3. Quarkus 4 introduces **Quarkus Data** (`quarkus-data-hibernate`) alongside Hibernate ORM 8,
-   Jakarta Persistence 4.0, and Jakarta Data 1.1, exposing four explicit execution modes including
-   injectable **Stateless Reactive** sessions (`Mutiny.StatelessSession`) with reactive
-   `@Transactional` support and build-time validated Jakarta Data repositories.
+   lazy-loading proxies, even though TPF persistence side effects typically write self-contained
+   snapshots.
+2. Keeping `ReactivePanachePersistenceProvider` as the default preserves full backwards
+   compatibility for existing applications whose entities rely on JPA `CascadeType` or managed
+   session behaviour, while applications persisting flat or self-contained snapshots benefit from
+   an explicit stateless reactive provider.
+3. On Quarkus 4, `quarkus-hibernate-reactive` ships Hibernate Reactive 5 (`5.1.0.CR3` in Quarkus
+   `4.0.1`) with native `Mutiny.SessionFactory.withStatelessTransaction` and
+   `Mutiny.StatelessSession` support directly on the reactive persistence stack, avoiding any need
+   to pull blocking `quarkus-hibernate-orm` / `quarkus-data-hibernate` runtime dependencies into
+   `persistence-plugin`.
 
 At the same time, [ADR-0008](./0008-separate-state-and-replay-authorities.md) keeps aspect
 persistence distinct from durable control-plane stores (Command effects, Query capture, Await state,
 and execution state), and existing applications whose entities depend on JPA cascade graphs or
-dirty-checking still need an explicit managed-session path.
+dirty-checking continue to use the default managed-session path.
 
 ## Decision
 
-The Quarkus 4 foundational persistence plugin in `pipelineframework-runtime` adopts **Quarkus Data
-`Mutiny.StatelessSession`** as the primary stateless reactive persistence driver, while retaining
-an explicit managed Hibernate Reactive provider behind the existing provider selection contract.
+The Quarkus 4 foundational persistence plugin in `pipelineframework-runtime` provides an opt-in
+**stateless reactive persistence provider** (`StatelessReactivePersistenceProvider`) backed directly
+by Hibernate Reactive 5 `Mutiny.SessionFactory.withStatelessTransaction` /
+`Mutiny.StatelessSession`, while retaining `ReactivePanachePersistenceProvider` as the default when
+unconfigured.
 
 ```mermaid
 flowchart LR
     STEP["Pipeline Step Output\n(AFTER_STEP persistence aspect)"] --> SEL{"persistence.provider.class\n(-Apersistence.provider.class)"}
-    SEL -->|"Default (Quarkus 4)"| STATELESS["Quarkus Data Stateless Driver\n(Mutiny.StatelessSession)\nNo 1st-level cache or dirty-checking"]
-    SEL -->|"Explicit Managed Opt-In"| MANAGED["Managed Hibernate Reactive Driver\n(Mutiny.Session)\nJPA cascade and dirty-checking"]
+    SEL -->|"Default (Unconfigured)"| MANAGED["Managed Hibernate Reactive Driver\n(ReactivePanachePersistenceProvider)\nJPA cascade and dirty-checking"]
+    SEL -->|"Explicit Stateless Opt-In"| STATELESS["Stateless Hibernate Reactive Driver\n(StatelessReactivePersistenceProvider)\nMutiny.StatelessSession, no 1st-level cache"]
     STATELESS --> DB[("Relational Database\n(PostgreSQL 14+)")]
     MANAGED --> DB
 ```
 
-### 1. Explicit stateless semantics for aspect persistence
+### 1. Explicit stateless semantics without pulling blocking ORM dependencies
 
-- The stateless reactive driver uses `Mutiny.StatelessSession` via `quarkus-data-hibernate` to write
-  domain records directly without first-level cache retention, automatic dirty-checking, or
-  implicit JPA relationship cascades.
+- `StatelessReactivePersistenceProvider` resolves `Mutiny.SessionFactory` lazily from Quarkus ArC
+  and executes writes inside `sessionFactory.withStatelessTransaction(session -> session.upsert(entity))`
+  on a duplicated Vert.x context without first-level cache retention, dirty-checking, or implicit
+  JPA relationship cascades.
+- `persistence-plugin` stays strictly reactive and does not pull blocking `quarkus-hibernate-orm`
+  into reactive-only service modules.
 - Failure rollback, duplicate/conflict surfacing, and transaction boundaries remain explicit and
-  reactive (`@Transactional` / `Mutiny.StatelessSession` transaction scope) without blocking Vert.x
-  event-loop threads.
+  reactive without blocking Vert.x event-loop threads.
 - This decision governs the foundational persistence plugin only. Durable control-plane stores
   ([ADR-0018](./0018-command-effects-use-immutable-durable-revisions.md),
   [ADR-0020](./0020-query-capture-uses-immutable-durable-observation-revisions.md),
@@ -65,42 +72,37 @@ flowchart LR
 
 ### 2. Dual-surface provider selection stays unchanged
 
-- Applications continue to select the active persistence provider through both aligned surfaces:
-  - runtime configuration: `persistence.provider.class`
-  - build-time compiler option: `-Apersistence.provider.class=<fqcn>`
-- Applications whose persisted entities rely on JPA `CascadeType`, lazy-loaded associations, or
-  managed dirty-checking opt into the managed Hibernate Reactive provider explicitly rather than
-  expecting stateless sessions to emulate managed cascades.
+- Applications select the active persistence provider through both aligned surfaces:
+  - runtime configuration: `persistence.provider.class=org.pipelineframework.plugin.persistence.provider.StatelessReactivePersistenceProvider`
+  - build-time compiler option: `-Apersistence.provider.class=org.pipelineframework.plugin.persistence.provider.StatelessReactivePersistenceProvider`
+- Applications that do not set `persistence.provider.class` continue to resolve the default
+  `ReactivePanachePersistenceProvider` with full JPA cascade and managed-session semantics.
 
-### 3. Acceptance gate before promoting from `draft` to `accepted`
+### 3. Upstream Hibernate Final tracking
 
-- Promotion to `accepted` requires Wave 3 integration evidence in `pipelineframework-runtime`
-  verifying `ONE_TO_MANY` bulk streaming inserts, transaction rollback on step failure, conflict
-  handling, schema DDL stability under Hibernate ORM 8, and clean managed-provider opt-in fallback.
 - Because `quarkus-bom:4.0.1` ships pre-Final Hibernate CR artefacts (`hibernate-core:8.0.0.CR2` and
-  `hibernate-reactive-core:5.1.0.CR3`), production promotion also tracks upstream Hibernate ORM 8 /
-  Hibernate Reactive 5.1 Final alignment in a subsequent Quarkus `4.0.x` patch release.
+  `hibernate-reactive-core:5.1.0.CR3`), TPF tracks upstream Hibernate ORM 8 / Hibernate Reactive 5.1
+  Final alignment in a subsequent Quarkus `4.0.x` patch release.
 
 ## Rationale
 
 - **Natural match for immutable pipeline persistence:** Persisting step outputs in an `AFTER_STEP`
   aspect is an append/upsert-style projection, not an ORM unit-of-work graph mutation. Removing
   first-level cache retention prevents unbounded session memory growth during `ONE_TO_MANY` streams.
-- **Reduced Vert.x coupling:** Eliminating managed session context-hopping simplifies the Vert.x 5
-  runtime surface alongside the `ExecutionContextCarrier` consolidation.
-- **Build-time contract alignment:** Quarkus Data and Jakarta Data 1.1 validate repository queries
-  at build time, matching TPF's core invariant of surfacing contract failures before deployment.
-- **Safe migration path:** Preserving the managed provider behind `persistence.provider.class`
-  prevents silent breakage for existing JPA entity graphs that require cascades.
+- **No blocking ORM creep:** Using `Mutiny.SessionFactory.withStatelessTransaction` directly keeps
+  `persistence-plugin` free of blocking `quarkus-hibernate-orm` transitive dependencies.
+- **Zero-surprise migration:** Keeping `ReactivePanachePersistenceProvider` as the default prevents
+  silent breakage for existing JPA entity graphs that require cascades, while giving streaming
+  applications a one-line opt-in switch via `persistence.provider.class`.
 
 ## Consequences
 
-- **`pipelineframework-runtime`:** Implements the `quarkus-data-hibernate` `Mutiny.StatelessSession`
-  persistence provider alongside the retained managed provider, plus integration tests covering
-  high-volume streaming writes, rollback, conflict surfacing, and provider switching.
-- **`pipelineframework`:** Updates [Using plugins](/develop/using-plugins) and
-  [Quarkus 4.0 migration](/evolve/quarkus-4.0-migration) once Wave 3 lands and this ADR advances
-  from `draft` to `accepted`.
+- **`pipelineframework-runtime`:** Ships `StatelessReactivePersistenceProvider` alongside
+  `ReactivePanachePersistenceProvider` in `persistence-plugin`, verified by
+  `StatelessReactivePersistenceProviderTest` covering entity validation, stateless transaction
+  upsert, rollback/conflict propagation, and dual-surface provider selection.
+- **`pipelineframework`:** Documents provider selection in [Using plugins](/develop/using-plugins)
+  and records migration evidence in [Quarkus 4.0 migration](/evolve/quarkus-4.0-migration).
 - **Applications & reference implementations:** Applications persisting flat or self-contained
-  records benefit from lower memory overhead automatically on Quarkus 4; applications relying on JPA
-  cascades must configure the managed provider explicitly or make child writes explicit.
+  records can opt in via `persistence.provider.class` / `-Apersistence.provider.class`; existing
+  applications relying on JPA cascades retain unchanged default behaviour.

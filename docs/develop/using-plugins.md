@@ -52,6 +52,24 @@ It then inserts them at the configured aspect position.
 If you want plugin-server artifacts generated in a dedicated module, add a marker class annotated with `@PipelinePlugin("name")` in that module.
 That scopes plugin-server generation there and avoids leaking plugin implementation dependencies into regular service modules.
 
+## Selecting a persistence provider
+
+The foundational `persistence-plugin` defaults to `ReactivePanachePersistenceProvider`, which uses a managed Hibernate Reactive `Mutiny.Session` and preserves JPA cascade behaviour.
+
+For high-throughput streaming pipelines (`ONE_TO_MANY` and `MANY_TO_MANY`) persisting self-contained entity snapshots without JPA cascades or first-level cache accumulation, you can opt into `StatelessReactivePersistenceProvider` (backed by Hibernate Reactive `Mutiny.StatelessSession`, see [ADR-0095](/decisions/0095-quarkus-data-stateless-persistence-driver)). Keep both runtime and build-time configuration aligned:
+
+- Runtime property (`application.properties`):
+
+  ```properties
+  persistence.provider.class=org.pipelineframework.plugin.persistence.provider.StatelessReactivePersistenceProvider
+  ```
+
+- Build-time annotation processor option (`maven-compiler-plugin`):
+
+  ```text
+  -Apersistence.provider.class=org.pipelineframework.plugin.persistence.provider.StatelessReactivePersistenceProvider
+  ```
+
 ## Example
 
 Without aspect:

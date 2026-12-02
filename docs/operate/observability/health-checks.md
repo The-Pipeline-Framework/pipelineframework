@@ -59,6 +59,36 @@ public class PaymentProviderHealthCheck implements HealthCheck {
 }
 ```
 
+## Graceful Shutdown and Readiness Drain
+
+On Quarkus 4, TPF integrates with Quarkus's graceful shutdown lifecycle (`ShutdownDelayInitiatedEvent` and `ShutdownListenerBuildItem`) via `PipelineShutdownCoordinator` and `PipelineShutdownListener`:
+
+```mermaid
+sequenceDiagram
+    participant K8s as Orchestrator / SIGTERM
+    participant Q as Quarkus 4 Shutdown
+    participant SC as PipelineShutdownCoordinator
+    participant Ready as /q/health/ready
+    participant Loops as Pollers & Admissions
+
+    K8s->>Q: SIGTERM
+    Q->>SC: ShutdownDelayInitiatedEvent / preShutdown
+    SC->>Ready: Report DOWN (state=DRAINING)
+    SC->>Loops: Stop SQS/Kafka/sweep polling & reject new admissions
+    SC->>SC: Await tracked in-flight executions up to quarkus.shutdown.timeout
+    SC-->>Q: Drain complete
+    Q->>Q: Close HTTP/gRPC, DB pools & broker clients
+```
+
+Enable Quarkus's pre-shutdown delay and drain timeout in rolling deployments so load balancers observe `DOWN` on `/q/health/ready` before in-flight work finishes and connections close:
+
+```properties
+quarkus.shutdown.delay-enabled=true
+quarkus.shutdown.timeout=30S
+```
+
+While draining, `PipelineReadinessCheck` reports `DOWN` with `state=DRAINING` and the current `inFlight` count, `QueueAsyncSweepLoopHost`, `KafkaAwaitCompletionConsumer`, and SQS pollers stop pulling new work, and `PipelineExecutionService` rejects new execution admissions while letting already-admitted in-flight executions complete.
+
 ## Design Notes
 
 1. Keep checks fast.

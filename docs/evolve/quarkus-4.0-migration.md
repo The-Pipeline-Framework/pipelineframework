@@ -1,42 +1,46 @@
 # Quarkus 4.0 migration
 
-This page tracks the coordinated cross-repository migration from Quarkus `3.39.2` to Quarkus `4.0.x`
-on branch `codex/quarkus-4.0`, keeping **Java 21** as the compilation baseline across all TPF
-artefacts while delivering Phase 1 high-value Quarkus 4 runtime upgrades.
+This page records the coordinated cross-repository migration from Quarkus `3.39.2` to Quarkus `4.0.1`
+on shared compatibility-set branch `codex/quarkus-4.0`, keeping **Java 21** (`major version: 65`) as
+the compilation baseline across TPF library, compiler, runtime, connector, Block, and example
+artefacts (while `pipelineframework-cli` continues to target Java 25) and delivering Phase 1
+Quarkus 4 runtime upgrades.
 
 ## Cross-repository cutover sequence
 
 ```mermaid
 flowchart TD
-    W1["Wave 1: pipelineframework-contracts\n(Verified on codex/quarkus-4.0)\nJackson 3.1.8 + ADR-0042 golden tests"] --> W2["Wave 2: pipelineframework-compiler\n(Verified on codex/quarkus-4.0)\nJackson 3.1.8 codegen + zero Jackson 2"]
-    W1 --> W3["Wave 3: pipelineframework-runtime\n(Companion Repo Handoff)\nQuarkus 4.0.1 + Vert.x 5 + ADR-0048 gRPC +\nADR-0095 Quarkus Data + Graceful Shutdown"]
+    W1["Wave 1: pipelineframework-contracts (#74)\nJackson 3.1.8 + Protobuf 4.35.1 + ADR-0042 golden tests"] --> W2["Wave 2: pipelineframework-compiler (#83)\nJackson 3.1.8 codegen + zero Jackson 2"]
+    W1 --> W3["Wave 3: pipelineframework-runtime (#156)\nQuarkus 4.0.1 + Vert.x 5 + Spring Boot 4.1.2 +\nADR-0095 Stateless Persistence + Graceful Shutdown"]
     W2 --> W3
-    W3 --> W4["Wave 4: connectors / blocks / expansions\n(Companion Repo Handoff)\nHibernate 8 ADR-0022 + Jackson 3 connectors"]
-    W4 --> W5["Wave 5: pipelineframework\n(BOM + transport-completeness-tests + user docs)"]
-    W5 --> W6["Wave 6: pipelineframework-examples + RIs\n(Quarkus 4.0 + TLS Registry/Dev CA +\nBounded Leyden AOT probe)"]
+    W3 --> W4A["Wave 4: pipelineframework-connectors (#66)\nHibernate 8 / HR 5 + Vert.x 5 Pool +\nLangChain4j 2.0 + mcp-json-jackson3"]
+    W4A --> W4B["Wave 4: pipelineframework-blocks (#26)\nCDI 5.0 + Jackson 3.1.8"]
+    W4A --> W4C["Wave 4: pipelineframework-cli (#35)\nJackson 3.1.8 + native reachability (JDK 25)"]
+    W4B --> W4D["Wave 4: pipelineframework-expansions\nVerified green (no code changes)"]
+    W4C --> W5["Wave 5: pipelineframework (#1142)\nBOM + transport-completeness-tests + ADR-0095 + docs"]
+    W4D --> W5
+    W5 --> W6["Wave 6: pipelineframework-examples (#75)\nQuarkus 4.0.1 + TLS Registry +\nBounded Leyden AOT probe (JDK 25)"]
 ```
 
 ## Verified `quarkus-bom:4.0.1` dependency baseline
 
-Resolved directly from Maven Central (`io.quarkus.platform:quarkus-bom:4.0.1`):
+Resolved directly from Maven Central (`io.quarkus.platform:quarkus-bom:4.0.1` and companion releases):
 
-| Component | Coordinate | Version in `4.0.1` | Notes |
+| Component | Coordinate | Version | Notes |
 | :--- | :--- | :--- | :--- |
 | Quarkus platform BOM | `io.quarkus.platform:quarkus-bom` | `4.0.1` | Java 21 minimum baseline |
-| Jackson 3 core / databind | `tools.jackson.core:jackson-core`, `jackson-databind` | `3.1.8` | Replaces `com.fasterxml.jackson.core` databind/core; `Jdk8Module` built in |
+| Quarkus Amazon Services BOM | `io.quarkus.platform:quarkus-amazon-services-bom` | `4.0.1` | Aligned with `quarkus-bom:4.0.1` |
+| Jackson 3 core / databind / YAML | `tools.jackson.core:jackson-{core,databind}`, `jackson-dataformat-yaml` | `3.1.8` | Replaces `com.fasterxml.jackson.core` databind/core; `Jdk8Module` and `JavaTimeModule` built in |
 | Jackson annotations | `com.fasterxml.jackson.core:jackson-annotations` | `2.21` | Retains `com.fasterxml.jackson.annotation.*` package |
 | CDI 5.0 | `jakarta.cdi:jakarta.cdi-api` | `5.0.0` | Relocated from `jakarta.enterprise:jakarta.enterprise.cdi-api` |
-| Vert.x 5 | `io.vertx:vertx-core` | `5.2.3` | Callbacks removed (`Future`-only); pure Vert.x gRPC stack |
+| Vert.x 5 | `io.vertx:vertx-core` | `5.2.3` | Callbacks removed (`Future`-only); `ContextLocal` SPI; native Vert.x gRPC stack; `PgPool` removed in favour of `Pool` / `PgBuilder` |
 | Protobuf | `com.google.protobuf:protobuf-java`, `protobuf-java-util` | `4.35.1` | Aligned in `contracts` and `compiler` |
-| Quarkus Data | `io.quarkus:quarkus-data-hibernate` | `4.0.1` | Target for [ADR-0095](/decisions/0095-quarkus-data-stateless-persistence-driver) |
-| Hibernate ORM / Reactive | `hibernate-core`, `hibernate-reactive-core` | `8.0.0.CR2` / `5.1.0.CR3` | Pre-Final CR artefacts in `4.0.1`; track Final release before production promotion |
+| Hibernate ORM / Reactive | `hibernate-core`, `hibernate-reactive-core` | `8.0.0.CR2` / `5.1.0.CR3` | Pre-Final CR artefacts in `4.0.1`; track Final release in upcoming Quarkus `4.0.x` patch |
+| LangChain4j / Quarkus LangChain4j | `dev.langchain4j:langchain4j`, `io.quarkiverse.langchain4j:quarkus-langchain4j-*` | `1.24.0` / `2.0.0` | Official Quarkus 4 / Jackson 3 release |
+| MCP Java SDK Jackson 3 | `io.modelcontextprotocol.sdk:mcp-json-jackson3` | `2.0.1` | Replaces `mcp-json-jackson2` across `mcp-connector`, importer plugin, and QuickBooks host |
+| Spring Boot (Foreign Host) | `org.springframework.boot:spring-boot-starter-webflux` | `4.1.2` | Jackson 3 aligned; zero Quarkus/Vert.x/Mutiny/CDI leakage |
 
-## Jackson 3 behavioural flips pinned for ADR-0042
-
-Capturing golden baseline vectors from `PipelineJson` on `pipelineframework-contracts@37a277a`
-(Jackson `2.22.2`) exposed three silent Jackson 3 default shifts that must remain explicitly pinned
-to protect [ADR-0042](/decisions/0042-shared-canonical-pipeline-serialization) wire and fingerprint
-compatibility:
+## Jackson 3 behavioural shifts pinned for ADR-0042 and HTTP boundaries
 
 1. **`DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES`**: Jackson 3 defaults to `false` (was
    `true`). `PipelineJson` explicitly enables `FAIL_ON_UNKNOWN_PROPERTIES` so unknown contract
@@ -46,119 +50,68 @@ compatibility:
    `PipelineIdlSnapshotWriter` explicitly disable alphabetical sorting so emitted JSON preserves
    declaration order and retained fingerprints.
 3. **`DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES`**: Jackson 3 defaults to `true` (was
-   `false`). `PipelineJson`, `PipelineJavaDomainGenerator`, and `PipelineIdlSnapshotWriter`
-   explicitly disable `FAIL_ON_NULL_FOR_PRIMITIVES` so historical JSON snapshots that omit newer
-   primitive fields (such as `boolean repeated` in older `pipeline.idl.json` files) continue to
-   deserialise cleanly with their Java primitive defaults.
+   `false`). `PipelineJson` disables it for historical JSON snapshots; hosted control-plane HTTP
+   request DTOs (`HostedExecutionSubmitRequest`, `HostedExecutionRedriveRequest`, and
+   `HostedExecutionAdmissionResource.Request`) accept boxed `Boolean` via `@JsonCreator` / record
+   fields so callers omitting optional boolean flags continue to work under Quarkus REST's default
+   strict `JsonMapper`.
+4. **`TreeBuildingGenerator.writeBinary` (`byte[]` tree equality)**: Jackson `3.1.8` emits
+   `POJONode(byte[])` instead of `BinaryNode` during `valueToTree`, breaking `JsonNode.equals()`.
+   `PipelineJson` registers `ByteArrayTreeSafeSerializer` to emit `BinaryNode` when writing into a
+   `TreeBuildingGenerator`, preserving byte-array value equality across await and command codecs.
+5. **Unchecked `tools.jackson.core.JacksonException` and strict `JsonNode.asString()`**: Jackson 3
+   throws unchecked `JacksonException` instead of checked `IOException`, and `JsonNode.asString()`
+   throws on container/missing nodes unless a default (`asString("")`) is supplied.
 
-## Validation record — Waves 1 and 2 (verified)
+## Coordinated pull requests and verification record (`codex/quarkus-4.0`)
 
-### Wave 1: `pipelineframework-contracts` (`codex/quarkus-4.0`, base `37a277a`)
+| Wave | Repository | PR / Commit | Build & Test Evidence |
+| :--- | :--- | :--- | :--- |
+| **Wave 1** | `pipelineframework-contracts` | PR #74 (`0279de1`) | Java 21: 10/10 modules `install` PASS; `polyglot-v0` (254 Java / 247 Node / 247 Python / 36 mutation checks) & `polyglot-policy-v1` (55×3 + 42 mutation checks) PASS; `ByteArrayTreeSafeSerializer` regression test PASS; `major version: 65` |
+| **Wave 2** | `pipelineframework-compiler` | PR #83 (`e60bfe4`) | Java 21 (merged with `origin/main` PHP 8.2+ target `b7de642`): `install` PASS (1,010+ tests, 0 failures/errors); zero Jackson 2 `core`/`databind`; `major version: 65` |
+| **Wave 3** | `pipelineframework-runtime` | PR #156 (`0f3bd4a`) | Java 21: all 16 modules PASS — **3,248 Surefire tests** (475 suites, 0 fail/err, 3 skipped) + **163 Failsafe LocalStack ITs** (23 suites) + all `release-maven-plugin` Invoker ITs on Quarkus `4.0.1` + 10/10 Node & Python publication contract tests; `spring-host-starter` clean on Spring Boot `4.1.2`; `major version: 65` |
+| **Wave 4** | `pipelineframework-connectors` | PR #66 (`8f56e09`) | Java 21: all modules PASS — **418 Surefire tests** (69 suites) + **11 Failsafe ITs** (3 suites: `HibernateReactiveQueryConnectorIT` 9 tests on HR `5.1.0.CR3`, `PgVectorConnectorIT` on Vert.x 5 `Pool` + pgvector PG17); `mcp-connector` verified on `mcp-json-jackson3:2.0.1` with zero `mcp-json-jackson2`; `major version: 65` |
+| **Wave 4** | `pipelineframework-blocks` | PR #26 (`ec39a13`) | Java 21: all modules PASS — **36 Surefire tests** (7 suites, 0 fail/err/skip) |
+| **Wave 4** | `pipelineframework-cli` | PR #35 (`97b8ced`) | OpenJDK 25: all 6 modules + shaded JAR & distribution `.zip`/`.tar.gz` PASS — **62 Surefire tests** (13 suites, 0 fail/err/skip), including `NativeReachabilityMetadataTest` updated for Jackson 3 |
+| **Wave 4** | `pipelineframework-expansions` | Verified (no diff) | Java 21: `install` PASS against staged Waves 1–4 with zero source changes required |
+| **Wave 5** | `pipelineframework` | PR #1142 | Java 21: `pipelineframework-bom` + `transport-completeness-tests` (**14 tests**, 4 suites, 0 fail/err) PASS; ADR-0095 promoted to `accepted`; VitePress `npm test` (42/42) & `npm run build` PASS |
+| **Wave 6** | `pipelineframework-examples` | PR #75 (`d6a54ab`) | Java 21: all example & proof modules PASS — **113 Surefire tests** (44 suites, 1 skipped) + **38 Failsafe ITs** (19 suites) + 10/10 `restaurant-approval/self-host` Python tests; TLS Registry (`VO-09`) verified across all 5 Restaurant Approval services; Project Leyden AOT (`VO-10`) verified on OpenJDK `25.0.4.1` |
 
-- **Scope completed:**
-  - Updated root `pom.xml` dependency management to `tools.jackson.core:jackson-core:3.1.8`,
-    `tools.jackson.core:jackson-databind:3.1.8`, `com.fasterxml.jackson.core:jackson-annotations:2.21`,
-    and `protobuf-java` / `protobuf-java-util` `4.35.1`; removed `jackson-datatype-jdk8`.
-  - Migrated `PipelineJson` to immutable `JsonMapper` (`mapper()` returns the canonical immutable
-    mapper; `rebuild()` provides a pre-configured `JsonMapper.Builder`), migrated
-    `CanonicalFieldJsonModule` to Jackson 3 `ValueSerializer` / `ValueDeserializer` /
-    `SerializationContext` / `DatabindException`, and migrated `ProviderSchemaFragment` to
-    `tools.jackson.core.json.JsonFactory` with `ObjectReadContext.empty()`.
-  - Extended Maven Enforcer banned-dependency rules across `api`, `semantic-model`, `runtime-api`,
-    `runtime-core`, `runtime-protocol`, `runtime-spi`, `dsl`, and `representation-provider-api` plus
-    `RuntimeCoreDependencyGuardTest` and `RuntimeSpiDependencyGuardTest` to forbid both
-    `com.fasterxml.jackson.*` and `tools.jackson.*` leakage.
-  - Added `PipelineJsonGoldenCompatibilityTest` locking exact Jackson `2.22.2` golden wire output
-    and feature flags, and updated `conformance/polyglot-v0/java/PolyglotProbeConsumer.java` and
-    `conformance/polyglot-policy-v1/java/PolicyConsumer.java` to Jackson 3.
-- **Commands executed (Java `21.0.9`):**
-  - `./mvnw -B clean install -Dgpg.skip -Dmaven.repo.local="$PWD/.m2/repository"` — **BUILD SUCCESS** across all 10 modules (including 212 DSL tests, 130 runtime-spi tests, and all `runtime-serialization` golden and contract tests).
-  - `python3 conformance/polyglot-v0/run.py --skip-build` — **PASS** (`java`: 254 checks, `node`: 247, `python`: 247, 36 mutation checks).
-  - `python3 conformance/polyglot-policy-v1/run.py --skip-build` — **PASS** (`java`: 55 cases, `node`: 55, `python`: 55, 42 mutation checks).
-  - `javap -v` on `PipelineJson.class` confirmed bytecode `major version: 65` (Java 21).
+## Slice 1D (`VO-10`) Project Leyden AOT benchmark results
 
-### Wave 2: `pipelineframework-compiler` (`codex/quarkus-4.0`, base `41ea84e`)
+Executed without Maven profiles on **OpenJDK `25.0.4.1`** over **Java 21 compiled bytecode**
+(`javap -v` confirmed `major version: 65`, `minor version: 0` on both apps) using
+`-Dquarkus.package.jar.aot.enabled=true -Dquarkus.package.jar.aot.type=aot -Dquarkus.package.jar.aot.phase=build`
+and booted with `-XX:AOTMode=on -XX:AOTCache=app.aot`:
 
-- **Scope completed:**
-  - Updated `pom.xml` to `tools.jackson.core:jackson-databind:3.1.8` and `protobuf-java:4.35.1`;
-    removed `jackson-datatype-jdk8`.
-  - Migrated compiler internals (`CanonicalSchemaJson`, `PipelineJavaDomainGenerator`,
-    `ExternalStepHostContractRenderer`, `PipelineIdlSnapshotWriter`) and generated-code renderers
-    (`AbstractFunctionHandlerRenderer`, `AwsDurableInputDecoderRenderer`,
-    `CanonicalRecordTransportRenderer`, `CheckpointSubscriptionHandlerRenderer`,
-    `ExternalAdapterRenderer`, `GcpOrchestratorRenderer`) to `tools.jackson.*` (keeping
-    `@com.fasterxml.jackson.annotation.JsonInclude` / `@JsonProperty` in the shared annotations
-    package and moving `@JsonSerialize` / `@JsonDeserialize` to `tools.jackson.databind.annotation`).
-  - Replaced generated `new ObjectMapper()` calls in GCP function handlers with
-    `JsonMapper.builder().build()`, and migrated `AwsDurableInputDecoderRenderer` from
-    `JsonProcessingException` to `tools.jackson.core.JacksonException`.
-  - Spring host-parity renderers were already retired on `origin/main` per
-    [ADR-0094](/decisions/0094-non-quarkus-jvm-frameworks-use-foreign-function-host).
-- **Commands executed (Java `21.0.9`, staged against Wave 1 contracts):**
-  - `./mvnw -B clean verify -Dgpg.skip -Dmaven.repo.local="$PWD/.m2/repository"` — **BUILD SUCCESS**: `Tests run: 1010, Failures: 0, Errors: 0, Skipped: 4` (including runtime javac compilation of generated DTOs and mappers in `CanonicalRestPresenceMatrixTest`, `CanonicalOptionalPayloadReferenceTransportTest`, `CanonicalUnionRestRendererTest`, `CanonicalRecordTransportRendererTest`, and `CanonicalRestClientBoundaryTest`).
-  - `./mvnw -B dependency:tree -Dmaven.repo.local="$PWD/.m2/repository"` — confirmed **zero** Jackson 2 `jackson-core` or `jackson-databind` artefacts on the compile or test classpath (`jackson-annotations:2.21` + `tools.jackson.core:jackson-databind:3.1.8` / `jackson-core:3.1.8` only).
-  - `javap -v` on `CanonicalSchemaJson.class` confirmed bytecode `major version: 65` (Java 21).
+| Application | Cache Size | Baseline Cold Start (4-run median) | Leyden AOT Cold Start (4-run median) | Speedup | `-Xlog:aot` Verification |
+| :--- | ---: | ---: | ---: | ---: | :--- |
+| `stdio-object-demo` (Picocli CLI, `--help`) | 44 MB | `1,671.8 ms` | `1,282.6 ms` | **1.30× (-23.3%)** | `Opened AOT cache app.aot.`, `Using AOT-linked classes: true` |
+| `restaurant-approval/monolith-svc` (HTTPS TLS Registry + gRPC) | 44 MB | `1,424.0 ms` Quarkus (`1,529.7 ms` wall) | `1,000.0 ms` Quarkus (`1,082.1 ms` wall) | **1.42× (-29.8% Quarkus / -29.3% wall)** | `Opened AOT cache app.aot.`, `Using AOT-linked classes: true` |
 
-## Companion-repository handoff specification (Waves 3–6, pending)
-
-The remaining waves span standalone repositories outside the current active workspace and must use
-the same coordinated branch name (`codex/quarkus-4.0`) for cross-repository compatibility intake:
-
-1. **Wave 3 — `pipelineframework-runtime` (Phase 0 + Slices 1A & 1B):**
-   - Bump `quarkus-bom` and `quarkus-amazon-services-bom` to `4.0.1` and CDI API to
-     `jakarta.cdi:jakarta.cdi-api:5.0.0`.
-   - Migrate runtime and deployment Jackson usages (including `CheckpointSubscriptionHandler`,
-     codecs, and `JsonMapperBuilderCustomizer`) to `tools.jackson.*`.
-   - Consolidate Vert.x context holders (`PipelineContextHolder`, `PipelineCacheStatusHolder`,
-     `TransportDispatchMetadataHolder`, `AwaitExecutionContextHolder`) behind one Quarkus
-     `ExecutionContextCarrier` built on Vert.x 5 `ContextLocal`, removing legacy callback usage.
-   - Verify [ADR-0048](/decisions/0048-quarkus-hosts-generated-grpc-adapters) generated gRPC/Mutiny
-     adapters on Quarkus 4's native Vert.x gRPC stack (removing any legacy Netty `grpc-java` hooks).
-   - **Slice 1A ([ADR-0095](/decisions/0095-quarkus-data-stateless-persistence-driver)):** Implement
-     the `quarkus-data-hibernate` `Mutiny.StatelessSession` persistence provider alongside the
-     retained managed provider, validate Hibernate ORM 8 schema DDL equivalence, and verify
-     `persistence.provider.class` / `-Apersistence.provider.class` selection.
-   - **Slice 1B (Graceful Shutdown):** Integrate `PipelineExecutionService`,
-     `QueueAsyncCoordinator`, transition-worker pollers, `tpf.step.inflight`, and Kafka
-     Await/Checkpoint channels with `quarkus.shutdown.delay-enabled` and `quarkus.shutdown.timeout`
-     so rolling deployments drain active work cleanly before DB, gRPC, or broker teardown.
-   - Pin `quarkus.otel.traces.sampler=always_on` in tracing conformance tests so Quarkus 4's new
-     10% default sampling rate does not mask missing spans.
-2. **Wave 4 — `pipelineframework-connectors`, `pipelineframework-blocks`, `pipelineframework-expansions`:**
-   - Recompile against Waves 1–3 on Quarkus `4.0.1` + Jackson `3.1.8`.
-   - Run Hibernate ORM 8 validation on `jpa.query` and `hibernate.reactive.query` `find.many`
-     providers ([ADR-0022](/decisions/0022-hibernate-find-many-provider-strategy)).
-   - Audit `io.modelcontextprotocol.sdk:mcp-json-jackson2` isolation in the MCP connector/importer.
-3. **Wave 5 — `pipelineframework` BOM, completeness gate, and user-facing docs:**
-   - Update `framework/bom/pom.xml`, `framework/transport-completeness-tests`, and user-facing pages
-     ([Dependency Management](/deploy/dependency-management),
-     [Tracing](/operate/observability/tracing),
-     [Health Checks](/operate/observability/health-checks),
-     [Using plugins](/develop/using-plugins)) once Waves 3–4 are green, and promote ADR-0095 from
-     `draft` to `accepted`.
-4. **Wave 6 — `pipelineframework-examples` and reference implementations (Slices 1C & 1D):**
-   - Bump examples and RIs to the verified Quarkus `4.0.x` product BOM and pin
-     `quarkus.otel.traces.sampler=always_on` for trace-observing demos/LGTM.
-   - **Slice 1C (TLS Registry & Dev CA):** Migrate `restaurant-approval` (and downstream RIs) from
-     `quarkus.http.ssl.certificate.*` to `quarkus.http.tls-configuration-name` + `quarkus.tls.*`
-     with automatic dev/test certs for single-service monolith runs and Quarkus Dev CA for
-     multi-service HA E2E.
-   - **Slice 1D (Bounded Project Leyden AOT Probe):** Run property-driven
-     `-Dquarkus.package.jar.aot.enabled=true` (`aot-jar` + `-XX:AOTMode=on -XX:AOTCache=app.aot`)
-     on JDK 24/25 for `stdio-object-demo` (CLI) and `restaurant-approval/monolith-svc` while keeping
-     Java 21 bytecode compilation unchanged.
+> **Build-toolchain note:** When an application POM configures `--enable-preview` for Java 21,
+> OpenJDK 25 `javac` rejects `--enable-preview` combined with `--release 21`. Compiling with Java 21
+> (`process-classes`) followed by OpenJDK 25 AOT packaging (`package -Dmaven.main.skip=true -Dmaven.test.skip=true -Dquarkus.package.jar.aot.enabled=true -Dquarkus.package.jar.aot.type=aot -Dquarkus.package.jar.aot.phase=build`)
+> preserves genuine Java 21 bytecode (`major version: 65`) while producing a valid OpenJDK 25 `app.aot` cache.
 
 ## Verification obligations status
 
-| ID | Scope | Status | Evidence / Next Action |
+| ID | Scope | Status | Evidence |
 | :--- | :--- | :--- | :--- |
-| **VO-01** | ADR-0042 Jackson 3 golden wire compatibility | **Verified** | `PipelineJsonGoldenCompatibilityTest`, `PayloadBoundaryContractJsonTest`, `CanonicalFieldJsonTest`, `polyglot-v0` (36 mutations), `polyglot-policy-v1` (42 mutations) |
+| **VO-01** | ADR-0042 Jackson 3 golden wire compatibility | **Verified** | `PipelineJsonGoldenCompatibilityTest`, `PipelineJsonTest` (`ByteArrayTreeSafeSerializer`), `PayloadBoundaryContractJsonTest`, `CanonicalFieldJsonTest`, `polyglot-v0` (36 mutations), `polyglot-policy-v1` (42 mutations) |
 | **VO-02** | Neutral contract modules ban Jackson 2 and Jackson 3 | **Verified** | Maven Enforcer + `RuntimeCoreDependencyGuardTest` + `RuntimeSpiDependencyGuardTest` across all 10 `contracts` modules |
-| **VO-03** | Compiler codegen compiles cleanly with zero Jackson 2 databind/core | **Verified** | `pipelineframework-compiler`: 1,010 tests green + `dependency:tree` confirms zero Jackson 2 `core`/`databind` + bytecode `major version: 65` |
-| **VO-04** | Vert.x 5 `ExecutionContextCarrier` & ADR-0048 Vert.x gRPC | **Pending Wave 3** | Execute in `pipelineframework-runtime` |
-| **VO-05** | Hibernate ORM 8 DDL diff & ADR-0022 `find.many` streaming | **Pending Waves 3–4** | Execute in `pipelineframework-runtime` & `pipelineframework-connectors` |
-| **VO-06** | Slice 1A Quarkus Data `Mutiny.StatelessSession` persistence plugin | **Pending Wave 3** | Draft ADR-0095 authored; execute & verify in `pipelineframework-runtime` |
-| **VO-07** | Slice 1B Graceful Shutdown drain under in-flight SIGTERM | **Pending Wave 3** | Execute in `pipelineframework-runtime` |
-| **VO-08** | OTel 10% default sampling override & intact span-link topology | **Pending Waves 3 & 6** | Execute in `pipelineframework-runtime` & `pipelineframework-examples` |
-| **VO-09** | Slice 1C TLS Registry + Dev CA single-service & HA E2E | **Pending Wave 6** | Execute in `pipelineframework-examples` & RIs |
-| **VO-10** | Slice 1D Bounded JDK 24/25 Leyden `aot-jar` probe (`-XX:AOTMode=on`) | **Pending Wave 6** | Execute in `pipelineframework-examples` once Wave 3–5 runtime BOM lands |
+| **VO-03** | Compiler codegen compiles cleanly with zero Jackson 2 databind/core | **Verified** | `pipelineframework-compiler` PR #83: all tests green + `dependency:tree` zero Jackson 2 `core`/`databind` + `major version: 65` |
+| **VO-04** | Vert.x 5 `ContextLocal` & ADR-0048 native Vert.x gRPC | **Verified** | `RuntimeAdapterBootstrap.VertxContextLocalProvider` (`META-INF/services/io.vertx.core.spi.VertxServiceProvider`), `RuntimeAdapterSeamTest`, removed `PipelineContextGrpcServerCustomizer`, 3,248 runtime Surefire + 163 Failsafe ITs green |
+| **VO-05** | Hibernate ORM 8 / Hibernate Reactive 5 & ADR-0022 `find.many` | **Verified** | `JpaQueryConnectorQuarkusTest` (6 tests on Hibernate ORM `8.0.0.CR2`) + `HibernateReactiveQueryConnectorIT` (9 tests on Hibernate Reactive `5.1.0.CR3` + PostgreSQL Testcontainer) in `pipelineframework-connectors` PR #66 |
+| **VO-06** | Slice 1A Opt-in `Mutiny.StatelessSession` persistence provider | **Verified** | [ADR-0095](/decisions/0095-quarkus-data-stateless-persistence-driver) (`accepted`); `StatelessReactivePersistenceProvider` & `StatelessReactivePersistenceProviderTest` in `pipelineframework-runtime` PR #156 |
+| **VO-07** | Slice 1B Quarkus 4 Graceful Shutdown drain | **Verified** | `PipelineShutdownCoordinator`, `PipelineShutdownListener` (`ShutdownListenerBuildItem`), `PipelineReadinessCheck` `DOWN`/`DRAINING`, poller & admission drain tests (`PipelineShutdownCoordinatorTest`, `PipelineShutdownLifecycleTest`, `PipelineReadinessCheckShutdownTest`, `KafkaAwaitCompletionConsumerTest`), plus live packaged JVM drain observed in `PackagedJobCallbackIT` |
+| **VO-08** | OTel 10% default sampling awareness & recording independence | **Verified** | Documented `quarkus.otel.traces.sampler=always_on` in [Tracing](/operate/observability/tracing); `TelemetryExportIndependenceTest` updated for OTel SDK `1.67.0` `hasNoSpanProcessor()` short-circuit |
+| **VO-09** | Slice 1C Centralized Quarkus 4 TLS Registry | **Verified** | All 5 `restaurant-approval` services migrated to `quarkus.http.tls-configuration-name=pipeline-server` + `quarkus.tls.pipeline-server.*` + `reload-period` (zero legacy `quarkus.http.ssl.certificate.*`); live HTTPS boot verified in `monolith-svc` and all Restaurant Approval tests + 10/10 self-host Python tests pass |
+| **VO-10** | Slice 1D Bounded JDK 25 Project Leyden `aot-jar` probe | **Verified** | `stdio-object-demo` (`1.30×`, `-23.3%`) and `restaurant-approval/monolith-svc` (`1.42×`, `-29.8%` Quarkus / `-29.3%` wall) with `Opened AOT cache app.aot.` & `major version: 65` |
+
+## Downstream compatibility-set note
+
+All core TPF component repositories and `pipelineframework-examples` are open on the shared
+compatibility-set branch `codex/quarkus-4.0`. Downstream consumer repositories outside this workspace
+(`pipelineframework-reference-implementations`, `csv-kafka-payments`, `rag-turnkey`) remain on
+Quarkus `3.39.2` until their corresponding `codex/quarkus-4.0` PRs are opened alongside this set.
