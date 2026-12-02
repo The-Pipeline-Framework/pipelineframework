@@ -4,7 +4,7 @@ layout: home
 hero:
   name: Build with AI.
   text: Run with guarantees.
-  tagline: "Compose model decisions, authorised SaaS capabilities, and long-running business work as strongly typed application flows—authored in Quarkus Java, Spring Boot, TypeScript, Python, or PHP behind one durable execution engine."
+  tagline: "Write typed business logic in Java, Spring Boot, TypeScript, Python, or PHP. Compose model decisions, authorised SaaS capabilities, and long-running work while TPF handles retries, streaming, waits, replay, and recovery."
   image:
     src: /logo.png
     alt: The Pipeline Framework
@@ -13,7 +13,7 @@ hero:
       text: Explore AI Applications
       link: /value/ai-and-agentic-applications
     - theme: alt
-      text: Build in TS, Python, PHP & Spring
+      text: Choose Your Language
       link: /develop/polyglot/
     - theme: alt
       text: Connect SaaS Capabilities
@@ -58,13 +58,32 @@ gh skill install The-Pipeline-Framework/pipelineframework tpf-authoring --allow-
   </div>
 </section>
 
+## Write in Your Language
+
+Alongside native **Quarkus Java**, TPF lets each team author plain typed business logic in the language, idioms, and test runner they already use—even mixing languages in a single pipeline. Non-JVM teams run and crash-test full pipelines locally with the standalone `tpf` CLI, with no JDK, Maven, or Docker required.
+
+<div class="home-capability-grid">
+  <a class="home-capability-card" href="/develop/polyglot/typescript">
+    <h3>TypeScript (Node 22+)</h3>
+    <p>Write plain <code>async</code> functions and async generators with generated types, exact <code>bigint</code> and decimal precision, and zero runtime dependencies. Unit-test directly with <code>node --test</code> or Vitest and run locally with <code>tpf dev</code>.</p>
+  </a>
+  <a class="home-capability-card" href="/develop/polyglot/python">
+    <h3>Python 3.11+</h3>
+    <p>Write ordinary typed functions and iterators over frozen <code>@dataclass</code> models and native <code>Decimal</code>. Unit-test with <code>pytest</code> or <code>unittest</code>, plug in Python SDKs where needed, and develop locally without a JVM.</p>
+  </a>
+  <a class="home-capability-card" href="/develop/polyglot/php">
+    <h3>PHP 8.2+</h3>
+    <p>Write clean <code>final readonly</code> value classes and standard generators with zero Composer packages or required extensions. Test straight with PHPUnit and run full streaming pipelines locally via <code>tpf dev</code>.</p>
+  </a>
+  <a class="home-capability-card" href="/develop/spring-support">
+    <h3>Spring Boot</h3>
+    <p>Keep your existing <code>@Service</code> beans, dependencies, and Spring tests. Annotate business methods with <code>@TpfFunction</code>—without pulling in Quarkus, Vert.x, or Mutiny—and gain durable streaming, retries, and Await.</p>
+  </a>
+</div>
+
 ## Why TPF Now
 
 <div class="home-capability-grid">
-  <a class="home-capability-card" href="/develop/polyglot/">
-    <h3>One engine, many languages</h3>
-    <p>Author pure typed business steps in Quarkus Java, Spring Boot, TypeScript, Python, or PHP behind one durable execution engine—and run locally without a JDK via the native <code>tpf</code> CLI.</p>
-  </a>
   <a class="home-capability-card" href="/develop/extension/llm-query">
     <h3>AI decisions are typed Queries</h3>
     <p>Ask a model for one schema-checked decision. TPF exposes only the release-pinned capabilities you authorise and validates the result before application code sees it.</p>
@@ -131,43 +150,6 @@ flowchart LR
 The functional core remains ordinary typed application logic. TPF owns the imperative shell around
 it: catalogue binding, generated adapters, connection resolution, durable effects, waiting, replay,
 telemetry, retries, and deployment integration.
-
-## One Execution Engine. Any Business Language.
-
-Re-implementing retries, streaming backpressure, split/merge lineage, durable Await, and effect
-reconciliation in every language creates five drifting runtimes. TPF runs **one durable execution
-engine**—the standalone native `tpf` CLI (`tpf generate`, `tpf dev`) for JVM-free local development
-with crash-safe disk recovery, and Quarkus + `QueueAsyncCoordinator` in production—calling thin,
-authenticated foreign hosts over HTTPS + HMAC-SHA256 + canonical JSON/NDJSON.
-
-```mermaid
-flowchart LR
-    YAML["pipeline.yaml (v3)"] --> ENG["Single TPF Execution Engine (Native tpf CLI / Quarkus)"]
-    ENG --> Q["Quarkus Java (In-Process)"]
-    ENG -->|"HTTPS + HMAC + Canonical JSON/NDJSON"| SB["Spring Boot (@TpfFunction)"]
-    ENG -->|"HTTPS + HMAC + Canonical JSON/NDJSON"| TS["Node / TypeScript (22+)"]
-    ENG -->|"HTTPS + HMAC + Canonical JSON/NDJSON"| PY["Python (3.11+)"]
-    ENG -->|"HTTPS + HMAC + Canonical JSON/NDJSON"| PHP["PHP (8.2+ Fiber Host)"]
-```
-
-<div class="home-capability-grid">
-  <a class="home-capability-card" href="/develop/polyglot/typescript">
-    <h3>Node &amp; TypeScript</h3>
-    <p>Generate zero-dependency types and HTTP/1.1 hosts for Node 22+ with exact <code>bigint</code> / <code>JSON.rawJSON</code> decimals and async-generator <code>MANY_TO_MANY</code> streaming.</p>
-  </a>
-  <a class="home-capability-card" href="/develop/polyglot/python">
-    <h3>Python 3.11+</h3>
-    <p>Generate frozen <code>@dataclass</code> bindings and stdlib hosts preserving exact <code>Decimal</code> precision, streaming iterators, and isolated Tier-2 custom Connectors.</p>
-  </a>
-  <a class="home-capability-card" href="/develop/polyglot/php">
-    <h3>PHP 8.2+</h3>
-    <p>Generate <code>final readonly</code> value classes and a zero-dependency Fiber HTTP/1.1 host with exact 64-bit <code>int</code>, exact decimal strings, and full-duplex streaming.</p>
-  </a>
-  <a class="home-capability-card" href="/develop/spring-support">
-    <h3>Spring Boot</h3>
-    <p>Expose ordinary <code>@Service</code> beans (<code>@TpfFunction</code>, <code>@TpfQueryConnector</code>, <code>@TpfCommandConnector</code>) via <code>pipelineframework-spring-host-starter</code> with zero Quarkus dependencies.</p>
-  </a>
-</div>
 
 ## What TPF Helps You Build Now
 
