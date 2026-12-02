@@ -4,15 +4,15 @@ Proper dependency management is crucial for maintaining clean, modular pipeline 
 
 ## Quarkus platform alignment
 
-TPF targets Java 21 and Quarkus **3.39.2**. Import both the Quarkus platform BOM and the TPF product BOM in
+TPF targets Java 21 and Quarkus **4.0.1**. Import both the Quarkus platform BOM and the TPF product BOM in
 the application parent. The TPF BOM pins the contracts, compiler, runtime, Connectors, Blocks and Expansions that
 were tested together. Use the same Quarkus version for the Quarkus Maven plugin and annotation processors. Child
 modules should inherit those versions.
 
 ```xml
 <properties>
-    <quarkus.platform.version>3.39.2</quarkus.platform.version>
-    <tpf.version>26.9.4</tpf.version>
+    <quarkus.platform.version>4.0.1</quarkus.platform.version>
+    <tpf.version>26.12.2</tpf.version>
 </properties>
 
 <dependencyManagement>
@@ -59,15 +59,28 @@ native builder. See the [Quarkus native-builder announcement](https://quarkus.io
 Applications using Hibernate ORM or Hibernate Reactive with PostgreSQL require
 PostgreSQL 14 or newer. TPF reference applications use PostgreSQL 17. Review schema
 validation before upgrading an existing database, particularly Hibernate version
-and timestamp columns and collection-set constraints.
+and timestamp columns and collection-set constraints. Quarkus `4.0.1` aligns on
+**Jackson 3** (`tools.jackson.core:jackson-core` / `jackson-databind:3.1.8` with
+`com.fasterxml.jackson.core:jackson-annotations:2.21`), **CDI 5.0**
+(`jakarta.cdi:jakarta.cdi-api:5.0.0`), **Vert.x 5** (`5.2.3`), and pre-Final Hibernate
+candidate releases (`hibernate-core:8.0.0.CR2` and `hibernate-reactive-core:5.1.0.CR3`);
+track upcoming Quarkus `4.0.x` patch releases for Hibernate Final alignment.
 
-For the upstream changes, see the Quarkus migration guides for
-[3.34](https://github.com/quarkusio/quarkus/wiki/Migration-Guide-3.34),
-[3.35](https://github.com/quarkusio/quarkus/wiki/Migration-Guide-3.35),
-[3.36](https://github.com/quarkusio/quarkus/wiki/Migration-Guide-3.36),
-[3.37](https://github.com/quarkusio/quarkus/wiki/Migration-Guide-3.37),
-[3.38](https://github.com/quarkusio/quarkus/wiki/Migration-Guide-3.38), and
-[3.39](https://github.com/quarkusio/quarkus/wiki/Migration-Guide-3.39).
+When packaging on **OpenJDK 25** while preserving `<maven.compiler.release>21</maven.compiler.release>`
+(Java 21 bytecode), you can opt into automated Project Leyden AOT cache generation per build
+without adding Maven profiles by passing
+`-Dquarkus.package.jar.aot.enabled=true -Dquarkus.package.jar.aot.type=aot -Dquarkus.package.jar.aot.phase=build`
+and starting from `target/quarkus-app` with `-XX:AOTCache=app.aot -jar quarkus-run.jar`
+(or passing `-XX:AOTCache=target/quarkus-app/app.aot` when launching from the module root). The JVM
+defaults to `-XX:AOTMode=auto`, falling back cleanly if runtime flags diverge; add `-XX:AOTMode=on`
+only when you want fail-fast cache validation. Using an AOT cache requires the same OpenJDK 25
+runtime version used at build time; Java 21 runtimes cannot load a JDK 25 AOT cache. Explicitly
+setting `aot.type=aot` and `aot.phase=build` ensures Quarkus produces a Leyden `app.aot` cache
+instead of falling back to `app-cds.jsa` when `aot.type=auto` inspects the Java 21 release target.
+
+For the upstream changes, see the Quarkus migration guide for
+[4.0](https://github.com/quarkusio/quarkus/wiki/Migration-Guide-4.0) alongside the
+[3.39](https://github.com/quarkusio/quarkus/wiki/Migration-Guide-3.39) baseline.
 
 ## Application parent POM
 
@@ -85,8 +98,8 @@ dependency remains `org.pipelineframework:pipelineframework`:
 
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
-        <quarkus.platform.version>3.39.2</quarkus.platform.version>
-        <tpf.version>26.9.4</tpf.version>
+        <quarkus.platform.version>4.0.1</quarkus.platform.version>
+        <tpf.version>26.12.2</tpf.version>
     </properties>
 
     <modules>

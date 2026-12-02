@@ -27,7 +27,22 @@ That is the live topology source for Tempo. Prometheus does not ingest or poll s
 
 ## Sampling
 
-For high-volume pipelines, use sampling to control overhead while keeping representative traces.
+Quarkus 4 defaults OpenTelemetry tracing to a **10% parent-based ratio sampler** (`quarkus.otel.traces.sampler=parentbased_traceidratio` at build time with `quarkus.otel.traces.sampler.arg=0.1` at runtime), rather than sampling 100% of traces. TPF services inherit this 10% base by default; tune `quarkus.otel.traces.sampler.arg` at runtime when a workload needs more or less trace volume.
+
+Remember that Quarkus 4 treats `quarkus.otel.traces.sampler` as a **build-time** property while `quarkus.otel.traces.sampler.arg` can be overridden at **runtime**:
+
+```properties
+# Runtime override for trace-conformance tests, low-volume apps, local LGTM stacks, or demos (100% of root traces)
+quarkus.otel.traces.sampler.arg=1.0
+
+# Or rebuild the deployable artefact with always_on set at build time
+quarkus.otel.traces.sampler=always_on
+
+# Runtime override to reduce volume further on high-throughput production pipelines (e.g. 1% or 0.1%)
+quarkus.otel.traces.sampler.arg=0.01
+```
+
+For high-volume pipelines, keep ratio sampling enabled and lower `quarkus.otel.traces.sampler.arg` as needed to control overhead while keeping representative traces.
 Client spans can be forced for selected services via:
 
 ```properties

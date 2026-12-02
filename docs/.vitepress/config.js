@@ -368,6 +368,8 @@ const mainSidebar = [
         collapsed: true,
         items: [
             {text: 'Overview', link: '/evolve/'},
+            {text: 'Quarkus 4.0 Migration', link: '/evolve/quarkus-4.0-migration'},
+            {text: 'Quarkus 3.39 Migration', link: '/evolve/quarkus-3.39-migration'},
             {text: 'Architecture', link: '/evolve/architecture'},
             {text: 'Queue-Async Immutable Boundaries', link: '/evolve/queue-async-immutable-boundaries'},
             {text: 'Architecture Reference', link: '/evolve/architecture-reference'},

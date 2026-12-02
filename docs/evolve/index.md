@@ -11,6 +11,7 @@ flowchart LR
     I --> C[Canonical user documentation]
 ```
 
+- [Quarkus 4.0 migration and validation](/evolve/quarkus-4.0-migration)
 - [Quarkus 3.39 migration and validation](/evolve/quarkus-3.39-migration)
 - [Architecture reference](/evolve/architecture-reference)
 - [Framework release process](/evolve/framework-release-process)
