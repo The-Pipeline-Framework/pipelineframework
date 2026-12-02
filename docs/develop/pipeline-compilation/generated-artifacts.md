@@ -164,8 +164,9 @@ quarkus.log.category."org.pipelineframework.processor".level=DEBUG
 
 Build census observes the structural shape of compiled TPF applications, never runtime
 activity, source code, names, or payloads. It adds no code to generated execution
-paths. Approved releases report by default through the compiler annotation processor;
-snapshots and unapproved builds keep public reporting disabled.
+paths. Starting with compiler `26.12.2`, approved releases report by default through
+the annotation processor (earlier approved releases, including `26.12.1`, require
+`.mvn/extensions.xml`); snapshots and unapproved builds keep public reporting disabled.
 
 ```mermaid
 flowchart LR
@@ -193,11 +194,11 @@ identity, or network request.
 
 ### Delivery and state
 
-- **Default reporting (no extra configuration):** On an approved release, the
-  annotation processor stages eligible observations into an owner-only local outbox and
-  launches a detached sender process on Linux and macOS (or drains asynchronously on
-  Windows). Compilation never waits for the network, and census failures never affect
-  build results.
+- **Default reporting (`26.12.2` and later):** On an approved release, the annotation
+  processor stages eligible observations into an owner-only local outbox and launches a
+  detached sender process on Linux and macOS (or drains asynchronously on Windows) with
+  no `.mvn/extensions.xml` required. Compilation never waits for the network, and
+  census failures never affect build results.
 - **Cadence and recovery:** Eligible builds queue on first use, on changed values (at
   most once per UTC day), or on the first build in a new UTC ISO week. Pending entries
   survive offline runs or terminated CI senders for a subsequent build sharing retained
@@ -207,10 +208,20 @@ identity, or network request.
   `~/Library/Application Support/TPF/census`; Windows: `%LOCALAPPDATA%\TPF\census`).
   Override with `TPF_CENSUS_STATE_DIR`. Known CI and container hosts do not report
   unless `TPF_CENSUS_STATE_PERSISTENT=true` is set alongside genuinely retained storage.
-- **Optional Maven core extension:** For forked-`javac` or large parallel reactors on
-  Maven 3.9 / JDK 21+ (Linux and macOS), you can optionally register
-  `pipelineframework-compiler` in `.mvn/extensions.xml` (matching your compiler version)
-  so Maven coordinates a single session-end outbox flush and sender launch.
+- **Maven core extension (optional in `26.12.2+`; required in `26.12.1`):** On Maven
+  3.9 / JDK 21+ (Linux and macOS), registering `pipelineframework-compiler` in
+  `.mvn/extensions.xml` (matching your compiler version) enables reporting on `26.12.1`
+  and coordinates a single session-end flush for forked-`javac` or parallel reactors:
+
+```xml
+<extensions>
+  <extension>
+    <groupId>org.pipelineframework</groupId>
+    <artifactId>pipelineframework-compiler</artifactId>
+    <version><!-- match the compiler version used by the application --></version>
+  </extension>
+</extensions>
+```
 
 ### Local preview
 
