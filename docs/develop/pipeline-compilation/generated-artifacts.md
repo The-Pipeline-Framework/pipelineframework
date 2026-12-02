@@ -164,13 +164,14 @@ quarkus.log.category."org.pipelineframework.processor".level=DEBUG
 
 Build census observes the structural shape of compiled TPF applications, never runtime
 activity, source code, names, or payloads. It adds no code to generated execution
-paths. Public reporting is currently disabled pending release approval; local preview
-is available today.
+paths. Starting with compiler `26.12.2`, approved releases report by default through
+the annotation processor (earlier approved releases, including `26.12.1`, require
+`.mvn/extensions.xml`); snapshots and unapproved builds keep public reporting disabled.
 
 ```mermaid
 flowchart LR
     A[Application compilation] --> B[Local preview]
-    A --> C[Maven core extension]
+    A --> C[Retained local outbox]
     C --> D[HTTPS census collector]
     D --> E[Public weekly aggregates]
 ```
@@ -191,11 +192,26 @@ export TPF_CENSUS_ENABLED=false
 Any disabling setting wins (including invalid values) and creates no local state,
 identity, or network request.
 
-### Maven delivery
+### Delivery and state
 
-On an approved release, reporting runs asynchronously through the **Maven 3.9 / JDK 21+
-core extension on Linux and macOS**. Register `pipelineframework-compiler` in
-`.mvn/extensions.xml` using the same version as the application's annotation processor:
+- **Default reporting (`26.12.2` and later):** On an approved release, the annotation
+  processor stages eligible observations into an owner-only local outbox and launches a
+  detached sender process on Linux and macOS (or drains asynchronously on Windows) with
+  no `.mvn/extensions.xml` required. Compilation never waits for the network, and
+  census failures never affect build results.
+- **Cadence and recovery:** Eligible builds queue on first use, on changed values (at
+  most once per UTC day), or on the first build in a new UTC ISO week. Pending entries
+  survive offline runs or terminated CI senders for a subsequent build sharing retained
+  state within the collector's two-day UTC acceptance window.
+- **Retained state:** Identity and outbox state are stored per installation outside the
+  project (Linux: `$XDG_STATE_HOME/tpf/census` or `~/.local/state/tpf/census`; macOS:
+  `~/Library/Application Support/TPF/census`; Windows: `%LOCALAPPDATA%\TPF\census`).
+  Override with `TPF_CENSUS_STATE_DIR`. Known CI and container hosts do not report
+  unless `TPF_CENSUS_STATE_PERSISTENT=true` is set alongside genuinely retained storage.
+- **Maven core extension (optional in `26.12.2+`; required in `26.12.1`):** On Maven
+  3.9 / JDK 21+ (Linux and macOS), registering `pipelineframework-compiler` in
+  `.mvn/extensions.xml` (matching your compiler version) enables reporting on `26.12.1`
+  and coordinates a single session-end flush for forked-`javac` or parallel reactors:
 
 ```xml
 <extensions>
@@ -206,20 +222,6 @@ core extension on Linux and macOS**. Register `pipelineframework-compiler` in
   </extension>
 </extensions>
 ```
-
-- **Non-blocking delivery:** Compilation hands a coarse summary to a local outbox off the
-  compiler thread; a detached post-session sender delivers eligible observations after
-  Maven finishes. Census failures never affect compilation.
-- **Cadence and recovery:** Eligible builds queue on first use, on changed values (at
-  most once per UTC day), or on the first build in a new UTC ISO week. Pending entries
-  survive offline runs or terminated CI senders for a subsequent build sharing retained
-  state within the collector's two-day UTC acceptance window.
-- **Retained state:** Identity and outbox state are stored per installation outside the
-  project (Linux: `$XDG_STATE_HOME/tpf/census` or `~/.local/state/tpf/census`; macOS:
-  `~/Library/Application Support/TPF/census`; Windows: `%LOCALAPPDATA%\TPF\census`).
-  Override with `TPF_CENSUS_STATE_DIR`. Known CI and container hosts do not report
-  unless `TPF_CENSUS_STATE_PERSISTENT=true` is set alongside genuinely retained storage.
-- **Standalone `javac`:** Supports local preview without an automatic sender.
 
 ### Local preview
 
