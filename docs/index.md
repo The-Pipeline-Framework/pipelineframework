@@ -4,7 +4,7 @@ layout: home
 hero:
   name: Build with AI.
   text: Run with guarantees.
-  tagline: "Compose model decisions, authorised SaaS capabilities, and long-running business work as strongly typed application flows. TPF keeps effects explicit, loops bounded, state replayable, and infrastructure outside the business core."
+  tagline: "Write typed business logic in Java, Spring Boot, TypeScript, Python, or PHP. Compose model decisions, authorised SaaS capabilities, and long-running work while TPF handles retries, streaming, waits, replay, and recovery."
   image:
     src: /logo.png
     alt: The Pipeline Framework
@@ -12,6 +12,9 @@ hero:
     - theme: brand
       text: Explore AI Applications
       link: /value/ai-and-agentic-applications
+    - theme: alt
+      text: Choose Your Language
+      link: /develop/polyglot/
     - theme: alt
       text: Connect SaaS Capabilities
       link: /value/saas-integration
@@ -54,6 +57,29 @@ gh skill install The-Pipeline-Framework/pipelineframework tpf-authoring --allow-
     </a>
   </div>
 </section>
+
+## Write in Your Language
+
+Alongside native **Quarkus Java**, TPF lets each team author plain typed business logic in the language, idioms, and test runner they already use—even mixing languages in a single pipeline. Non-JVM teams run and crash-test full pipelines locally with the standalone `tpf` CLI, with no JDK, Maven, or Docker required.
+
+<div class="home-capability-grid">
+  <a class="home-capability-card" href="/develop/polyglot/typescript">
+    <h3>TypeScript (Node 22+)</h3>
+    <p>Write plain <code>async</code> functions and async generators with generated types, exact <code>bigint</code> and decimal precision, and zero runtime dependencies. Unit-test directly with <code>node --test</code> or Vitest and run locally with <code>tpf dev</code>.</p>
+  </a>
+  <a class="home-capability-card" href="/develop/polyglot/python">
+    <h3>Python 3.11+</h3>
+    <p>Write ordinary typed functions and iterators over frozen <code>@dataclass</code> models and native <code>Decimal</code>. Unit-test with <code>pytest</code> or <code>unittest</code>, plug in Python SDKs where needed, and develop locally without a JVM.</p>
+  </a>
+  <a class="home-capability-card" href="/develop/polyglot/php">
+    <h3>PHP 8.2+</h3>
+    <p>Write clean <code>final readonly</code> value classes and standard generators with zero Composer packages or required extensions. Test straight with PHPUnit and run full streaming pipelines locally via <code>tpf dev</code>.</p>
+  </a>
+  <a class="home-capability-card" href="/develop/spring-support">
+    <h3>Spring Boot</h3>
+    <p>Keep your existing <code>@Service</code> beans, dependencies, and Spring tests. Annotate business methods with <code>@TpfFunction</code>—without pulling in Quarkus, Vert.x, or Mutiny—and gain durable streaming, retries, and Await.</p>
+  </a>
+</div>
 
 ## Why TPF Now
 
@@ -149,8 +175,8 @@ telemetry, retries, and deployment integration.
     <p>Distribute approved flows as Blocks, stable I/O contracts as Connectors, and coherent capability families as Expansions instead of copying service glue between teams.</p>
   </div>
   <div>
-    <h3>Applications that can change shape</h3>
-    <p>Keep the typed core stable while generated local, REST, gRPC, service, queue-backed, container, and function-platform shells evolve around it.</p>
+    <h3>Applications that can change shape and language</h3>
+    <p>Keep the typed core stable across Quarkus Java, Spring Boot, TypeScript, Python, and PHP—even mixed in one pipeline—while local, REST, gRPC, queue-backed, container, and function shells evolve around it.</p>
   </div>
 </div>
 
@@ -184,12 +210,15 @@ Query/Command/Await effects, durable identity, captured observations, and replay
 
 The [Functional Core, Imperative Shell](/architecture/fcis) page explains the model. For the
 skeptical version, take a coffee break with
+[Is Java now part of the architecture contract?](/architecture/coffee-machine/the-spiky-bits/java-and-other-languages),
 [AI and boundary safety](/architecture/coffee-machine/the-spiky-bits/ai-and-boundary-safety),
 [AI and machine-readable contracts](/architecture/coffee-machine/the-spiky-bits/ai-and-machine-readable-contracts),
 or [hiding I/O without hiding reality](/architecture/coffee-machine/why-tpf-exists/hiding-io-without-hiding-reality).
 
 ## Working Proofs
 
+- [Polyglot Cross-Language Proof](https://github.com/The-Pipeline-Framework/pipelineframework-examples/tree/main/polyglot-proof) — byte-identical contracts, exact `int64`/`decimal` fidelity, `1:1`/`1:N`/`N:1`/full-duplex `N:N` streaming, Tier-2 Connectors with secret isolation, Await, `SIGKILL` recovery, and DynamoDB equivalence across TypeScript, Python, and PHP 8.2+.
+- [Spring Foreign Host Proof](https://github.com/The-Pipeline-Framework/pipelineframework-examples/tree/main/spring-foreign-host-proof) — ordinary Spring Boot `@Service` beans running behind TPF's single execution engine via `pipelineframework-spring-host-starter`.
 - [Callable Loop Proof](https://github.com/The-Pipeline-Framework/pipelineframework-examples/tree/main/callable-loop-proof) — a reusable Block owning typed decision, dynamic Query/Command routing, trusted context, reduction, completion, and bounded recursion while the application supplies authority.
 - [QuickBooks Collections Briefing](https://github.com/The-Pipeline-Framework/pipelineframework-reference-implementations/tree/main/quickbooks-collections-briefing) — a read-only QuickBooks Online briefing through an imported MCP operation and a host-managed process boundary.
 - [GraphQL Block Proof](https://github.com/The-Pipeline-Framework/pipelineframework-examples/tree/main/graphql-block-proof) — the production `graphql-agent` Block running persisted Query → Mutation → typed completion with application-owned documents, connections, and Command authority.
@@ -200,6 +229,7 @@ proves.
 
 ## Choose a Path
 
+- [Build in TypeScript, Python, PHP, or Spring Boot](/develop/polyglot/)
 - [Build AI and agentic applications](/value/ai-and-agentic-applications)
 - [Connect SaaS capabilities](/value/saas-integration)
 - [Author a typed pipeline](/develop/pipeline-template/)

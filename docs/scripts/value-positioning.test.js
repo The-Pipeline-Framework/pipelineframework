@@ -29,6 +29,11 @@ test('homepage leads with current value instead of legacy entry points', () => {
   assert.match(homepage, /Integration Capability Families/)
   assert.match(homepage, /GraphQL Expansion/)
   assert.match(homepage, /OpenAPI Expansion/)
+  assert.match(homepage, /## Write in Your Language/)
+  assert.match(homepage, /\/develop\/polyglot\/typescript/)
+  assert.match(homepage, /\/develop\/polyglot\/python/)
+  assert.match(homepage, /\/develop\/polyglot\/php/)
+  assert.match(homepage, /\/develop\/spring-support/)
 
   for (const legacyFurniture of [
     'Quick Start',
@@ -53,7 +58,13 @@ test('GitHub README carries the same release positioning without becoming a quic
   assert.match(repositoryReadme, /Composable agentic applications/)
   assert.match(repositoryReadme, /GraphQL Expansion/)
   assert.match(repositoryReadme, /OpenAPI/)
+  assert.match(repositoryReadme, /## Write in Your Language/)
+  assert.match(repositoryReadme, /pipelineframework\.org\/develop\/polyglot\/typescript/)
+  assert.match(repositoryReadme, /pipelineframework\.org\/develop\/polyglot\/python/)
+  assert.match(repositoryReadme, /pipelineframework\.org\/develop\/polyglot\/php/)
+  assert.match(repositoryReadme, /pipelineframework\.org\/develop\/spring-support/)
   assert.match(repositoryReadme, /gh skill install The-Pipeline-Framework\/pipelineframework tpf-authoring/)
+  assert.equal(repositoryReadme.includes('limited local/REST unary coverage'), false)
   assert.equal(repositoryReadme.includes('Download the generated application scaffold'), false)
   assert.equal(repositoryReadme.includes('pipelineframework.org/design/'), false)
 })
