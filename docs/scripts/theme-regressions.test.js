@@ -2,6 +2,10 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import test from 'node:test'
 
+const config = readFileSync(
+  new URL('../.vitepress/config.js', import.meta.url),
+  'utf8'
+)
 const mermaidEnhancer = readFileSync(
   new URL('../.vitepress/theme/components/MermaidDiagramEnhancer.vue', import.meta.url),
   'utf8'
@@ -18,18 +22,47 @@ const customStyles = readFileSync(
   new URL('../.vitepress/theme/custom.css', import.meta.url),
   'utf8'
 )
+const headers = readFileSync(
+  new URL('../public/_headers', import.meta.url),
+  'utf8'
+)
 
-test('Mermaid lightbox scopes cloned SVG identifiers', () => {
-  assert.match(mermaidEnhancer, /activeSvg\.value = lightboxSvgMarkup\(svg\)/)
-  assert.doesNotMatch(mermaidEnhancer, /activeSvg\.value = svg\.outerHTML/)
+test('Mermaid lightbox uses native dialog and scopes cloned SVG identifiers without v-html', () => {
+  assert.match(mermaidEnhancer, /stageContainer\.replaceChildren\(buildLightboxSvgElement\(svg\)\)/)
+  assert.doesNotMatch(mermaidEnhancer, /svg\.outerHTML/)
+  assert.doesNotMatch(mermaidEnhancer, /v-html/)
   assert.match(mermaidEnhancer, /element\.id = replacement/)
   assert.match(mermaidEnhancer, /scopeReferences\(style\.textContent/)
+  assert.match(mermaidEnhancer, /<dialog\b[\s\S]*closedby="any"/)
+  assert.match(mermaidEnhancer, /dialog\.showModal\(\)/)
+  assert.match(mermaidEnhancer, /'closedBy' in HTMLDialogElement\.prototype/)
 })
 
-test('expanded Mermaid diagrams stay readable at desktop and mobile widths', () => {
+test('expanded Mermaid diagrams stay readable and accessible at desktop and mobile widths', () => {
   assert.match(mermaidStyles, /min-width: min\(100%, 1400px\)/)
   assert.match(mermaidStyles, /\.tpf-mermaid-lightbox__stage \{[\s\S]*?overflow: auto/)
   assert.doesNotMatch(mermaidStyles, /min-width: min\(1400px, 160vw\)/)
+  assert.match(mermaidStyles, /dialog\.tpf-mermaid-lightbox:modal[\s\S]*overscroll-behavior: contain/)
+  assert.match(mermaidStyles, /dialog\.tpf-mermaid-lightbox::backdrop[\s\S]*overscroll-behavior: contain/)
+  assert.doesNotMatch(mermaidStyles, /\.vp-doc \.mermaid:focus-visible\s*\{[^}]*outline:\s*none/)
+  assert.match(mermaidStyles, /\.vp-doc \.mermaid:focus-visible\s*\{[^}]*outline:\s*3px solid/)
+})
+
+test('theme avoids duplicate font imports and uses standard scrollbar and color-scheme declarations', () => {
+  assert.doesNotMatch(customStyles, /@import\s+url\(['"]https:\/\/fonts\.googleapis\.com/)
+  assert.match(customStyles, /color-scheme:\s*light/)
+  assert.match(customStyles, /\.dark:root\s*\{[\s\S]*?color-scheme:\s*dark/)
+  assert.match(customStyles, /scrollbar-color:/)
+  assert.match(customStyles, /@supports not \(scrollbar-color: auto\)/)
+  assert.match(customStyles, /@media \(prefers-contrast: more\)/)
+  assert.match(config, /name:\s*'color-scheme',\s*content:\s*'light dark'/)
+  assert.equal((config.match(/fonts\.googleapis\.com\/css2/g) ?? []).length, 1)
+})
+
+test('Cloudflare Pages headers ship baseline browser security headers', () => {
+  assert.match(headers, /X-Content-Type-Options:\s*nosniff/)
+  assert.match(headers, /Referrer-Policy:\s*strict-origin-when-cross-origin/)
+  assert.match(headers, /Content-Security-Policy:\s*frame-ancestors 'self'/)
 })
 
 test('glossary tooltips wrap and remain viewport bounded', () => {

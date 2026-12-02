@@ -24,6 +24,7 @@ const anchor = (term) => term
 
 <style scoped>
 .tpf-glossary dt {
+  scroll-margin-top: calc(var(--vp-nav-height, 64px) + 1.5rem);
   margin-top: 1.4rem;
   color: var(--vp-c-text-1);
   font-size: 1.05rem;
@@ -42,7 +43,15 @@ const anchor = (term) => term
   opacity: 0;
 }
 
-dt:hover .header-anchor {
+dt:hover .header-anchor,
+dt:focus-within .header-anchor,
+.header-anchor:focus-visible {
   opacity: 1;
+}
+
+.header-anchor:focus-visible {
+  outline: 3px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 </style>

@@ -40,22 +40,7 @@ gh skill install The-Pipeline-Framework/pipelineframework tpf-authoring --allow-
       <a class="home-cinematic-link secondary" href="/value/operational-confidence">Explore the guarantees</a>
     </div>
   </div>
-  <div class="home-cinematic-media">
-    <a class="home-cinematic-video-link" href="/replay-viewer/" aria-label="Open the replay viewer">
-      <video
-        class="home-cinematic-video"
-        autoplay
-        muted
-        loop
-        playsinline
-        preload="metadata"
-        poster="/home/replay-proof-poster.jpg"
-      >
-        <source src="/home/replay-proof.webm" type="video/webm" />
-        <source src="/home/replay-proof.mp4" type="video/mp4" />
-      </video>
-    </a>
-  </div>
+  <HomeReplayVideo />
 </section>
 
 ## Write in Your Language

@@ -16,7 +16,12 @@ const groups = computed(() => {
 <template>
   <main class="coffee-app coffee-directory">
     <header class="coffee-page-header"><p class="coffee-eyebrow">Pull quotes</p><h1>Fortunes from the Coffee Machine</h1><p>The lines worth carrying into the next architecture discussion.</p></header>
-    <label class="coffee-search coffee-search--single">Search quotes<input v-model="query" type="search" placeholder="Filter quotes by phrase or FAQ"></label>
+    <search class="coffee-search coffee-search--single">
+      <label for="coffee-quotes-search">
+        Search quotes
+        <input id="coffee-quotes-search" v-model="query" type="search" placeholder="Filter quotes by phrase or FAQ">
+      </label>
+    </search>
     <section v-for="group in groups" :key="group.topic.id" class="coffee-section">
       <h2><span aria-hidden="true">{{ group.topic.icon }}</span> {{ group.topic.name }}</h2>
       <div class="coffee-quote-list"><blockquote v-for="quote in group.quotes" :key="quote.faqId"><p>“{{ quote.quote }}”</p><a :href="quote.route">{{ quote.title }}</a></blockquote></div>

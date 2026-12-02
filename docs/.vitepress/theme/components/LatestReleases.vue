@@ -11,11 +11,11 @@
       Fresh from GitHub releases for The Pipeline Framework.
     </p>
 
-    <div v-if="loading" class="release-loading" aria-live="polite">
+    <div v-if="loading" class="release-loading">
       Loading releases...
     </div>
 
-    <div v-else-if="error" class="release-error" aria-live="polite">
+    <div v-else-if="error" class="release-error" role="status">
       Could not load releases right now.
       <a :href="releasesUrl" target="_blank" rel="noopener noreferrer">Open releases</a>.
     </div>
@@ -76,7 +76,8 @@ onMounted(async () => {
       const response = await fetch(url, {
         headers: {
           Accept: 'application/vnd.github+json'
-        }
+        },
+        signal: AbortSignal.timeout(10000)
       })
       if (!response.ok) {
         throw new Error(`GitHub API returned ${response.status}`)
@@ -153,12 +154,21 @@ onMounted(async () => {
 .release-item {
   border: 1px solid var(--vp-c-border);
   border-radius: 10px;
-  transition: border-color 180ms ease, transform 180ms ease;
+  transition: border-color 180ms ease;
 }
 
 .release-item:hover {
   border-color: var(--vp-c-brand-light);
-  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .release-item {
+    transition: border-color 180ms ease, transform 180ms ease;
+  }
+
+  .release-item:hover {
+    transform: translateY(-1px);
+  }
 }
 
 .release-link {
@@ -168,12 +178,18 @@ onMounted(async () => {
   align-items: center;
   text-decoration: none;
   padding: 0.65rem 0.75rem;
+  border-radius: 10px;
+}
+
+.release-link:focus-visible {
+  outline: 3px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
 }
 
 .release-tag {
   font-family: var(--vp-font-family-mono);
   font-size: 0.82rem;
-  color: var(--vp-c-brand);
+  color: var(--vp-c-brand-1);
   background: var(--vp-c-brand-subtle-strong);
   border-radius: 8px;
   padding: 0.18rem 0.4rem;

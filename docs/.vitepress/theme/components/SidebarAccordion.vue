@@ -105,6 +105,12 @@ function directNavMenuGroup(eventTarget) {
 function setNavMenuGroupOpen(group, open) {
   group.classList.add('tpf-nav-accordion')
   group.classList.toggle('tpf-nav-accordion-collapsed', !open)
+  const title = group.querySelector(':scope > .title')
+  if (title instanceof HTMLElement) {
+    title.tabIndex = 0
+    title.setAttribute('role', 'button')
+    title.setAttribute('aria-expanded', String(open))
+  }
 }
 
 function collapseOpenNavMenuSiblings(group) {
@@ -125,12 +131,7 @@ function syncNavMenuGroups() {
   }
 }
 
-function onNavMenuClick(event) {
-  const group = directNavMenuGroup(event.target)
-  if (!group) {
-    return
-  }
-
+function toggleNavMenuGroup(group) {
   const shouldOpen = group.classList.contains('tpf-nav-accordion-collapsed')
   setNavMenuGroupOpen(group, shouldOpen)
   if (shouldOpen) {
@@ -138,9 +139,51 @@ function onNavMenuClick(event) {
   }
 }
 
+function onNavMenuClick(event) {
+  const group = directNavMenuGroup(event.target)
+  if (!group) {
+    return
+  }
+
+  toggleNavMenuGroup(group)
+}
+
+function onNavMenuKeydown(event) {
+  if (event.isComposing) {
+    return
+  }
+  const group = directNavMenuGroup(event.target)
+  if (!group) {
+    return
+  }
+
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    toggleNavMenuGroup(group)
+  } else if (event.key === ' ') {
+    event.preventDefault()
+  }
+}
+
+function onNavMenuKeyup(event) {
+  if (event.key !== ' ') {
+    return
+  }
+
+  const group = directNavMenuGroup(event.target)
+  if (!group) {
+    return
+  }
+
+  event.preventDefault()
+  toggleNavMenuGroup(group)
+}
+
 onMounted(() => {
   document.addEventListener('click', onSidebarClick, passiveClickOptions)
   document.addEventListener('click', onNavMenuClick, passiveClickOptions)
+  document.addEventListener('keydown', onNavMenuKeydown)
+  document.addEventListener('keyup', onNavMenuKeyup)
   scheduleActiveSync()
 })
 
@@ -149,6 +192,8 @@ onUnmounted(() => {
   window.clearTimeout(sidebarClickTimer)
   document.removeEventListener('click', onSidebarClick, passiveClickOptions)
   document.removeEventListener('click', onNavMenuClick, passiveClickOptions)
+  document.removeEventListener('keydown', onNavMenuKeydown)
+  document.removeEventListener('keyup', onNavMenuKeyup)
 })
 
 watch(
@@ -167,6 +212,12 @@ watch(
   gap: 12px;
   cursor: pointer;
   user-select: none;
+  border-radius: 6px;
+}
+
+.VPNavBarMenuGroup .VPMenuGroup.tpf-nav-accordion > .title:focus-visible {
+  outline: 3px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
 }
 
 .VPNavBarMenuGroup .VPMenuGroup.tpf-nav-accordion > .title::after {
@@ -177,7 +228,12 @@ watch(
   border-right: 1.5px solid currentColor;
   border-bottom: 1.5px solid currentColor;
   transform: rotate(45deg);
-  transition: transform 0.18s ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .VPNavBarMenuGroup .VPMenuGroup.tpf-nav-accordion > .title::after {
+    transition: transform 0.18s ease;
+  }
 }
 
 .VPNavBarMenuGroup .VPMenuGroup.tpf-nav-accordion-collapsed > .title::after {

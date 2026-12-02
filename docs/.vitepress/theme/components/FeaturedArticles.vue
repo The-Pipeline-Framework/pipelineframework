@@ -11,16 +11,16 @@
       Recent DEV Community posts tagged <code>tpf</code>.
     </p>
 
-    <div v-if="loading" class="article-loading" aria-live="polite">
+    <div v-if="loading" class="article-loading">
       Loading articles...
     </div>
 
-    <div v-else-if="error" class="article-error" aria-live="polite">
+    <div v-else-if="error" class="article-error" role="status">
       Could not load articles right now.
       <a :href="feedUrl" target="_blank" rel="noopener noreferrer">Open feed</a>.
     </div>
 
-    <div v-else-if="articles.length === 0" class="article-empty" aria-live="polite">
+    <div v-else-if="articles.length === 0" class="article-empty" role="status">
       No tagged articles are available right now.
       <a :href="feedUrl" target="_blank" rel="noopener noreferrer">Open feed</a>.
     </div>
@@ -79,7 +79,9 @@ onMounted(async () => {
       sessionStorage.removeItem(cacheKey)
     }
 
-    const response = await fetch(articlesApiUrl)
+    const response = await fetch(articlesApiUrl, {
+      signal: AbortSignal.timeout(10000)
+    })
     if (!response.ok) {
       throw new Error(`Feed API returned ${response.status}`)
     }
@@ -149,12 +151,21 @@ onMounted(async () => {
 .article-item {
   border: 1px solid var(--vp-c-border);
   border-radius: 10px;
-  transition: border-color 180ms ease, transform 180ms ease;
+  transition: border-color 180ms ease;
 }
 
 .article-item:hover {
   border-color: var(--vp-c-brand-light);
-  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .article-item {
+    transition: border-color 180ms ease, transform 180ms ease;
+  }
+
+  .article-item:hover {
+    transform: translateY(-1px);
+  }
 }
 
 .article-link {
@@ -162,6 +173,12 @@ onMounted(async () => {
   gap: 0.35rem;
   text-decoration: none;
   padding: 0.75rem;
+  border-radius: 10px;
+}
+
+.article-link:focus-visible {
+  outline: 3px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
 }
 
 .article-title {

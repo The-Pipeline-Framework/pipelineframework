@@ -16,6 +16,7 @@ if (typeof window !== "undefined") {
 
 <style>
 .replay-viewer-route {
+  color-scheme: dark;
   min-height: 100vh;
   display: grid;
   place-items: center;
@@ -27,5 +28,10 @@ if (typeof window !== "undefined") {
 
 .replay-viewer-route a {
   color: #8bd7ff;
+}
+
+.replay-viewer-route a:focus-visible {
+  outline: 3px solid #8bd7ff;
+  outline-offset: 3px;
 }
 </style>

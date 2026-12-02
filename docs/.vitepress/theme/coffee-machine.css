@@ -28,10 +28,11 @@
 
 .coffee-hero::after {
   content: "☕";
+  content: "☕" / "";
   position: absolute;
   right: clamp(20px, 7vw, 90px);
   bottom: -24px;
-  font-size: clamp(100px, 20vw, 230px);
+  font-size: clamp(6rem, 3rem + 12vw, 14rem);
   opacity: 0.08;
   transform: rotate(-8deg);
   pointer-events: none;
@@ -41,13 +42,13 @@
 .coffee-page-header h1 {
   max-width: 780px;
   margin: 8px 0 16px;
-  font-size: clamp(42px, 7vw, 76px);
+  font-size: clamp(2.5rem, 1.5rem + 3.5vw, 4.75rem);
   line-height: 0.98;
   letter-spacing: -0.045em;
 }
 
 .coffee-page-header h1 {
-  font-size: clamp(38px, 6vw, 64px);
+  font-size: clamp(2.25rem, 1.4rem + 3vw, 4rem);
 }
 
 .coffee-hero > p:not(.coffee-eyebrow),
@@ -96,7 +97,7 @@
 .coffee-section h2 {
   margin: 4px 0 22px;
   border: 0;
-  font-size: clamp(26px, 4vw, 38px);
+  font-size: clamp(1.625rem, 1.15rem + 1.8vw, 2.375rem);
   letter-spacing: -0.025em;
 }
 
@@ -135,16 +136,29 @@
   color: var(--coffee-ink) !important;
   text-decoration: none !important;
   transition:
-    transform 0.18s ease,
     border-color 0.18s ease,
     box-shadow 0.18s ease;
 }
 
 .coffee-topic-card:hover,
 .coffee-faq-card:hover {
-  transform: translateY(-3px);
   border-color: #b45309;
   box-shadow: 0 12px 30px rgb(67 39 18 / 10%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .coffee-topic-card,
+  .coffee-faq-card {
+    transition:
+      transform 0.18s ease,
+      border-color 0.18s ease,
+      box-shadow 0.18s ease;
+  }
+
+  .coffee-topic-card:hover,
+  .coffee-faq-card:hover {
+    transform: translateY(-3px);
+  }
 }
 
 .coffee-topic-card-icon {
@@ -203,7 +217,7 @@
   border: 0;
   padding: 0;
   color: var(--coffee-ink);
-  font-size: clamp(20px, 3vw, 28px);
+  font-size: clamp(1.25rem, 1rem + 1vw, 1.75rem);
   line-height: 1.35;
 }
 
@@ -301,6 +315,10 @@
 .coffee-search--single {
   display: flex;
   max-width: 620px;
+}
+
+.coffee-search--single label {
+  width: 100%;
 }
 
 .coffee-empty {
@@ -522,9 +540,10 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .coffee-topic-card,
-  .coffee-faq-card {
-    transition: none;
+@media (forced-colors: active) {
+  .coffee-persona-picker button.active {
+    border-color: Highlight;
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
   }
 }
