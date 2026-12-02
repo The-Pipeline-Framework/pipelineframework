@@ -14,14 +14,14 @@ Enabled settings (defaults):
 - `quarkus.otel.traces.enabled=true`
 - `quarkus.otel.metrics.enabled=true`
 - `quarkus.otel.metric.export.interval=15s` (override with `NEW_RELIC_METRIC_EXPORT_INTERVAL` or `QUARKUS_OTEL_METRIC_EXPORT_INTERVAL`)
-- `quarkus.otel.traces.sampler=parentbased_traceidratio`
-- `quarkus.otel.traces.sampler.arg=0.001`
 - `quarkus.otel.exporter.otlp.endpoint=${NEW_RELIC_OTLP_ENDPOINT:https://otlp.eu01.nr-data.net:443}`
 - `quarkus.otel.exporter.otlp.protocol=http/protobuf`
 - `quarkus.otel.exporter.otlp.compression=gzip`
 - `quarkus.otel.exporter.otlp.metrics.temporality.preference=delta`
 - `quarkus.otel.exporter.otlp.headers=api-key=${NEW_RELIC_LICENSE_KEY}`
 - `quarkus.observability.lgtm.enabled=false`
+
+Trace sampling inherits Quarkus 4's default (`quarkus.otel.traces.sampler=parentbased_traceidratio` with `quarkus.otel.traces.sampler.arg=0.1`, i.e. 10%); override `quarkus.otel.traces.sampler.arg` (or `QUARKUS_OTEL_TRACES_SAMPLER_ARG`) at runtime to adjust volume.
 
 Usage:
 
