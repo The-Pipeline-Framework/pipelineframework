@@ -2,17 +2,19 @@
 
 Read this reference when building a custom Connector boundary for your own application, packaging a reusable Connector for your organisation, or contributing a Connector to [`The-Pipeline-Framework/pipelineframework-connectors`](https://github.com/The-Pipeline-Framework/pipelineframework-connectors).
 
-A Connector owns external I/O (HTTP, SDK, database, messaging, storage, or provider API access) behind a typed TPF boundary so ordinary business steps stay pure and transport-neutral.
+A Connector owns external I/O (HTTP, provider SDKs, messaging, object storage, or external service APIs) behind a typed TPF boundary so ordinary business steps stay pure and transport-neutral.
+
+> **Database anti-pattern warning:** Do **not** default to writing a custom database Connector—and treat any Connector that **writes to a database** as a strong anti-pattern until a closer examination proves otherwise. For durable application writes, TPF's **Persistence plugin/aspect** should normally suffice (mapping canonical values to persistence representations/entities without inventing a DB-writing Command Connector). For SQL/relational reads, use the existing **JPA Query Connector** (`query-jpa` / `query-hibernate-reactive`) rather than querying a database directly from a step or building a custom SQL reader. Not every database is SQL (document, graph, vector, or proprietary external stores may still warrant a typed Query or specialised Connector when nothing in the catalogue fits), but always examine Persistence and JPA Query first.
 
 ## 1. Choose the lightest Connector tier first
 
-Before creating a new JVM Connector module, choose the lightest tier that owns the boundary cleanly:
+Before creating a new Connector module, check the [Connector Catalogue](/develop/connectors/catalogue) and choose the lightest tier that owns the boundary cleanly:
 
-1. **Tier 1 — Built-in or imported Connectors (prefer first):** Use pinned capabilities already compiled into the engine and native `tpf` CLI (`http.client` v1, or imported MCP, GraphQL, and OpenAPI operations). Zero custom adapter code is required, and credentials stay 100% inside the engine via host `ConnectionResolver`.
+1. **Tier 1 — Built-in, existing, or imported Connectors (prefer first):** Reuse capabilities already supplied by TPF and `pipelineframework-connectors`—including `http.client` v1 (compiled into the engine and native `tpf` CLI), **JPA Query** (`query-jpa` / `query-hibernate-reactive` for SQL/JPA reads), and imported OpenAPI, GraphQL, or MCP operations (plus catalogue connectors such as object ingest, LLM, embeddings, and pgvector). Zero custom adapter code is required, and credentials stay inside the engine/host via `ConnectionResolver`. (Remember: durable application DB writes belong in the **Persistence aspect**, not a custom Connector.)
 2. **Tier 2 — App-owned custom foreign or Spring Connector host:** When an application needs a provider-specific SDK in **TypeScript**, **Python**, **PHP 8.2+**, or **Spring Boot** (`@TpfQueryConnector`, `@TpfCommandConnector`, `@TpfCommandReconciler`), implement a thin Tier-2 Connector host behind the single TPF execution engine (ADR-0092 / ADR-0094).
    - The TPF engine retains full authority over `CommandEffectStore`, `QueryCaptureStore`, `providerIdempotencyKey`, pre-send `CommandRecoveryBinding`, `RETURN_RECORDED` replay, and `AMBIGUOUS` reconciliation.
    - Deploy pure business function hosts and Tier-2 custom Connector hosts in **separate processes/services with distinct HMAC secrets** so pure business logic never sees provider credentials.
-3. **Tier 3 — Reusable JVM ecosystem Connectors (`pipelineframework-connectors`):** Build a reusable JVM Connector module when the capability should be shared across applications as a Maven artifact, relies on JVM ecosystem libraries (JPA/Hibernate, pgvector, enterprise Java SDKs), contributes reusable canonical protocol types or representation providers, or is intended for upstream OSS contribution.
+3. **Tier 3 — Reusable JVM ecosystem Connectors (`pipelineframework-connectors`):** Build a new reusable JVM Connector module only when no existing catalogue Connector or Persistence aspect fits and the capability should be shared across applications as a Maven artifact, relies on JVM ecosystem libraries (non-SQL stores, enterprise Java SDKs), contributes reusable canonical protocol types or representation providers, or is intended for upstream OSS contribution.
 
 ## 2. Respect ownership boundaries
 
