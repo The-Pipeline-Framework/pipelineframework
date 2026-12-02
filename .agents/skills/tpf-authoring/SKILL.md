@@ -5,7 +5,7 @@ description: Design, author, or migrate applications built with The Pipeline Fra
 
 # TPF authoring
 
-Use this Skill as the architectural prior for TPF application work. It prevents ordinary Java, Spring, repository, and workflow-engine patterns from displacing a TPF mechanism that already owns the job. This is not API documentation, a support matrix, or guidance for maintaining TPF itself.
+Use this Skill as the architectural prior for TPF application work. It prevents ordinary Java, Spring, Express/FastAPI/Laravel/Symfony, repository, queue-worker (Celery/BullMQ/Messenger), and workflow-engine patterns from displacing a TPF mechanism that already owns the job. This is not API documentation, a support matrix, or guidance for maintaining TPF itself.
 
 This Skill defines architectural priors. Evidence for syntax or capability must match the application's exact pinned TPF release. Verify release support before inventing an application workaround.
 
@@ -59,18 +59,18 @@ final class BuildReceipt implements ReactiveService<ApprovedPayment, Receipt> {
 
 Do not inject repositories, connector clients, object stores, materializers, workflow registries, retry ledgers, or LLM clients into authored steps unless current TPF capabilities have been searched and a genuine gap is proven. If the pipeline already knows a fact, carry it. Query is only for a new/current/historical observation.
 
-## Choose the authored shape before Java
+## Choose the authored shape before code
 
 - One input -> one result is `ONE_TO_ONE`; one input -> stream is `ONE_TO_MANY`; stream -> one result is `MANY_TO_ONE`; stream -> stream is `MANY_TO_MANY`.
-- Put cardinality in pipeline topology. Do not hide a stream boundary inside an arbitrary `List` merely because Java collections are convenient.
-- Prefer reactive shapes for async work and end-to-end backpressure. Use an explicit blocking shape for synchronous libraries; list forms materialize, while the supported iterator shape is incremental.
+- Put cardinality in pipeline topology. Do not hide a stream boundary inside an arbitrary `List`, TypeScript array, Python list, or PHP array merely because in-memory collections are convenient.
+- Prefer reactive or incremental streaming shapes (`Multi`, `Flux`, async generators, `Iterator`, PHP `Generator`) for async work and end-to-end backpressure. Use an explicit blocking shape when the underlying library is synchronous; list forms materialize, while iterator/generator shapes stay incremental.
 - Use an ordinary service for an application transformation. Use an operator when a reusable/delegated execution unit owns its own model or genuinely needs an independently selectable boundary. A helper method or one application's policy is not an operator.
 - Query and Command are semantic I/O boundaries, not operator variants. `await:` is an orthogonal
   deferred-completion modifier on an ordinary authored operation, not a standalone step kind.
 - Use `ONE_TO_MANY` for one-input-to-stream cardinality. Do not call that shape an Expansion; compatibility code may still parse the historical uppercase `EXPANSION` token.
 - A Block is a compile-time dependency containing reusable pipeline definitions. The application still owns connector bindings and Command authority.
 - An Expansion is a versioned distribution package of related Blocks, Connectors, and supporting assets. It does not introduce a runtime step kind or transfer application-owned bindings and authority into the package.
-- Repeated fields are value shape, not stream/cardinality semantics. Use unions and `accepts` for compiler-known branch applicability, not Java `instanceof` or switch dispatch.
+- Repeated fields are value shape, not stream/cardinality semantics. Use unions and `accepts` for compiler-known branch applicability, not `instanceof` or ad-hoc language switch dispatch.
 - Within each pipeline definition, resolve aliases, unions and `accepts` to concrete canonical types. Each type may have at most one ordinary consumer and one self-call continuation. Operations and calls to other definitions share the ordinary-consumer namespace; calls to the enclosing definition share the continuation namespace. Overlap is forbidden within either namespace, but permitted between them. Reuse in separate definitions is independent.
 - Express bounded recursion as a LOCAL unary pipeline step with `pipeline: self`, including at the root. The enclosing nested definition’s name is equivalent. Self-calls return through remaining caller steps; they still require compatible boundaries and valid ordered routing. Do not use the removed definition-level `recur` declaration. Verify support in the pinned release.
 - A later ordinary operation needing different authority or behaviour should consume a distinct canonical type. Do not introduce a nominal wrapper merely to distinguish a self-call from the ordinary consumer of the same type.
@@ -111,6 +111,7 @@ Do not inject settings registries into authored steps. Telemetry boundary metada
 Start with the simplest supported deployment shape. Add runtime/deployment separation only for a real isolation, scaling, security, failure, or ownership need. Runtime layout is logical placement; Maven/build topology decides artifacts; transport decides how calls cross boundaries. `pipeline.runtime.yaml` does not convert values or rewrite Maven modules.
 
 - Read [execution-and-replay.md](references/execution-and-replay.md) for Query/Command/Await, connectors, aspects, persistence/cache/capture/effects, resilience, retry/DLQ, or checkpoint handoff.
+- Read [connector-development.md](references/connector-development.md) when building a custom Tier-2 foreign/Spring Connector host, packaging a reusable Tier-3 JVM Connector, or contributing a Connector to `pipelineframework-connectors`.
 - Read [deployment-and-packaging.md](references/deployment-and-packaging.md) for configuration lifetime, telemetry, runtime placement, transport/platform, generated artifacts, bootstrap, testing, or single-unit packaging.
 
 ## Author polyglot and Spring Boot hosts cleanly
@@ -203,7 +204,7 @@ Implementation classes prove capability; they do not define application architec
 
 1. Define one observable user outcome and a meaningful failure case. Sketch the complete journey from entry point to visible result in `pipeline.yaml` and canonical types. Identify the data, observations, effects and suspension, then choose their TPF boundaries.
 2. Use the pinned TPF release and load only the relevant reference. Compile the authored shape and probe the hardest uncertain behavior early. When the evidence answers the question, continue building. Isolate confirmed framework gaps in a focused reproduction and keep building the parts that can proceed independently.
-3. Connect the whole journey with the smallest authored code (Java services/operators for Quarkus-native steps, or thin `@TpfFunction` / TypeScript / Python / PHP foreign host handlers exercised locally with `tpf dev`) and supported local bindings. Put a runnable version in front of the user as soon as they can exercise the flow. Label fixture bindings, known defects and pending acceptance checks so early feedback is grounded in what actually runs.
+3. Connect the whole journey with the smallest authored code (Java services/operators for Quarkus-native steps, or thin `@TpfFunction` / TypeScript / Python / PHP foreign host handlers) and supported local bindings. For non-JVM polyglot slices, `tpf generate --lang <typescript|python|php>` plus `tpf dev` delivers a runnable, crash-testable vertical slice immediately with no JDK, Maven, or Quarkus scaffold required. Put a runnable version in front of the user as soon as they can exercise the flow. Label fixture bindings, known defects and pending acceptance checks so early feedback is grounded in what actually runs.
 4. Identify required deployment bindings and their owners early. Run focused checks during authoring, then run every applicable acceptance gate on the integrated slice, including full verification, packaging and hosted verification where required. Reuse evidence that still applies to the current inputs. Acceptance and release require all applicable gates to pass.
 
 For example, let a developer run a ready feature node, see its result and retry using the same receipt. Connect the typed Query, Command, Await and persistence aspect with local bindings. Probe nested Await continuation early if it is uncertain on the pinned Runtime. Run the full suite, PostgreSQL receipt proof and applicable package checks once the journey is connected.
