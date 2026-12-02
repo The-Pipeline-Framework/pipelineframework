@@ -90,6 +90,8 @@ quarkus.shutdown.delay=10S
 quarkus.shutdown.timeout=30S
 ```
 
+In Kubernetes deployments, also set `spec.terminationGracePeriodSeconds` above `quarkus.shutdown.delay + quarkus.shutdown.timeout` (plus any `preStop` hook and process teardown margin — for example `60` seconds for a 10-second delay and 30-second drain timeout) so the kubelet does not send `SIGKILL` before in-flight work finishes draining.
+
 While draining, `PipelineReadinessCheck` reports `DOWN` with `state=DRAINING` and the current `inFlight` count, `QueueAsyncSweepLoopHost`, `KafkaAwaitCompletionConsumer`, and SQS pollers stop pulling new work, and `PipelineExecutionService` rejects new execution admissions while letting already-admitted in-flight executions complete.
 
 ## Design Notes

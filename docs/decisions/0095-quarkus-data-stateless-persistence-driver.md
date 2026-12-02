@@ -54,7 +54,8 @@ flowchart LR
 ### 1. Explicit stateless semantics without pulling blocking ORM dependencies
 
 - `StatelessReactivePersistenceProvider` resolves `Mutiny.SessionFactory` lazily from Quarkus ArC
-  and executes writes inside `sessionFactory.withStatelessTransaction(session -> session.upsert(entity))`
+  and executes writes inside `sessionFactory.withStatelessTransaction(...)` using
+  `session.insert(entity)` for `persist(...)` and `session.upsert(entity)` for `persistOrUpdate(...)`
   on a duplicated Vert.x context without first-level cache retention, dirty-checking, or implicit
   JPA relationship cascades.
 - `persistence-plugin` stays strictly reactive and does not pull blocking `quarkus-hibernate-orm`

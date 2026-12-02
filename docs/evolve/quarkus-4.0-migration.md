@@ -11,7 +11,7 @@ Quarkus 4 runtime upgrades.
 ```mermaid
 flowchart TD
     W1["Wave 1: pipelineframework-contracts (#74)\nJackson 3.1.8 + Protobuf 4.35.1 + ADR-0042 golden tests"] --> W2["Wave 2: pipelineframework-compiler (#83)\nJackson 3.1.8 codegen + zero Jackson 2"]
-    W1 --> W3["Wave 3: pipelineframework-runtime (#156)\nQuarkus 4.0.1 + Vert.x 5 + Spring Boot 4.1.2 +\nADR-0095 Stateless Persistence + Graceful Shutdown"]
+    W1 --> W3["Wave 3: pipelineframework-runtime (#157 -> #158 -> #156)\nQuarkus 4.0.1 + Vert.x 5 + Spring Boot 4.1.2 +\nADR-0095 Stateless Persistence + Graceful Shutdown"]
     W2 --> W3
     W3 --> W4A["Wave 4: pipelineframework-connectors (#66)\nHibernate 8 / HR 5 + Vert.x 5 Pool +\nLangChain4j 2.0 + mcp-json-jackson3"]
     W4A --> W4B["Wave 4: pipelineframework-blocks (#26)\nCDI 5.0 + Jackson 3.1.8"]
@@ -20,6 +20,9 @@ flowchart TD
     W4C --> W5["Wave 5: pipelineframework (#1142)\nBOM + transport-completeness-tests + ADR-0095 + docs"]
     W4D --> W5
     W5 --> W6["Wave 6: pipelineframework-examples (#75)\nQuarkus 4.0.1 + TLS Registry +\nBounded Leyden AOT probe (JDK 25)"]
+    W5 --> W7A["Wave 7: pipelineframework-reference-implementations (#28)\nCheckout + Search + QuickBooks on Quarkus 4.0.1"]
+    W5 --> W7B["Wave 7: csv-kafka-payments (#50)\nKafka + Hibernate 8 + LocalStack pilot proof"]
+    W5 --> W7C["Wave 7: rag-turnkey (#15)\nIndexer + Query + LangChain4j 2.0 on Quarkus 4.0.1"]
 ```
 
 ## Verified `quarkus-bom:4.0.1` dependency baseline
@@ -60,22 +63,33 @@ Resolved directly from Maven Central (`io.quarkus.platform:quarkus-bom:4.0.1` an
    `PipelineJson` registers `ByteArrayTreeSafeSerializer` to emit `BinaryNode` when writing into a
    `TreeBuildingGenerator`, preserving byte-array value equality across await and command codecs.
 5. **Unchecked `tools.jackson.core.JacksonException` and strict `JsonNode.asString()`**: Jackson 3
-   throws unchecked `JacksonException` instead of checked `IOException`, and `JsonNode.asString()`
-   throws on container/missing nodes unless a default (`asString("")`) is supplied.
+   throws unchecked `JacksonException` instead of checked `IOException`, wraps low-level I/O
+   failures in `JacksonIOException` (unwrapped in `TransportBoundaryFailureClassifier` before
+   malformed-request classification), and `JsonNode.asString()` throws on container/missing nodes
+   unless a default (`asString("")`) is supplied.
+6. **Unified Quarkus 4 HTTP/gRPC server**: Quarkus 4 removes separate gRPC server mode
+   (`quarkus.grpc.server.use-separate-server`, `quarkus.grpc.server.host`, and
+   `quarkus.grpc.server.port` are unrecognized and ignored); gRPC endpoints always share the
+   unified Vert.x HTTP server (`quarkus.http.host`, `quarkus.http.port`, `quarkus.http.ssl-port`).
+   Multi-service launchers such as Checkout's `TpfgoCheckpointFlowIT` and `start-stack.sh` now bind
+   each service's HTTP and gRPC traffic on one shared port.
 
 ## Coordinated pull requests and verification record (`codex/quarkus-4.0`)
 
-| Wave | Repository | PR / Commit | Build & Test Evidence |
+| Wave | Repository | PR / Stack | Build & Test Evidence |
 | :--- | :--- | :--- | :--- |
-| **Wave 1** | `pipelineframework-contracts` | PR #74 (`0279de1`) | Java 21: 10/10 modules `install` PASS; `polyglot-v0` (254 Java / 247 Node / 247 Python / 36 mutation checks) & `polyglot-policy-v1` (55×3 + 42 mutation checks) PASS; `ByteArrayTreeSafeSerializer` regression test PASS; `major version: 65` |
-| **Wave 2** | `pipelineframework-compiler` | PR #83 (`e60bfe4`) | Java 21 (merged with `origin/main` PHP 8.2+ target `b7de642`): `install` PASS (1,010+ tests, 0 failures/errors); zero Jackson 2 `core`/`databind`; `major version: 65` |
-| **Wave 3** | `pipelineframework-runtime` | PR #156 (`0f3bd4a`) | Java 21: all 16 modules PASS — **3,248 Surefire tests** (475 suites, 0 fail/err, 3 skipped) + **163 Failsafe LocalStack ITs** (23 suites) + all `release-maven-plugin` Invoker ITs on Quarkus `4.0.1` + 10/10 Node & Python publication contract tests; `spring-host-starter` clean on Spring Boot `4.1.2`; `major version: 65` |
-| **Wave 4** | `pipelineframework-connectors` | PR #66 (`8f56e09`) | Java 21: all modules PASS — **418 Surefire tests** (69 suites) + **11 Failsafe ITs** (3 suites: `HibernateReactiveQueryConnectorIT` 9 tests on HR `5.1.0.CR3`, `PgVectorConnectorIT` on Vert.x 5 `Pool` + pgvector PG17); `mcp-connector` verified on `mcp-json-jackson3:2.0.1` with zero `mcp-json-jackson2`; `major version: 65` |
-| **Wave 4** | `pipelineframework-blocks` | PR #26 (`ec39a13`) | Java 21: all modules PASS — **36 Surefire tests** (7 suites, 0 fail/err/skip) |
-| **Wave 4** | `pipelineframework-cli` | PR #35 (`97b8ced`) | OpenJDK 25: all 6 modules + shaded JAR & distribution `.zip`/`.tar.gz` PASS — **62 Surefire tests** (13 suites, 0 fail/err/skip), including `NativeReachabilityMetadataTest` updated for Jackson 3 |
+| **Wave 1** | `pipelineframework-contracts` | PR #74 | Java 21: 10/10 modules `install` PASS; `polyglot-v0` (254 Java / 247 Node / 247 Python / 36 mutation checks) & `polyglot-policy-v1` (55×3 + 42 mutation checks) PASS; `ByteArrayTreeSafeSerializer` defensive clone + `NON_EMPTY` + polymorphic `@JsonTypeInfo` tests PASS; `major version: 65` |
+| **Wave 2** | `pipelineframework-compiler` | PR #83 | Java 21 (merged with `origin/main` PHP 8.2+ target `b7de642`): `install` PASS (**1,013 tests**, 0 failures/errors); `FAIL_ON_UNKNOWN_PROPERTIES` preserved in generated GCP mappers; zero Jackson 2 `core`/`databind`; `major version: 65` |
+| **Wave 3** | `pipelineframework-runtime` | Stack: PR #157 (85 files) → PR #158 (49 files) → PR #156 (52 files, `codex/quarkus-4.0` head) | Java 21: all 16 modules PASS — **3,248 Surefire tests** (475 suites, 0 fail/err, 3 skipped) + **163 Failsafe LocalStack ITs** (23 suites) + all `release-maven-plugin` Invoker ITs on Quarkus `4.0.1` + 10/10 Node & Python publication contract tests; `spring-host-starter` clean on Spring Boot `4.1.2`; `major version: 65` |
+| **Wave 4** | `pipelineframework-connectors` | PR #66 | Java 21: all modules PASS — **419 Surefire tests** (69 suites, including `FAIL_ON_UNKNOWN_PROPERTIES` decision projection test) + **11 Failsafe ITs** (3 suites: `HibernateReactiveQueryConnectorIT` 9 tests on HR `5.1.0.CR3`, `PgVectorConnectorIT` on Vert.x 5 `Pool` + pgvector PG17); `mcp-connector` verified on `mcp-json-jackson3:2.0.1` with zero `mcp-json-jackson2`; `major version: 65` |
+| **Wave 4** | `pipelineframework-blocks` | PR #26 | Java 21: all modules PASS — **36 Surefire tests** (7 suites, 0 fail/err/skip) |
+| **Wave 4** | `pipelineframework-cli` | PR #35 | OpenJDK 25: all 6 modules + shaded JAR & distribution `.zip`/`.tar.gz` PASS — **62 Surefire tests** (13 suites, 0 fail/err/skip), including `NativeReachabilityMetadataTest` updated for Jackson 3 |
 | **Wave 4** | `pipelineframework-expansions` | Verified (no diff) | Java 21: `install` PASS against staged Waves 1–4 with zero source changes required |
 | **Wave 5** | `pipelineframework` | PR #1142 | Java 21: `pipelineframework-bom` + `transport-completeness-tests` (**14 tests**, 4 suites, 0 fail/err) PASS; ADR-0095 promoted to `accepted`; VitePress `npm test` (42/42) & `npm run build` PASS |
-| **Wave 6** | `pipelineframework-examples` | PR #75 (`d6a54ab`) | Java 21: all example & proof modules PASS — **113 Surefire tests** (44 suites, 1 skipped) + **38 Failsafe ITs** (19 suites) + 10/10 `restaurant-approval/self-host` Python tests; TLS Registry (`VO-09`) verified across all 5 Restaurant Approval services; Project Leyden AOT (`VO-10`) verified on OpenJDK `25.0.4.1` |
+| **Wave 6** | `pipelineframework-examples` | PR #75 | Java 21: all example & proof modules PASS — **113 Surefire tests** (44 suites, 1 skipped) + **38 Failsafe ITs** (19 suites) + 10/10 `restaurant-approval/self-host` Python tests; TLS Registry (`VO-09`) verified across all 5 Restaurant Approval services with expiry/fingerprint-validated cert generation; Project Leyden AOT (`VO-10`) verified on OpenJDK `25.0.4.1` |
+| **Wave 7** | `pipelineframework-reference-implementations` | PR #28 | Java 21: full `verify` PASS across Checkout, Search, and QuickBooks — **171 Surefire tests** (45 suites, 0 fail/err, 1 skipped) + **37 Failsafe ITs** (11 suites, 0 fail/err/skip, including all 4 `TpfgoCheckpointFlowIT` 9-service E2E tests on unified HTTP/gRPC ports, `SearchPipelineEndToEndIT`, `SearchReplayEndToEndIT`, and QuickBooks); `spotless:check` PASS |
+| **Wave 7** | `csv-kafka-payments` | PR #50 | Java 21: full `smoke` suite PASS — all 8 core modules (`install`) + `self-host/pilot/build-and-prove.sh` (`ingress-lambda-svc`, `worker-lambda-svc`, `provider-lambda-svc`, LocalStack S3/DynamoDB/SQS `run-local-proof.py --execute-workers --probe-part-limit`, and `durable-action-lambda-svc`; **68 Surefire tests**, 13 suites, 0 fail/err, 1 skipped) |
+| **Wave 7** | `rag-turnkey` | PR #15 | Java 21: full `verify` PASS across all 4 modules (`support`, `indexer`, `query` including `LangChain4jAugmentationTest`, `system-test`) with zero Java source changes required |
 
 ## Slice 1D (`VO-10`) Project Leyden AOT benchmark results
 
@@ -109,9 +123,10 @@ and booted with `-XX:AOTMode=on -XX:AOTCache=app.aot`:
 | **VO-09** | Slice 1C Centralized Quarkus 4 TLS Registry | **Verified** | All 5 `restaurant-approval` services migrated to `quarkus.http.tls-configuration-name=pipeline-server` + `quarkus.tls.pipeline-server.*` + `reload-period` (zero legacy `quarkus.http.ssl.certificate.*`); live HTTPS boot verified in `monolith-svc` and all Restaurant Approval tests + 10/10 self-host Python tests pass |
 | **VO-10** | Slice 1D Bounded JDK 25 Project Leyden `aot-jar` probe | **Verified** | `stdio-object-demo` (`1.30×`, `-23.3%`) and `restaurant-approval/monolith-svc` (`1.42×`, `-29.8%` Quarkus / `-29.3%` wall) with `Opened AOT cache app.aot.` & `major version: 65` |
 
-## Downstream compatibility-set note
+## Compatibility-set readiness
 
-All core TPF component repositories and `pipelineframework-examples` are open on the shared
-compatibility-set branch `codex/quarkus-4.0`. Downstream consumer repositories outside this workspace
-(`pipelineframework-reference-implementations`, `csv-kafka-payments`, `rag-turnkey`) remain on
-Quarkus `3.39.2` until their corresponding `codex/quarkus-4.0` PRs are opened alongside this set.
+All 11 participating TPF component, example, reference-implementation, and application repositories
+are open on the shared compatibility-set branch `codex/quarkus-4.0` (with `pipelineframework-runtime`
+stacked as `#157` → `#158` → `#156` so every PR stays below 100 files while keeping `#156` as the
+unique `codex/quarkus-4.0` compatibility-set head). Merge order follows the dependency graph once
+the cross-repository `tpf/system-tests` compatibility set passes.
