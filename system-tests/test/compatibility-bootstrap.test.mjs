@@ -10,10 +10,12 @@ const sha = 'abcdef1234567890abcdef1234567890abcdef12';
 const target = (component, pullRequestNumber) => ({component, pullRequestNumber, sourceSha: sha, baseSha: sha, baseRef: 'main', merged: false});
 const currentHead = (value) => ({baseRef: 'main', sha: value});
 
-test('CLI consumes the exact Compiler and Runtime candidates', () => {
+test('CLI consumes the exact Compiler, Connectors, and Runtime candidates', () => {
   assert.equal(config.components.cli.consumerVersionProperties.compiler, 'tpf.compiler.version');
+  assert.equal(config.components.cli.consumerVersionProperties.connectors, 'tpf.connectors.version');
   assert.equal(config.components.cli.consumerVersionProperties.runtime, 'tpf.runtime.version');
   assert.equal(config.components.runtime.consumerVersionProperties.cli, undefined);
+  assert.equal(config.components.connectors.consumerVersionProperties.cli, undefined);
   const baselineSha = '1'.repeat(40);
   const heads = Object.fromEntries(Object.keys(config.components).map((component) => [component, currentHead(baselineSha)]));
   const baseline = {
@@ -26,12 +28,19 @@ test('CLI consumes the exact Compiler and Runtime candidates', () => {
   assert.ok(augmented.targets.some(({component}) => component === 'cli'), 'Runtime release tooling changes must rebuild CLI');
   const ordered = orderedMavenTargets(config, new Map(augmented.targets.map((value) => [value.component, value])))
     .map(({component}) => component);
-  assert.ok(ordered.indexOf('runtime') < ordered.indexOf('cli'));
+  assert.ok(ordered.indexOf('runtime') < ordered.indexOf('connectors'));
+  assert.ok(ordered.indexOf('connectors') < ordered.indexOf('cli'));
+  const connectorAugmented = augmentCompatibilityTargets(config, baseline, {schemaVersion: 1, targets: [target('connectors', 66)]}, heads);
+  assert.ok(connectorAugmented.targets.some(({component}) => component === 'cli'), 'Connector changes must rebuild CLI');
 });
 
 test('compatibility Maven candidates build in dependency order', () => {
   assert.equal(config.components.connectors.consumerVersionProperties.compiler, 'pipelineframework.compiler.version',
     'Connector compiler-dependent tests must use the selected compiler candidate');
+  assert.equal(config.components.references.consumerVersionProperties.blocks, 'pipelineframework.blocks.version',
+    'Reference implementations must pin the selected blocks candidate');
+  assert.equal(config.components.references.consumerVersionProperties.expansions, 'pipelineframework.expansions.version',
+    'Reference implementations must pin the selected expansions candidate');
   const targets = new Map([
     ['connectors', target('connectors', 17)],
     ['runtime', target('runtime', 7)],
@@ -42,7 +51,7 @@ test('compatibility Maven candidates build in dependency order', () => {
   ]);
   assert.deepEqual(
     orderedMavenTargets(config, targets).map(({component}) => component),
-    ['contracts', 'compiler', 'runtime', 'cli', 'connectors']
+    ['contracts', 'compiler', 'runtime', 'connectors', 'cli']
   );
 });
 
