@@ -9,7 +9,6 @@ import {
 } from "./replay-counter-policy.js";
 
 const mount = document.getElementById("threeMount");
-const appShell = document.querySelector(".app-shell");
 const viewport = document.querySelector(".viewport");
 const playerSurface = document.getElementById("playerSurface");
 const playerChrome = document.getElementById("playerChrome");
@@ -233,7 +232,6 @@ let activeLayoutStorageKey = null;
 let chromeHideTimeout = null;
 let fatalRenderErrorLatched = false;
 let openModal = null;
-let modalReturnFocusElement = null;
 let isScrubbingTimeline = false;
 let dragState = null;
 let suppressNextCanvasClick = false;
@@ -404,7 +402,7 @@ function emptyAnimationPolicy() {
 
 function normalizeReplayDocument(document) {
   const events = Array.isArray(document.events)
-    ? [...document.events].sort((left, right) => {
+    ? document.events.toSorted((left, right) => {
         const leftTime = playbackTimeForEvent(left);
         const rightTime = playbackTimeForEvent(right);
         if (leftTime !== rightTime) {
@@ -748,7 +746,7 @@ function augmentTopologyWithConnectorNodes(topology, connectors = []) {
   const runtimeStepClasses = new Set(steps.map((step) => step.runtimeStepClass).filter(Boolean));
   const businessSteps = steps.filter((step) => !step.sideEffect && !connectorRenderRole(step));
   const firstBusinessStep = businessSteps[0]?.step ?? null;
-  const lastBusinessStep = [...businessSteps].reverse().find((step) => resolveDisplayRole(step) === "primary")?.step
+  const lastBusinessStep = businessSteps.findLast((step) => resolveDisplayRole(step) === "primary")?.step
     ?? businessSteps[businessSteps.length - 1]?.step
     ?? null;
 
@@ -1499,32 +1497,17 @@ function scheduleCompletionPrompt() {
   }, COMPLETION_PROMPT_DELAY_MS);
 }
 
-function openModalElement(name, element) {
-  if (name === "source") {
-    syncStagedReplaySourceToActive();
-  }
-  if (!openModal) {
-    modalReturnFocusElement = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  }
-  openModal = name;
-  if (appShell) {
-    appShell.inert = true;
-  }
-  element.hidden = false;
-  element.setAttribute("aria-hidden", "false");
-  revealPlayerChrome(true);
-  window.requestAnimationFrame(() => {
-    if (openModal !== name || element.hidden) {
-      return;
-    }
-    const focusTarget = name === "source"
-      ? (datasetSelect ?? sourceCloseButton)
-      : infoCloseButton;
-    focusTarget?.focus({ preventScroll: true });
-  });
+function isOutsideDialogBounds(dialog, event) {
+  const rect = dialog.getBoundingClientRect();
+  return (
+    event.clientX < rect.left
+    || event.clientX > rect.right
+    || event.clientY < rect.top
+    || event.clientY > rect.bottom
+  );
 }
 
-function closeModalElement(name, element) {
+function finalizeModalClose(name) {
   if (openModal !== name) {
     return;
   }
@@ -1532,22 +1515,36 @@ function closeModalElement(name, element) {
     syncStagedReplaySourceToActive();
   }
   openModal = null;
-  element.hidden = true;
-  element.setAttribute("aria-hidden", "true");
-  if (appShell) {
-    appShell.inert = false;
-  }
   revealPlayerChrome(!prefersTapChrome);
-  if (modalReturnFocusElement?.isConnected) {
-    modalReturnFocusElement.focus({ preventScroll: true });
+}
+
+function openModalElement(name, element) {
+  if (name === "source") {
+    syncStagedReplaySourceToActive();
   }
-  modalReturnFocusElement = null;
+  if (openModal && openModal !== name) {
+    const previous = openModal === "info" ? infoModal : sourceModal;
+    if (previous?.open) {
+      previous.close();
+    }
+  }
+  openModal = name;
+  if (!element.open) {
+    element.showModal();
+  }
+  revealPlayerChrome(true);
+}
+
+function closeModalElement(name, element) {
+  if (element?.open) {
+    element.close();
+    return;
+  }
+  finalizeModalClose(name);
 }
 
 function clearElement(element) {
-  while (element.firstChild) {
-    element.removeChild(element.firstChild);
-  }
+  element.replaceChildren();
 }
 
 function renderRunParameters(runParameters) {
@@ -1834,14 +1831,14 @@ async function loadBuiltInReplay(datasetKey) {
   try {
     document = JSON.parse(text);
   } catch (error) {
-    throw new Error(`${dataset.label} is not valid replay JSON: ${error.message}`);
+    throw new Error(`${dataset.label} is not valid replay JSON: ${error.message}`, { cause: error });
   }
   setLoadProgress(true, 0.96, `Rendering ${dataset.label}...`);
   await nextAnimationFrame();
   try {
     loadReplay(document, dataset.label, datasetKey);
   } catch (error) {
-    throw new Error(`${dataset.label} could not be rendered: ${error.message}`);
+    throw new Error(`${dataset.label} could not be rendered: ${error.message}`, { cause: error });
   }
   finishLoadProgress(`${dataset.label} loaded`);
 }
@@ -2040,7 +2037,7 @@ function computeAutomaticLayoutPositions(topology) {
 
 function analyzePrimaryBranchLayout(baseSteps, transitions) {
   const baseStepNames = new Set(baseSteps.map((step) => step.step));
-  const orderedBaseSteps = [...baseSteps].sort((left, right) =>
+  const orderedBaseSteps = baseSteps.toSorted((left, right) =>
     (left.index ?? Number.MAX_SAFE_INTEGER) - (right.index ?? Number.MAX_SAFE_INTEGER));
   const primaryTransitions = transitions.filter((transition) =>
     (transition?.relationKind ?? "primary") === "primary"
@@ -4652,29 +4649,27 @@ window.addEventListener("resize", () => {
   }
 });
 
-for (const modal of [infoModal, sourceModal]) {
-  modal.addEventListener("click", (event) => {
-    const closeTarget = event.target.closest("[data-close-modal]");
-    if (closeTarget) {
-      const name = closeTarget.getAttribute("data-close-modal");
-      if (name === "info") {
-        closeModalElement("info", infoModal);
-      } else if (name === "source") {
-        closeModalElement("source", sourceModal);
-      }
-    }
+for (const [name, modal] of [["info", infoModal], ["source", sourceModal]]) {
+  let pointerDownOnBackdrop = false;
+  modal.addEventListener("close", () => {
+    pointerDownOnBackdrop = false;
+    finalizeModalClose(name);
   });
-}
-
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") {
-    if (openModal === "info") {
-      closeModalElement("info", infoModal);
-    } else if (openModal === "source") {
-      closeModalElement("source", sourceModal);
-    }
+  if (!("closedBy" in HTMLDialogElement.prototype)) {
+    modal.addEventListener("pointerdown", (event) => {
+      pointerDownOnBackdrop = event.target === modal && isOutsideDialogBounds(modal, event);
+    });
+    modal.addEventListener("pointerup", (event) => {
+      const shouldDismiss = pointerDownOnBackdrop
+        && event.target === modal
+        && isOutsideDialogBounds(modal, event);
+      pointerDownOnBackdrop = false;
+      if (shouldDismiss) {
+        modal.close();
+      }
+    });
   }
-});
+}
 
 window.addEventListener("popstate", () => {
   reloadIfViewerShellRouteChanged();
@@ -4684,19 +4679,13 @@ window.addEventListener("pageshow", () => {
   if (reloadIfViewerShellRouteChanged()) {
     return;
   }
-  if (!infoModal.hidden) {
-    infoModal.hidden = true;
-    infoModal.setAttribute("aria-hidden", "true");
+  if (infoModal.open) {
+    infoModal.close();
   }
-  if (!sourceModal.hidden) {
-    sourceModal.hidden = true;
-    sourceModal.setAttribute("aria-hidden", "true");
+  if (sourceModal.open) {
+    sourceModal.close();
   }
   openModal = null;
-  modalReturnFocusElement = null;
-  if (appShell) {
-    appShell.inert = false;
-  }
   cancelCompletionPrompt();
   syncStagedReplaySourceToActive();
   if (isLoadingReplay || isScrubbingTimeline) {

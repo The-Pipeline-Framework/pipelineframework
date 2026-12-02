@@ -800,11 +800,17 @@ export default withMermaid(
     },
 
     head: [
-      // Add Google Fonts for Quarkus-like typography
+      ['meta', { name: 'color-scheme', content: 'light dark' }],
+      // Preconnect and load Red Hat typography in a single stylesheet request
       ['link', { rel: 'preconnect', href: 'https://fonts.googleapis.com' }],
       ['link', { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' }],
-      ['link', { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;500;700;900&display=swap' }],
-      ['link', { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Red+Hat+Text:wght@400;500&display=swap' }]
+      [
+        'link',
+        {
+          rel: 'stylesheet',
+          href: 'https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;500;700;900&family=Red+Hat+Text:wght@400;500&display=swap'
+        }
+      ]
     ]
   })
 )

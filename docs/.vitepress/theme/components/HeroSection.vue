@@ -113,11 +113,16 @@ export default {
   border-radius: 8px;
   font-weight: 600;
   text-decoration: none;
-  transition: all 0.25s ease;
+  transition: background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
   border: 1px solid;
   text-align: center;
   margin: 0.5rem 0;
   font-size: 1rem;
+}
+
+.button:focus-visible {
+  outline: 3px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
 }
 
 .button.primary {
@@ -129,19 +134,17 @@ export default {
 .button.primary:hover {
   background-color: var(--vp-c-brand-dark);
   border-color: var(--vp-c-brand-dark);
-  transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.3);
+  box-shadow: 0 6px 16px rgb(37 99 235 / 30%);
 }
 
 .button.secondary {
   background-color: transparent;
-  border-color: var(--vp-c-brand);
-  color: var(--vp-c-brand);
+  border-color: var(--vp-c-brand-1);
+  color: var(--vp-c-brand-1);
 }
 
 .button.secondary:hover {
-  background-color: rgba(37, 99, 235, 0.1);
-  transform: translateY(-2px);
+  background-color: rgb(37 99 235 / 10%);
 }
 
 .hero-features {
@@ -157,14 +160,32 @@ export default {
   background: var(--vp-c-bg);
   border-radius: 12px;
   padding: 1.5rem;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 5%);
+  transition: box-shadow 0.25s ease;
   border: 1px solid var(--vp-c-border);
 }
 
 .feature-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 10%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .button {
+    transition: transform 0.25s ease, background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+
+  .button.primary:hover,
+  .button.secondary:hover {
+    transform: translateY(-2px);
+  }
+
+  .feature-card {
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+  }
+
+  .feature-card:hover {
+    transform: translateY(-4px);
+  }
 }
 
 .dark .feature-card {

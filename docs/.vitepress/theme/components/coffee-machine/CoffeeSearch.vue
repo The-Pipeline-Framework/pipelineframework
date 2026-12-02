@@ -43,11 +43,13 @@ onMounted(() => {
 <template>
   <main class="coffee-app coffee-directory">
     <header class="coffee-page-header"><p class="coffee-eyebrow">Wander deliberately</p><h1>Search the Coffee Machine</h1><p>Questions, quotes, personas, and tags—all derived from the FAQ source.</p></header>
-    <form class="coffee-search" role="search" @submit.prevent>
-      <label>Search<input v-model="query" type="search" placeholder="Try replay, Spring, or governance"></label>
-      <label>Topic<select v-model="topic"><option value="">All topics</option><option v-for="entry in data.topics" :key="entry.id" :value="entry.id">{{ entry.name }}</option></select></label>
-      <label>Persona<select v-model="persona"><option value="">All personas</option><option v-for="entry in data.personas" :key="entry.id" :value="entry.id">{{ entry.name }}</option></select></label>
-    </form>
+    <search>
+      <form class="coffee-search" @submit.prevent>
+        <label for="coffee-search-query">Search<input id="coffee-search-query" v-model="query" type="search" placeholder="Try replay, Spring, or governance"></label>
+        <label for="coffee-search-topic">Topic<select id="coffee-search-topic" v-model="topic"><option value="">All topics</option><option v-for="entry in data.topics" :key="entry.id" :value="entry.id">{{ entry.name }}</option></select></label>
+        <label for="coffee-search-persona">Persona<select id="coffee-search-persona" v-model="persona"><option value="">All personas</option><option v-for="entry in data.personas" :key="entry.id" :value="entry.id">{{ entry.name }}</option></select></label>
+      </form>
+    </search>
 
     <section class="coffee-section" aria-live="polite">
       <h2>Questions <small>{{ faqs.length }}</small></h2>

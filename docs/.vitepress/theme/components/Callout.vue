@@ -17,7 +17,7 @@
 <template>
   <div class="callout" :class="[type]">
     <div class="callout-header">
-      <span class="callout-icon" v-if="icon">{{ icon }}</span>
+      <span class="callout-icon" v-if="icon" aria-hidden="true">{{ icon }}</span>
       <strong class="callout-title">{{ title || type.charAt(0).toUpperCase() + type.slice(1) }}</strong>
     </div>
     <div class="callout-content">
@@ -56,23 +56,23 @@ export default {
 }
 
 .callout.info {
-  border-color: var(--vp-c-brand);
-  background-color: rgba(225, 34, 24, 0.05);
+  border-color: var(--vp-c-brand-1);
+  background-color: var(--vp-c-brand-subtle-soft);
 }
 
 .callout.tip {
-  border-color: #2e7d32;
-  background-color: rgba(46, 125, 50, 0.05);
+  border-color: #10b981;
+  background-color: rgb(16 185 129 / 8%);
 }
 
 .callout.warning {
-  border-color: #ff8f00;
-  background-color: rgba(255, 143, 0, 0.05);
+  border-color: #f59e0b;
+  background-color: rgb(245 158 11 / 8%);
 }
 
 .callout.danger {
-  border-color: #d32f2f;
-  background-color: rgba(211, 47, 47, 0.05);
+  border-color: #ef4444;
+  background-color: rgb(239 68 68 / 8%);
 }
 
 .callout-header {
@@ -83,23 +83,23 @@ export default {
 }
 
 .callout.info .callout-header {
-  background-color: rgba(225, 34, 24, 0.15);
-  color: var(--vp-c-brand);
+  background-color: var(--vp-c-brand-subtle-strong);
+  color: var(--tpf-callout-info-text, #1d4ed8);
 }
 
 .callout.tip .callout-header {
-  background-color: rgba(46, 125, 50, 0.15);
-  color: #2e7d32;
+  background-color: rgb(16 185 129 / 15%);
+  color: var(--tpf-callout-tip-text, #065f46);
 }
 
 .callout.warning .callout-header {
-  background-color: rgba(255, 143, 0, 0.15);
-  color: #ff8f00;
+  background-color: rgb(245 158 11 / 15%);
+  color: var(--tpf-callout-warning-text, #92400e);
 }
 
 .callout.danger .callout-header {
-  background-color: rgba(211, 47, 47, 0.15);
-  color: #d32f2f;
+  background-color: rgb(239 68 68 / 15%);
+  color: var(--tpf-callout-danger-text, #991b1b);
 }
 
 .callout-icon {

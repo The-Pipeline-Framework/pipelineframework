@@ -8,8 +8,8 @@ const debateIndex = ref(0)
 const debates = data.faqs.flatMap((faq) => faq.personas.map((statement) => ({ ...statement, faq })))
 const personaById = new Map(data.personas.map((persona) => [persona.id, persona]))
 
-const recentFaqs = [...data.faqs]
-  .sort((left, right) => right.added.localeCompare(left.added) || left.question.localeCompare(right.question, 'en'))
+const recentFaqs = data.faqs
+  .toSorted((left, right) => right.added.localeCompare(left.added) || left.question.localeCompare(right.question, 'en'))
   .slice(0, 6)
 
 const personaFaqs = computed(() => selectedPersona.value
@@ -69,6 +69,7 @@ onMounted(() => {
           v-for="persona in data.personas"
           :key="persona.id"
           type="button"
+          :aria-pressed="String(selectedPersona === persona.id)"
           :class="{ active: selectedPersona === persona.id }"
           :style="{ '--coffee-accent': persona.accent }"
           @click="selectedPersona = selectedPersona === persona.id ? '' : persona.id"

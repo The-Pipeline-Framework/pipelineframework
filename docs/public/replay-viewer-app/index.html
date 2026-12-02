@@ -3,6 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
     <title>TPF Replay Viewer</title>
     <link rel="stylesheet" href="./style.css" />
   </head>
@@ -109,11 +110,11 @@
                   </div>
                 </div>
 
-                <div id="loadProgress" class="load-progress" role="status" aria-live="polite" hidden>
+                <div id="loadProgress" class="load-progress" hidden>
                   <div class="load-progress-bar">
                     <div id="loadProgressFill" class="load-progress-fill"></div>
                   </div>
-                  <div id="loadProgressText" class="load-progress-text" role="status" aria-live="polite">Loading replay...</div>
+                  <div id="loadProgressText" class="load-progress-text">Loading replay...</div>
                 </div>
                 <div id="runtimeStatus" class="sr-only" role="alert" aria-live="assertive"></div>
               </div>
@@ -123,164 +124,158 @@
       </main>
     </div>
 
-    <div id="sourceModal" class="info-modal" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="sourceModalTitle">
-      <div class="info-modal-backdrop" data-close-modal="source"></div>
-      <div class="info-modal-panel info-modal-panel--compact source-modal-panel">
-        <div class="info-modal-header">
-          <div>
-            <h2 id="sourceModalTitle">Load replay</h2>
-            <p id="sourceModalDescription" class="modal-description">Choose a captured built-in replay or upload a replay JSON. The viewer plays real event timing, counters, and topology without synthetic flows.</p>
-          </div>
-          <button id="sourceCloseButton" class="icon-button icon-button--close" type="button" aria-label="Close load replay" title="Close load replay">
-            <svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M6 6l12 12" />
-              <path d="M18 6L6 18" />
-            </svg>
-          </button>
+    <dialog id="sourceModal" class="info-modal source-modal" closedby="any" aria-labelledby="sourceModalTitle" aria-describedby="sourceModalDescription">
+      <div class="info-modal-header">
+        <div>
+          <h1 id="sourceModalTitle">Load replay</h1>
+          <p id="sourceModalDescription" class="modal-description">Choose a captured built-in replay or upload a replay JSON. The viewer plays real event timing, counters, and topology without synthetic flows.</p>
         </div>
-        <div class="info-modal-body info-modal-body--compact source-modal-body">
-          <div class="source-controls source-controls--modal" aria-label="Replay source controls">
-            <label class="source-control">
-              <span>Replay source</span>
-              <select id="datasetSelect" aria-label="Select replay source">
-                <option value="none" selected>Choose replay...</option>
-                <option value="csv-payments">CSV Payments built-in</option>
-                <option value="search-warm-cache">Search built-in pre-warm</option>
-                <option value="search-cache-hit">Search built-in</option>
-                <option value="custom">Custom replay</option>
-              </select>
-            </label>
-            <label id="customReplayInputWrap" class="source-control source-control--file" hidden aria-hidden="true">
-              <span>Replay JSON</span>
-              <span class="file-input-button">Choose file</span>
-              <input id="replayFileInput" type="file" accept="application/json,.json" />
-            </label>
-            <div id="sourceModalStatus" class="source-modal-status" role="status" aria-live="polite">CSV Payments will load automatically on your first visit.</div>
-            <div class="source-modal-actions">
-              <button id="sourceApplyButton" class="source-action" type="button">Load</button>
-              <button id="sourceCancelButton" class="source-action source-action--secondary" type="button">Close</button>
-            </div>
+        <button id="sourceCloseButton" class="icon-button icon-button--close" type="button" aria-label="Close load replay" title="Close load replay">
+          <svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 6l12 12" />
+            <path d="M18 6L6 18" />
+          </svg>
+        </button>
+      </div>
+      <div class="info-modal-body info-modal-body--compact source-modal-body">
+        <div class="source-controls source-controls--modal" aria-label="Replay source controls">
+          <label class="source-control" for="datasetSelect">
+            <span>Replay source</span>
+            <select id="datasetSelect" aria-label="Select replay source" autofocus>
+              <option value="none" selected>Choose replay...</option>
+              <option value="csv-payments">CSV Payments built-in</option>
+              <option value="search-warm-cache">Search built-in pre-warm</option>
+              <option value="search-cache-hit">Search built-in</option>
+              <option value="custom">Custom replay</option>
+            </select>
+          </label>
+          <label id="customReplayInputWrap" class="source-control source-control--file" for="replayFileInput" hidden aria-hidden="true">
+            <span>Replay JSON</span>
+            <span class="file-input-button">Choose file</span>
+            <input id="replayFileInput" type="file" accept="application/json,.json" />
+          </label>
+          <div id="sourceModalStatus" class="source-modal-status" role="status" aria-live="polite">CSV Payments will load automatically on your first visit.</div>
+          <div class="source-modal-actions">
+            <button id="sourceApplyButton" class="source-action" type="button">Load</button>
+            <button id="sourceCancelButton" class="source-action source-action--secondary" type="button">Close</button>
           </div>
         </div>
       </div>
-    </div>
+    </dialog>
 
-    <div id="infoModal" class="info-modal" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="infoModalTitle">
-      <div class="info-modal-backdrop" data-close-modal="info"></div>
-      <div class="info-modal-panel">
-        <div class="info-modal-header">
-          <h2 id="infoModalTitle">Replay info</h2>
-          <button id="infoCloseButton" class="icon-button icon-button--close" type="button" aria-label="Close replay info" title="Close replay info">
-            <svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M6 6l12 12" />
-              <path d="M18 6L6 18" />
-            </svg>
-          </button>
-        </div>
-        <div class="info-modal-body">
-          <section class="info-section info-section--replay-summary">
-            <h3>Replay summary</h3>
-            <div class="replay-summary">
-              <div class="replay-summary-entry">
-                <span>Dataset</span>
-                <strong id="summaryDatasetName">Replay viewer ready</strong>
-              </div>
-              <div class="replay-summary-entry">
-                <span>Pipeline</span>
-                <strong id="summaryPipelineName">Choose a replay to begin.</strong>
-              </div>
-              <div class="replay-summary-entry">
-                <span>Duration</span>
-                <strong id="summaryDurationText">-</strong>
-              </div>
-              <div class="replay-summary-entry">
-                <span>Topology</span>
-                <strong id="summaryTopologyText">-</strong>
-              </div>
-              <div class="replay-summary-entry">
-                <span>Events</span>
-                <strong id="summaryEventCountText">-</strong>
-              </div>
-            </div>
-          </section>
-          <section class="info-section info-section--run-parameters">
-            <h3>Run parameters</h3>
-            <div id="runParametersContent" class="run-parameters"></div>
-          </section>
-          <section class="info-section info-section--aux">
-            <div class="info-section-legend">
-              <h3>Legend</h3>
-              <h4>Throughput counters</h4>
-              <div class="legend-list">
-                <div class="legend-item legend-item--throughput">
-                  <span class="legend-counter-sample" aria-hidden="true">
-                    <span class="legend-pressure-ring"></span>
-                    <span class="legend-counter-text">1000|1</span>
-                  </span>
-                  <span>received | sent; ring shows queued pressure waiting at the node</span>
-                </div>
-              </div>
-              <h4>Connectors</h4>
-              <div class="legend-list">
-                <div class="legend-item"><span class="legend-swatch legend-swatch-ingest"></span><span>Object Ingest source feeds pipeline input</span></div>
-                <div class="legend-item"><span class="legend-swatch legend-swatch-publish"></span><span>Object Publish makes terminal output durable</span></div>
-                <div class="legend-item"><span class="legend-swatch legend-swatch-querydb"></span><span>JPA Query connector supplies database snapshots</span></div>
-              </div>
-              <h4>Event motion</h4>
-              <div class="legend-list">
-                <div class="legend-item"><span class="legend-swatch legend-swatch--start"></span><span>start / success transit</span></div>
-                <div class="legend-item"><span class="legend-swatch legend-swatch--emit"></span><span>emit / fan-out</span></div>
-                <div class="legend-item"><span class="legend-swatch legend-swatch--emit"></span><span>cache hit</span></div>
-                <div class="legend-item"><span class="legend-swatch legend-swatch--skip"></span><span>skip / pass-through</span></div>
-                <div class="legend-item"><span class="legend-swatch legend-swatch--retry"></span><span>retry loop</span></div>
-                <div class="legend-item"><span class="legend-swatch legend-swatch--error"></span><span>error burst</span></div>
-                <div class="legend-item"><span class="legend-swatch legend-swatch--branch"></span><span>DB/store transit</span></div>
-              </div>
-              <h4>Step nodes</h4>
-              <div class="legend-list">
-                <div class="legend-item"><span class="legend-node legend-node--primary"></span><span>business transition</span></div>
-                <div class="legend-item"><span class="legend-node legend-node--primary"></span><span>pipeline self-call / bounded recursion</span></div>
-                <div class="legend-item"><span class="legend-node legend-node--await"></span><span>deferred completion on an internal operation</span></div>
-                <div class="legend-item"><span class="legend-node legend-node--command"></span><span>Command with deferred completion</span></div>
-                <div class="legend-item"><span class="legend-node legend-node--command"></span><span>command / effect boundary</span></div>
-                <div class="legend-item"><span class="legend-swatch legend-swatch--retry"></span><span>callback observed: awaiting Command settlement</span></div>
-              </div>
-              <h4>Support actors</h4>
-              <div class="legend-list legend-list--support">
-                <div class="legend-item">
-                  <span class="legend-actor legend-actor--store" aria-hidden="true"><span class="legend-icon legend-icon--database"></span></span>
-                  <span>DB/store side-effect actor</span>
-                </div>
-                <div class="legend-item">
-                  <span class="legend-actor legend-actor--cache" aria-hidden="true"><span class="legend-icon legend-icon--cache"></span></span>
-                  <span>Cache read/write actor</span>
-                </div>
-                <div class="legend-item">
-                  <span class="legend-actor legend-actor--cache-invalidate" aria-hidden="true"><span class="legend-icon legend-icon--cache"></span><span class="legend-actor-badge">!</span></span>
-                  <span>Cache invalidate: one cache scope</span>
-                </div>
-                <div class="legend-item">
-                  <span class="legend-actor legend-actor--cache-invalidate-all" aria-hidden="true"><span class="legend-icon legend-icon--cache"></span><span class="legend-actor-badge">×</span></span>
-                  <span>Cache invalidate all: broader cache scope</span>
-                </div>
-                <div class="legend-item">
-                  <span class="legend-actor legend-actor--broker" aria-hidden="true"><span class="legend-icon legend-icon--broker"></span></span>
-                  <span>Broker support actor</span>
-                </div>
-                <div class="legend-item">
-                  <span class="legend-actor legend-actor--provider" aria-hidden="true"><span class="legend-icon legend-icon--provider"></span></span>
-                  <span>External provider actor</span>
-                </div>
-                <div class="legend-item" data-support-kind="reject" hidden>
-                  <span class="legend-actor legend-actor--reject" aria-hidden="true"><span class="legend-icon legend-icon--reject"></span></span>
-                  <span>Reject queue actor</span>
-                </div>
-              </div>
-            </div>
-          </section>
-        </div>
+    <dialog id="infoModal" class="info-modal" closedby="any" aria-labelledby="infoModalTitle">
+      <div class="info-modal-header">
+        <h1 id="infoModalTitle">Replay info</h1>
+        <button id="infoCloseButton" class="icon-button icon-button--close" type="button" aria-label="Close replay info" title="Close replay info" autofocus>
+          <svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 6l12 12" />
+            <path d="M18 6L6 18" />
+          </svg>
+        </button>
       </div>
-    </div>
+      <div class="info-modal-body">
+        <section class="info-section info-section--replay-summary">
+          <h2>Replay summary</h2>
+          <div class="replay-summary">
+            <div class="replay-summary-entry">
+              <span>Dataset</span>
+              <strong id="summaryDatasetName">Replay viewer ready</strong>
+            </div>
+            <div class="replay-summary-entry">
+              <span>Pipeline</span>
+              <strong id="summaryPipelineName">Choose a replay to begin.</strong>
+            </div>
+            <div class="replay-summary-entry">
+              <span>Duration</span>
+              <strong id="summaryDurationText">-</strong>
+            </div>
+            <div class="replay-summary-entry">
+              <span>Topology</span>
+              <strong id="summaryTopologyText">-</strong>
+            </div>
+            <div class="replay-summary-entry">
+              <span>Events</span>
+              <strong id="summaryEventCountText">-</strong>
+            </div>
+          </div>
+        </section>
+        <section class="info-section info-section--run-parameters">
+          <h2>Run parameters</h2>
+          <div id="runParametersContent" class="run-parameters"></div>
+        </section>
+        <section class="info-section info-section--aux">
+          <div class="info-section-legend">
+            <h2>Legend</h2>
+            <h3>Throughput counters</h3>
+            <div class="legend-list">
+              <div class="legend-item legend-item--throughput">
+                <span class="legend-counter-sample" aria-hidden="true">
+                  <span class="legend-pressure-ring"></span>
+                  <span class="legend-counter-text">1000|1</span>
+                </span>
+                <span>received | sent; ring shows queued pressure waiting at the node</span>
+              </div>
+            </div>
+            <h3>Connectors</h3>
+            <div class="legend-list">
+              <div class="legend-item"><span class="legend-swatch legend-swatch-ingest"></span><span>Object Ingest source feeds pipeline input</span></div>
+              <div class="legend-item"><span class="legend-swatch legend-swatch-publish"></span><span>Object Publish makes terminal output durable</span></div>
+              <div class="legend-item"><span class="legend-swatch legend-swatch-querydb"></span><span>JPA Query connector supplies database snapshots</span></div>
+            </div>
+            <h3>Event motion</h3>
+            <div class="legend-list">
+              <div class="legend-item"><span class="legend-swatch legend-swatch--start"></span><span>start / success transit</span></div>
+              <div class="legend-item"><span class="legend-swatch legend-swatch--emit"></span><span>emit / fan-out</span></div>
+              <div class="legend-item"><span class="legend-swatch legend-swatch--emit"></span><span>cache hit</span></div>
+              <div class="legend-item"><span class="legend-swatch legend-swatch--skip"></span><span>skip / pass-through</span></div>
+              <div class="legend-item"><span class="legend-swatch legend-swatch--retry"></span><span>retry loop</span></div>
+              <div class="legend-item"><span class="legend-swatch legend-swatch--error"></span><span>error burst</span></div>
+              <div class="legend-item"><span class="legend-swatch legend-swatch--branch"></span><span>DB/store transit</span></div>
+            </div>
+            <h3>Step nodes</h3>
+            <div class="legend-list">
+              <div class="legend-item"><span class="legend-node legend-node--primary"></span><span>business transition</span></div>
+              <div class="legend-item"><span class="legend-node legend-node--primary"></span><span>pipeline self-call / bounded recursion</span></div>
+              <div class="legend-item"><span class="legend-node legend-node--await"></span><span>deferred completion on an internal operation</span></div>
+              <div class="legend-item"><span class="legend-node legend-node--command"></span><span>Command with deferred completion</span></div>
+              <div class="legend-item"><span class="legend-node legend-node--command"></span><span>command / effect boundary</span></div>
+              <div class="legend-item"><span class="legend-swatch legend-swatch--retry"></span><span>callback observed: awaiting Command settlement</span></div>
+            </div>
+            <h3>Support actors</h3>
+            <div class="legend-list legend-list--support">
+              <div class="legend-item">
+                <span class="legend-actor legend-actor--store" aria-hidden="true"><span class="legend-icon legend-icon--database"></span></span>
+                <span>DB/store side-effect actor</span>
+              </div>
+              <div class="legend-item">
+                <span class="legend-actor legend-actor--cache" aria-hidden="true"><span class="legend-icon legend-icon--cache"></span></span>
+                <span>Cache read/write actor</span>
+              </div>
+              <div class="legend-item">
+                <span class="legend-actor legend-actor--cache-invalidate" aria-hidden="true"><span class="legend-icon legend-icon--cache"></span><span class="legend-actor-badge">!</span></span>
+                <span>Cache invalidate: one cache scope</span>
+              </div>
+              <div class="legend-item">
+                <span class="legend-actor legend-actor--cache-invalidate-all" aria-hidden="true"><span class="legend-icon legend-icon--cache"></span><span class="legend-actor-badge">×</span></span>
+                <span>Cache invalidate all: broader cache scope</span>
+              </div>
+              <div class="legend-item">
+                <span class="legend-actor legend-actor--broker" aria-hidden="true"><span class="legend-icon legend-icon--broker"></span></span>
+                <span>Broker support actor</span>
+              </div>
+              <div class="legend-item">
+                <span class="legend-actor legend-actor--provider" aria-hidden="true"><span class="legend-icon legend-icon--provider"></span></span>
+                <span>External provider actor</span>
+              </div>
+              <div class="legend-item" data-support-kind="reject" hidden>
+                <span class="legend-actor legend-actor--reject" aria-hidden="true"><span class="legend-icon legend-icon--reject"></span></span>
+                <span>Reject queue actor</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </dialog>
 
     <script type="module" src="./app.js"></script>
   </body>

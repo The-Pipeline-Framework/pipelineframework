@@ -16,12 +16,10 @@
 
 /* Custom theme to match Quarkus.io styling */
 
-/* Import Red Hat fonts */
-@import url('https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;500;700;900&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Red+Hat+Text:wght@400;500&display=swap');
-
 /* Professional blue-based color palette */
 :root {
+  color-scheme: light;
+  accent-color: var(--vp-c-brand);
   --vp-c-white: #ffffff;
   --vp-c-black: #000000;
   --vp-c-gray: #f8f9fa;
@@ -39,6 +37,17 @@
   --vp-c-brand-subtle-soft: rgb(37 99 235 / 5%);
   --vp-c-brand-subtle-strong: rgb(37 99 235 / 15%);
   --vp-c-brand-subtle-table: rgb(37 99 235 / 10%);
+
+  /* Scrollbar tokens */
+  --tpf-scrollbar-thumb: #2563eb;
+  --tpf-scrollbar-thumb-hover: #1d4ed8;
+  --tpf-scrollbar-track: #f8f9fa;
+
+  /* Accessible callout header text tokens (WCAG AA >= 4.5:1) */
+  --tpf-callout-info-text: #1d4ed8;
+  --tpf-callout-tip-text: #065f46;
+  --tpf-callout-warning-text: #92400e;
+  --tpf-callout-danger-text: #991b1b;
   
   /* Backgrounds */
   --vp-c-bg: #ffffff;
@@ -69,7 +78,7 @@
   --vp-font-family-display: 'Red Hat Display', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
 }
 
-/* Apply fonts */
+/* Apply fonts and modern text wrapping */
 body {
   font-family: var(--vp-font-family-base);
 }
@@ -77,6 +86,17 @@ body {
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--vp-font-family-display);
   font-weight: 700;
+  text-wrap: balance;
+}
+
+.vp-doc p,
+.vp-doc blockquote,
+.vp-doc li {
+  text-wrap: pretty;
+}
+
+.vp-doc th {
+  text-wrap: balance;
 }
 
 kbd {
@@ -165,7 +185,7 @@ kbd {
 
 .VPHome .home-cinematic-copy h2 {
   margin: 0 0 0.7rem;
-  font-size: clamp(1.9rem, 3.1vw, 3rem);
+  font-size: clamp(1.9rem, 1.2rem + 2.2vw, 3rem);
   line-height: 1.08;
 }
 
@@ -178,7 +198,7 @@ kbd {
 
 .VPHome .home-cinematic-eyebrow {
   margin: 0 0 0.55rem !important;
-  color: var(--vp-c-brand);
+  color: var(--vp-c-brand-1);
   font-size: 0.82rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -202,11 +222,22 @@ kbd {
   border: 1px solid var(--vp-c-border);
   text-decoration: none;
   font-weight: 600;
-  transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
-.VPHome .home-cinematic-link:hover {
-  transform: translateY(-1px);
+.VPHome .home-cinematic-link:focus-visible {
+  outline: 3px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .VPHome .home-cinematic-link {
+    transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+  }
+
+  .VPHome .home-cinematic-link:hover {
+    transform: translateY(-1px);
+  }
 }
 
 .VPHome .home-cinematic-link.primary {
@@ -235,18 +266,47 @@ kbd {
 }
 
 .VPHome .home-cinematic-video-link:focus-visible {
-  outline: 3px solid var(--vp-c-brand-light);
+  outline: 3px solid var(--vp-c-brand-1);
   outline-offset: 4px;
 }
 
 .VPHome .home-cinematic-video {
   display: block;
   width: 100%;
+  height: auto;
   aspect-ratio: 16 / 9;
   border-radius: 18px;
   object-fit: cover;
   background: #060915;
   box-shadow: 0 18px 38px rgb(2 6 23 / 24%);
+}
+
+.VPHome .home-cinematic-toggle {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  z-index: 2;
+  min-height: 36px;
+  padding: 0.35rem 0.85rem;
+  border: 1px solid rgb(255 255 255 / 28%);
+  border-radius: 999px;
+  background: rgb(7 16 31 / 84%);
+  color: #f8fbff;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+
+.VPHome .home-cinematic-toggle:hover {
+  background: rgb(15 23 42 / 94%);
+  border-color: rgb(255 255 255 / 48%);
+}
+
+.VPHome .home-cinematic-toggle:focus-visible {
+  outline: 3px solid var(--vp-c-brand-light);
+  outline-offset: 2px;
 }
 
 .VPHome .home-capability-grid {
@@ -267,13 +327,27 @@ kbd {
     radial-gradient(circle at top left, var(--vp-c-brand-subtle), transparent 48%),
     linear-gradient(165deg, var(--vp-c-bg) 0%, var(--vp-c-bg-soft) 100%);
   box-shadow: 0 8px 22px rgb(2 6 23 / 6%);
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 .VPHome .home-capability-card:hover {
-  transform: translateY(-2px);
   border-color: var(--vp-c-brand-light);
   box-shadow: 0 16px 34px rgb(2 6 23 / 10%);
+}
+
+.VPHome .home-capability-card:focus-visible {
+  outline: 3px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .VPHome .home-capability-card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  }
+
+  .VPHome .home-capability-card:hover {
+    transform: translateY(-2px);
+  }
 }
 
 .VPHome .home-capability-card h3 {
@@ -288,6 +362,11 @@ kbd {
 }
 
 .dark:root {
+  color-scheme: dark;
+  accent-color: var(--vp-c-brand-1);
+  --vp-c-brand-1: #60a5fa;
+  --vp-c-brand-2: #93c5fd;
+  --vp-c-brand-3: #93c5fd;
   --vp-c-brand-subtle: rgb(96 165 250 / 16%);
   --vp-c-brand-subtle-soft: rgb(96 165 250 / 12%);
   --vp-c-brand-subtle-strong: rgb(96 165 250 / 24%);
@@ -303,6 +382,13 @@ kbd {
   --vp-c-border: #363636;
   --vp-c-divider: #363636;
   --vp-code-block-bg: #2d2d2d;
+  --tpf-scrollbar-thumb: #60a5fa;
+  --tpf-scrollbar-thumb-hover: #93c5fd;
+  --tpf-scrollbar-track: #222222;
+  --tpf-callout-info-text: #93c5fd;
+  --tpf-callout-tip-text: #6ee7b7;
+  --tpf-callout-warning-text: #fcd34d;
+  --tpf-callout-danger-text: #fca5a5;
 }
 
 .dark .VPHome .home-cinematic-feature,
@@ -317,7 +403,7 @@ kbd {
 /* Navigation header */
 .nav-bar-title span {
   font-weight: bold;
-  color: var(--vp-c-brand);
+  color: var(--vp-c-brand-1);
 }
 
 /* Navigation links */
@@ -342,14 +428,14 @@ kbd {
 .VPNavBar .VPNavBarMenu .VPFlyout .button:hover {
   border-color: transparent;
   background: var(--vp-c-brand-subtle);
-  color: var(--vp-c-brand);
+  color: var(--vp-c-brand-1);
 }
 
 .VPNavBar .VPNavBarMenu .VPNavBarMenuLink.active,
 .VPNavBar .VPNavBarMenu .VPFlyout.active .button {
   border-color: transparent;
   background: transparent;
-  color: var(--vp-c-brand);
+  color: var(--vp-c-brand-1);
   box-shadow: none;
 }
 
@@ -362,7 +448,7 @@ kbd {
   bottom: 6px;
   height: 2px;
   border-radius: 999px;
-  background: var(--vp-c-brand);
+  background: var(--vp-c-brand-1);
   pointer-events: none;
 }
 
@@ -430,12 +516,12 @@ kbd {
   font-weight: 800;
   line-height: 1.2;
   margin-bottom: 1rem;
-  color: var(--vp-c-brand);
+  color: var(--vp-c-brand-1);
 }
 
 /* Headers */
 .vp-doc h2 {
-  border-bottom: 2px solid var(--vp-c-brand);
+  border-bottom: 2px solid var(--vp-c-brand-1);
   padding-bottom: 0.3em;
   margin-top: 1.5em;
   margin-bottom: 1em;
@@ -447,7 +533,7 @@ kbd {
 
 /* Links */
 .vp-doc a {
-  color: var(--vp-c-brand);
+  color: var(--vp-c-brand-1);
   font-weight: 500;
   text-decoration: none;
 }
@@ -513,7 +599,7 @@ kbd {
   border-radius: 8px;
   font-weight: 600;
   text-decoration: none;
-  transition: all 0.25s ease;
+  transition: background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
   border: 1px solid var(--vp-c-brand);
   background-color: var(--vp-c-brand);
   color: white;
@@ -524,8 +610,22 @@ kbd {
 .button:hover {
   background-color: var(--vp-c-brand-dark);
   border-color: var(--vp-c-brand-dark);
-  transform: translateY(-2px);
   box-shadow: 0 4px 12px rgb(37 99 235 / 30%);
+}
+
+.button:focus-visible {
+  outline: 3px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .button {
+    transition: transform 0.25s ease, background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+
+  .button:hover {
+    transform: translateY(-2px);
+  }
 }
 
 /* Home page hero style */
@@ -665,7 +765,7 @@ kbd {
   .VPApp,
   .VPContent,
   .VPDoc {
-    overflow-x: hidden !important;
+    overflow-x: clip !important;
   }
 
   .VPDoc {
@@ -702,7 +802,7 @@ kbd {
 
 /* Sidebar links */
 .VPSidebar .link {
-  transition: all 0.25s ease;
+  transition: color 0.25s ease, background-color 0.25s ease;
 }
 
 .callout {
@@ -713,23 +813,23 @@ kbd {
 }
 
 .callout.info {
-  border-color: var(--vp-c-brand);
+  border-color: var(--vp-c-brand-1);
   background-color: var(--vp-c-brand-subtle-soft);
 }
 
 .callout.tip {
   border-color: #10b981;
-  background-color: rgb(16 185 129 / 5%);
+  background-color: rgb(16 185 129 / 8%);
 }
 
 .callout.warning {
   border-color: #f59e0b;
-  background-color: rgb(245 158 11 / 5%);
+  background-color: rgb(245 158 11 / 8%);
 }
 
 .callout.danger {
   border-color: #ef4444;
-  background-color: rgb(239 68 68 / 5%);
+  background-color: rgb(239 68 68 / 8%);
 }
 
 .callout-header {
@@ -741,22 +841,22 @@ kbd {
 
 .callout.info .callout-header {
   background-color: var(--vp-c-brand-subtle-strong);
-  color: var(--vp-c-brand);
+  color: var(--tpf-callout-info-text);
 }
 
 .callout.tip .callout-header {
   background-color: rgb(16 185 129 / 15%);
-  color: #10b981;
+  color: var(--tpf-callout-tip-text);
 }
 
 .callout.warning .callout-header {
   background-color: rgb(245 158 11 / 15%);
-  color: #f59e0b;
+  color: var(--tpf-callout-warning-text);
 }
 
 .callout.danger .callout-header {
   background-color: rgb(239 68 68 / 15%);
-  color: #ef4444;
+  color: var(--tpf-callout-danger-text);
 }
 
 /* Footer */
@@ -765,23 +865,47 @@ kbd {
   border-top: 1px solid var(--vp-c-border);
 }
 
-/* Scrollbar styling */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+/* Scrollbar styling: standard properties first, contrast-aware, WebKit fallback gated */
+:root {
+  scrollbar-color: var(--tpf-scrollbar-thumb) var(--tpf-scrollbar-track);
+  scrollbar-width: thin;
 }
 
-::-webkit-scrollbar-track {
-  background: var(--vp-c-bg-soft);
+@media (prefers-contrast: more) {
+  :root {
+    --tpf-scrollbar-thumb: #1d4ed8;
+    --tpf-scrollbar-track: #ffffff;
+    scrollbar-width: auto;
+  }
+
+  .dark:root {
+    --tpf-scrollbar-thumb: #93c5fd;
+    --tpf-scrollbar-track: #000000;
+  }
 }
 
-::-webkit-scrollbar-thumb {
-  background: var(--vp-c-brand);
-  border-radius: 4px;
-}
+@supports not (scrollbar-color: auto) {
+  :root {
+    scrollbar-width: auto;
+  }
 
-::-webkit-scrollbar-thumb:hover {
-  background: var(--vp-c-brand-dark);
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--tpf-scrollbar-track);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--tpf-scrollbar-thumb);
+    border-radius: 4px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--tpf-scrollbar-thumb-hover);
+  }
 }
 
 /* Container for custom content */

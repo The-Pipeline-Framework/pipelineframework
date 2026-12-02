@@ -1,3 +1,8 @@
+:root {
+  color-scheme: dark;
+  accent-color: #5cc8ff;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -9,9 +14,17 @@
   padding: 0;
   margin: -1px;
   overflow: hidden;
-  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
+}
+
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+a:focus-visible {
+  outline: 3px solid #5cc8ff;
+  outline-offset: 2px;
 }
 
 html,
@@ -125,7 +138,12 @@ button:disabled {
   z-index: 5;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 160ms ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .player-chrome {
+    transition: opacity 160ms ease;
+  }
 }
 
 .player-chrome[data-visible="true"] {
@@ -287,7 +305,12 @@ button:disabled {
   height: 100%;
   border-radius: 999px;
   background: linear-gradient(90deg, #5cc8ff 0%, #8bffa5 100%);
-  transition: width 90ms linear;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .load-progress-fill {
+    transition: width 90ms linear;
+  }
 }
 
 .load-progress-text {
@@ -366,40 +389,44 @@ button:disabled {
   cursor: pointer;
 }
 
-.info-modal {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
+.source-control--file:has(input:focus-visible) .file-input-button {
+  outline: 3px solid #5cc8ff;
+  outline-offset: 2px;
 }
 
-.info-modal[hidden] {
-  display: none !important;
-}
-
-.info-modal-backdrop {
-  position: absolute;
-  inset: 0;
-  background: rgb(3 8 20 / 72%);
-  backdrop-filter: blur(8px);
-}
-
-.info-modal-panel {
-  position: relative;
-  z-index: 1;
+dialog.info-modal {
   width: min(1080px, calc(100vw - 48px));
+  max-width: min(1080px, calc(100vw - 48px));
   max-height: calc(100vh - 48px);
-  margin: 24px auto;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  margin: auto;
+  padding: 0;
   overflow: hidden;
   border: 1px solid rgb(148 163 184 / 22%);
   border-radius: 16px;
   background: rgb(7 16 31 / 96%);
+  color: inherit;
   box-shadow: 0 20px 50px rgb(3 8 20 / 42%);
 }
 
-.info-modal-panel--compact {
-  width: min(520px, calc(100vw - 48px));
+dialog.info-modal.source-modal {
+  width: min(560px, calc(100vw - 48px));
+  max-width: min(560px, calc(100vw - 48px));
+}
+
+dialog.info-modal[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+dialog.info-modal:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.info-modal::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgb(3 8 20 / 72%);
+  backdrop-filter: blur(8px);
 }
 
 .info-modal-header {
@@ -410,10 +437,20 @@ button:disabled {
   border-bottom: 1px solid rgb(148 163 184 / 16%);
 }
 
-.info-modal-header h2,
-.info-section h3 {
+.info-modal-header h1,
+.info-section h2 {
   margin: 0;
   color: #f8fbff;
+}
+
+.info-modal-header h1 {
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+.info-section h2 {
+  font-size: 1.17rem;
+  line-height: 1.3;
 }
 
 .modal-description {
@@ -663,11 +700,11 @@ button:disabled {
   gap: 7px;
 }
 
-.legend-list + h4 {
+.legend-list + h3 {
   margin-top: 18px;
 }
 
-.info-section-legend h4 {
+.info-section-legend h3 {
   margin: 12px 0 9px;
   color: #dbe4ff;
   font-size: 12px;
@@ -1101,8 +1138,10 @@ button:disabled {
     scrollbar-width: none;
   }
 
-  .player-controls-transport::-webkit-scrollbar {
-    display: none;
+  @supports not (scrollbar-width: none) {
+    .player-controls-transport::-webkit-scrollbar {
+      display: none;
+    }
   }
 
   .icon-button,
@@ -1149,11 +1188,13 @@ button:disabled {
     flex-direction: column;
   }
 
-  .info-modal-panel,
-  .info-modal-panel--compact {
-    width: 100vw;
-    max-height: 100vh;
+  dialog.info-modal,
+  dialog.info-modal.source-modal {
+    width: 100dvw;
+    max-width: 100dvw;
+    max-height: 100dvh;
     margin: 0;
+    border: 0;
     border-radius: 0;
   }
 

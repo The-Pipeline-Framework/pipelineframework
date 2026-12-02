@@ -25,6 +25,7 @@ import './coffee-machine.css'
 import Callout from './components/Callout.vue'
 import FeaturedArticles from './components/FeaturedArticles.vue'
 import HeroSection from './components/HeroSection.vue'
+import HomeReplayVideo from './components/HomeReplayVideo.vue'
 import VersionBadge from './components/VersionBadge.vue'
 import LatestReleases from './components/LatestReleases.vue'
 import MermaidDiagramEnhancer from './components/MermaidDiagramEnhancer.vue'
@@ -84,6 +85,7 @@ export default {
     app.component('Callout', Callout)
     app.component('FeaturedArticles', FeaturedArticles)
     app.component('HeroSection', HeroSection)
+    app.component('HomeReplayVideo', HomeReplayVideo)
     app.component('LatestReleases', LatestReleases)
     app.component('CoffeeMachineLanding', CoffeeMachineLanding)
     app.component('CoffeeMisconceptions', CoffeeMisconceptions)

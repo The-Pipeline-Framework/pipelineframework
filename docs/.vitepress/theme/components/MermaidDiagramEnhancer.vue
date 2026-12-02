@@ -19,12 +19,13 @@ import {nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {useRoute} from 'vitepress'
 
 const route = useRoute()
-const activeSvg = ref('')
+const dialogRef = ref(null)
+const stageRef = ref(null)
 const activeTitle = ref('Diagram')
 let mutationObserver
 let enhanceTimer
-let lastFocusedElement
 let lightboxSequence = 0
+let backdropPointerDown = false
 
 function diagramTitleFor(stage) {
   let cursor = stage.previousElementSibling
@@ -37,7 +38,7 @@ function diagramTitleFor(stage) {
   return 'Diagram'
 }
 
-function lightboxSvgMarkup(svg) {
+function buildLightboxSvgElement(svg) {
   const clone = svg.cloneNode(true)
   const prefix = `tpf-mermaid-lightbox-${++lightboxSequence}`
   const idMappings = []
@@ -55,58 +56,109 @@ function lightboxSvgMarkup(svg) {
   // Mermaid references marker, clip-path, label, and root IDs from attributes and
   // from the SVG's embedded stylesheet. Scope every reference to this clone so
   // inserting it cannot make Mermaid mutate the in-page diagram.
-  const replacements = new Map(idMappings)
-  const escapedIds = [...replacements.keys()]
-    .sort((left, right) => right.length - left.length)
-    .map((id) => id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-  const referencePattern = new RegExp(escapedIds.join('|'), 'g')
-  const scopeReferences = (value) => value.replace(
-    referencePattern,
-    (original) => replacements.get(original) ?? original
-  )
+  if (idMappings.length > 0) {
+    const replacements = new Map(idMappings)
+    const escapedIds = [...replacements.keys()]
+      .toSorted((left, right) => right.length - left.length)
+      .map((id) => id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    const referencePattern = new RegExp(escapedIds.join('|'), 'g')
+    const scopeReferences = (value) => value.replace(
+      referencePattern,
+      (original) => replacements.get(original) ?? original
+    )
 
-  ;[clone, ...clone.querySelectorAll('*')].forEach((element) => {
-    for (const attribute of [...element.attributes]) {
-      if (referencePattern.test(attribute.value)) {
+    ;[clone, ...clone.querySelectorAll('*')].forEach((element) => {
+      for (const attribute of [...element.attributes]) {
+        if (referencePattern.test(attribute.value)) {
+          referencePattern.lastIndex = 0
+          element.setAttribute(attribute.name, scopeReferences(attribute.value))
+        }
         referencePattern.lastIndex = 0
-        element.setAttribute(attribute.name, scopeReferences(attribute.value))
       }
-      referencePattern.lastIndex = 0
-    }
-  })
-  clone.querySelectorAll('style').forEach((style) => {
-    style.textContent = scopeReferences(style.textContent ?? '')
-  })
+    })
+    clone.querySelectorAll('style').forEach((style) => {
+      style.textContent = scopeReferences(style.textContent ?? '')
+    })
+  }
 
-  return clone.outerHTML
+  return clone
+}
+
+function isOutsideDialogBounds(dialog, event) {
+  const rect = dialog.getBoundingClientRect()
+  return (
+    event.clientX < rect.left
+    || event.clientX > rect.right
+    || event.clientY < rect.top
+    || event.clientY > rect.bottom
+  )
+}
+
+function handleDialogPointerDown(event) {
+  const dialog = dialogRef.value
+  if (!dialog || ('closedBy' in HTMLDialogElement.prototype)) {
+    return
+  }
+  backdropPointerDown = event.target === dialog && isOutsideDialogBounds(dialog, event)
+}
+
+function handleDialogPointerUp(event) {
+  const dialog = dialogRef.value
+  if (!dialog || ('closedBy' in HTMLDialogElement.prototype)) {
+    return
+  }
+  const shouldDismiss = backdropPointerDown
+    && event.target === dialog
+    && isOutsideDialogBounds(dialog, event)
+  backdropPointerDown = false
+  if (shouldDismiss) {
+    closeDiagram()
+  }
+}
+
+function handleDialogClose() {
+  backdropPointerDown = false
+  stageRef.value?.replaceChildren()
 }
 
 function openDiagram(stage) {
   const svg = stage.querySelector('svg')
-  if (!svg) {
+  const dialog = dialogRef.value
+  const stageContainer = stageRef.value
+  if (!svg || !dialog || !stageContainer) {
     return
   }
-  lastFocusedElement = document.activeElement instanceof HTMLElement ? document.activeElement : null
   activeTitle.value = diagramTitleFor(stage)
-  activeSvg.value = lightboxSvgMarkup(svg)
-  document.documentElement.classList.add('tpf-mermaid-lightbox-open')
-  nextTick(() => {
-    document.querySelector('.tpf-mermaid-lightbox__close')?.focus()
-  })
+  stageContainer.replaceChildren(buildLightboxSvgElement(svg))
+  if (!dialog.open) {
+    dialog.showModal()
+  }
 }
 
 function closeDiagram() {
-  activeSvg.value = ''
-  document.documentElement.classList.remove('tpf-mermaid-lightbox-open')
-  lastFocusedElement?.focus?.()
+  const dialog = dialogRef.value
+  if (dialog?.open) {
+    dialog.close()
+  }
 }
 
 function handleStageKeydown(event, stage) {
-  if (event.key !== 'Enter' && event.key !== ' ') {
+  if (event.isComposing) {
     return
   }
-  event.preventDefault()
-  openDiagram(stage)
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    openDiagram(stage)
+  } else if (event.key === ' ') {
+    event.preventDefault()
+  }
+}
+
+function handleStageKeyup(event, stage) {
+  if (event.key === ' ') {
+    event.preventDefault()
+    openDiagram(stage)
+  }
 }
 
 function enhanceDiagram(stage) {
@@ -117,11 +169,13 @@ function enhanceDiagram(stage) {
   if (stage.dataset.tpfMermaidEnhanced !== 'true') {
     stage.addEventListener('click', () => openDiagram(stage))
     stage.addEventListener('keydown', (event) => handleStageKeydown(event, stage))
+    stage.addEventListener('keyup', (event) => handleStageKeyup(event, stage))
   }
   stage.dataset.tpfMermaidEnhanced = 'true'
   stage.classList.add('tpf-mermaid-stage')
   stage.tabIndex = 0
   stage.setAttribute('role', 'button')
+  stage.setAttribute('aria-haspopup', 'dialog')
   stage.setAttribute('aria-label', `Expand ${diagramTitleFor(stage)} diagram`)
   stage.title = 'Expand diagram'
 }
@@ -133,57 +187,50 @@ function enhanceDiagrams() {
   }, 80)
 }
 
-function handleKeydown(event) {
-  if (event.key === 'Escape' && activeSvg.value) {
-    closeDiagram()
-  }
-}
-
 onMounted(() => {
   enhanceDiagrams()
   mutationObserver = new MutationObserver(enhanceDiagrams)
   mutationObserver.observe(document.body, {childList: true, subtree: true})
-  document.addEventListener('keydown', handleKeydown)
 })
 
 onBeforeUnmount(() => {
   clearTimeout(enhanceTimer)
   mutationObserver?.disconnect()
-  document.removeEventListener('keydown', handleKeydown)
-  document.documentElement.classList.remove('tpf-mermaid-lightbox-open')
+  closeDiagram()
 })
 
 watch(
   () => route.path,
-  () => nextTick(enhanceDiagrams)
+  () => {
+    closeDiagram()
+    nextTick(enhanceDiagrams)
+  }
 )
 </script>
 
 <template>
-  <Teleport to="body">
-    <div
-      v-if="activeSvg"
-      class="tpf-mermaid-lightbox"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="`${activeTitle} expanded diagram`"
-      @click.self="closeDiagram"
-    >
-      <div class="tpf-mermaid-lightbox__panel">
-        <div class="tpf-mermaid-lightbox__header">
-          <p>{{ activeTitle }}</p>
-          <button
-            type="button"
-            class="tpf-mermaid-lightbox__close"
-            title="Close diagram"
-            aria-label="Close diagram"
-            @click="closeDiagram"
-          >
-            Close
-          </button>
-        </div>
-        <div class="tpf-mermaid-lightbox__stage" v-html="activeSvg"></div>
-      </div>
+  <dialog
+    ref="dialogRef"
+    class="tpf-mermaid-lightbox"
+    closedby="any"
+    aria-labelledby="tpf-mermaid-lightbox-title"
+    @close="handleDialogClose"
+    @pointerdown="handleDialogPointerDown"
+    @pointerup="handleDialogPointerUp"
+  >
+    <div class="tpf-mermaid-lightbox__header">
+      <h1 id="tpf-mermaid-lightbox-title">{{ activeTitle }}</h1>
+      <button
+        type="button"
+        class="tpf-mermaid-lightbox__close"
+        title="Close diagram"
+        aria-label="Close diagram"
+        autofocus
+        @click="closeDiagram"
+      >
+        Close
+      </button>
     </div>
-  </Teleport>
+    <div ref="stageRef" class="tpf-mermaid-lightbox__stage"></div>
+  </dialog>
 </template>
