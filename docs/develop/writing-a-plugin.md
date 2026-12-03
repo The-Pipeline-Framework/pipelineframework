@@ -29,13 +29,55 @@ A plugin is not:
 - Responsible for pipeline orchestration
 - Required to know about DTOs, mappers, or protos
 
-## Plugin interfaces
+## Plugin and provider interfaces
 
-The framework provides interfaces for different patterns:
+The framework provides layered reactive contracts so side-effect plugins and storage providers stay transport-agnostic:
 
-- `ReactiveSideEffectService<T>`: Observe a single item and return it unchanged
+- `ReactiveSideEffectService<T>` (`pipelineframework-runtime-api`): Observe a single item (`Uni<T> process(T)`) and return it unchanged. Side-effect services that optimise intra-execution streams (such as demand-driven batching) override `supportsStreamExecution()` to return `true` and implement `Multi<T> process(Multi<T>)`.
+- `StepSideEffect<I>` (`pipelineframework-runtime`): Generated local side-effect steps implement `StepSideEffect<I>` and `ParallelismHints`, delegating `orderingRequirement()`, `threadSafety()`, `supportsStreamExecution()`, and `applyStream(Multi<I>)` to the underlying side-effect service at runtime.
+- `PersistenceProvider<T>` (`pipelineframework-runtime-spi`): Storage drivers implement single-item `persist(T)` / `persistOrUpdate(T)` and may optionally override `supportsBatch() -> true`, `persistBatch(List<T>)`, and `persistOrUpdateBatch(List<T>)` to execute multi-entity writes inside one transaction.
 
-The `T` type represents your domain type - the actual business object your plugin will work with. The framework handles converting between your domain types and transport types.
+```mermaid
+flowchart LR
+    RUN["PipelineStepExecutor"] -->|"Multi + supportsStreamExecution()"| SSE["Generated LocalClientStep\n(StepSideEffect + ParallelismHints)"]
+    RUN -->|"Scalar Uni"| SSE
+    SSE --> SVC["ReactiveSideEffectService<T>\n(e.g. PersistenceService)"]
+    SVC -->|"demand-driven chunk"| MGR["PersistenceManager"]
+    MGR -->|"supportsBatch() == true"| PROV["PersistenceProvider<T>\npersistBatch / persistOrUpdateBatch"]
+```
+
+The `T` type represents your domain type — the actual business object your plugin observes. For v3 persistence aspects with representation mappings, the generated side-effect bean overrides `PersistenceService.toPersistenceRepresentation(T)` so both single-item and batched paths translate canonical domain values to the target persistence `@Entity` while returning the original `T` downstream.
+
+### Implementing a batch-capable `PersistenceProvider`
+
+Custom persistence providers remain backwards compatible without implementing batching (`supportsBatch()` defaults to `false`, and default `persistBatch` / `persistOrUpdateBatch` delegate sequentially). To opt into demand-driven intra-execution batching:
+
+```java
+@ApplicationScoped
+@Unremovable
+@ParallelismHint(ordering = OrderingRequirement.RELAXED, threadSafety = ThreadSafety.SAFE)
+public class CustomBatchPersistenceProvider implements PersistenceProvider<Object> {
+
+    @Override
+    public boolean supportsBatch() {
+        return true;
+    }
+
+    @Override
+    public Uni<List<Object>> persistBatch(List<Object> entities) {
+        // Execute one transaction/round-trip and return entities in input order after commit.
+        ...
+    }
+
+    @Override
+    public Uni<List<Object>> persistOrUpdateBatch(List<Object> entities) {
+        // Execute one batch upsert transaction and return entities in input order after commit.
+        ...
+    }
+}
+```
+
+Keep provider batch implementations strictly atomic per call: return the committed items only after the transaction completes, and propagate conflicts or transient database failures cleanly so `PersistenceService` can apply retry, `UPSERT` batch retry, or per-item conflict fallback accurately.
 
 ## Example: Persistence plugin
 

@@ -104,6 +104,7 @@ publication and the distinction from immutable test and release inputs.
 | [0093](./0093-registered-sync-worker-command-authority.md) | Execute admitted Commands in registered SYNC transition workers under a verified leased scope, `command-authority-v1` capability gating, and an explicit recoverable `CommandEffectStore`. |
 | [0094](./0094-non-quarkus-jvm-frameworks-use-foreign-function-host.md) | Integrate non-Quarkus JVM frameworks (starting with Spring Boot) as ADR-0092 foreign function and connector hosts rather than re-hosting TPF's execution engine per framework. |
 | [0095](./0095-quarkus-data-stateless-persistence-driver.md) | Provide an opt-in Hibernate Reactive `Mutiny.StatelessSession` persistence plugin driver (`StatelessReactivePersistenceProvider`) while keeping `ReactivePanachePersistenceProvider` as the default. |
+| [0099](./0099-demand-driven-intra-execution-persistence-batching.md) | Use demand-driven intra-execution persistence batching, relaxed stateless and virtual-thread parallelism defaults, runtime hint delegation, and compile-time stateless entity validation while keeping pages, Await units, and persistence batches strictly separate. |
 
 | [0088](./0088-build-census-is-compiler-owned.md) | Observe compiled applications through a compiler-owned, minimal build census. |
 
