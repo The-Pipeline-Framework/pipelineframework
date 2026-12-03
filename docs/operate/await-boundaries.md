@@ -294,22 +294,22 @@ When a persistence aspect runs beside an `await:` boundary with a batch-capable 
 
 ```mermaid
 flowchart LR
-    PG["Page Execution\n(paging.maxRecords)"] --> B1["Pre-Await Persistence Batch\nDemand <= min(batch.max-size,\nAwaitAdmissionCoordinator slots)"]
-    B1 -->|"commit before dispatch"| AD["Await Admission & Dispatch"]
+    PG["Page Execution\n(paging.maxRecords)"] --> B1["Pre-Await Persistence Batch\nDemand <= min(batch.max-size,\ndownstream demand)"]
+    B1 -->|"commit before dispatch"| AD["Await Admission & Dispatch\n(Admission slots on endpoint-capable\nQUEUE_ASYNC ONE_TO_ONE awaits)"]
     AD -->|"Live handoff (Multi)"| B2["Post-Await Live Multi\n(batches concurrent completions)"]
     AD -->|"Durable HA continuation\n(scalar child Uni)"| U2["Post-Await Scalar Child\n(runs single-item StepOneToOne)"]
 ```
 
 Operational behaviour to expect on each side of the boundary:
 
-1. **Pre-await backpressure (`pipeline.await-admission.enabled=true`):** `DemandDrivenBatchOperator` requests no more than `min(persistence.batch.max-size, outstandingDownstreamDemand)` from upstream. If an external provider slows down and `AwaitAdmissionCoordinator` holds back slots, pre-await persistence stops pulling new page rows automatically — it cannot over-prefetch or burst unbudgeted records into admission.
+1. **Pre-await backpressure:** `DemandDrivenBatchOperator` requests no more than `min(persistence.batch.max-size, outstandingDownstreamDemand)` from upstream. For endpoint-capable `ONE_TO_ONE` awaits in `QUEUE_ASYNC` with `pipeline.await-admission.enabled=true`, `AwaitAdmissionCoordinator` slot reservations bound downstream demand so pre-await persistence stops pulling new page rows automatically when a provider slows down and cannot burst unbudgeted records into admission. For durable-only await adapters (which do not acquire admission-coordinator slot reservations), downstream Reactive Streams demand still bounds pre-await batching directly.
 2. **Crash and replay recovery:**
    - **Crash before batch commit:** The database transaction rolls back before any item in the chunk reaches `AwaitStreamOneToOneStep`. Lease recovery redrives the page cleanly.
    - **Crash after batch commit but mid-await-dispatch:** Already-persisted rows hit `persistence.duplicate-key` on redrive (`ignore` isolates only duplicates via per-item fallback; `upsert` retries the batch via `upsertMultiple`), while already-dispatched external requests deduplicate via `await.idempotency.fields`.
 3. **Post-await HA continuations vs live handoff:** In single-process live handoff (`monolith-svc`), post-await persistence runs over a live `Multi` and coalesces completions that arrive while a write is in flight. In distributed `QUEUE_ASYNC` HA recovery, `ItemizedAwaitContinuationFlow` dispatches one scalar child `ExecutionRecord` (`Uni`) per completed `AwaitInteractionRecord`, so post-await persistence executes unary `StepOneToOne` per child lease — never sharing a cross-execution buffer across pods or leases.
 4. **Tuning knobs:**
    - Lower `persistence.batch.max-size` (or set `persistence.batch.enabled=false`) if a database has strict single-statement lock or payload budgets; concurrent `RELAXED`/`SAFE` stateless writes still benefit from PostgreSQL WAL group commit.
-   - Set `persistence.ordering=STRICT_ADVISED` or `STRICT_REQUIRED` if an operational incident requires strict sequential write order for same-key updates.
+   - Set `persistence.ordering=STRICT_REQUIRED` (together with `pipeline.parallelism=SEQUENTIAL`) whenever strict sequential write order is required for same-key updates. Use `STRICT_ADVISED` only when advisory ordering under `pipeline.parallelism=AUTO` is sufficient, because `pipeline.parallelism=PARALLEL` overrides `STRICT_ADVISED`.
 
 ## Await Versus Checkpoint Handoff
 
