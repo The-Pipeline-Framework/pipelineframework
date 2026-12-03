@@ -105,8 +105,8 @@ publication and the distinction from immutable test and release inputs.
 | [0094](./0094-non-quarkus-jvm-frameworks-use-foreign-function-host.md) | Integrate non-Quarkus JVM frameworks (starting with Spring Boot) as ADR-0092 foreign function and connector hosts rather than re-hosting TPF's execution engine per framework. |
 | [0095](./0095-quarkus-data-stateless-persistence-driver.md) | Provide an opt-in Hibernate Reactive `Mutiny.StatelessSession` persistence plugin driver (`StatelessReactivePersistenceProvider`) while keeping `ReactivePanachePersistenceProvider` as the default. |
 | [0096](./0096-the-pipeline-language-frontend.md) | Introduce The Pipeline Language (`.tpl`) as a zero-dependency JDK 21 declarative chain frontend lowering to the canonical v3 semantic model for both Java and polyglot applications. |
-| [0097](./0097-total-pure-inline-expressions.md) | Draft: add total, side-effect-free inline expressions (`.project`, `.route`, `.guard`, inline `await` projectors) compiled to Java steps or executed in-engine for polyglot apps. |
-| [0098](./0098-structured-parallel-fork-join.md) | Draft: add structured single-engine parallel fork-join (`.par`) for independent pure and `Query` observations with isolated per-arm capture replay. |
+| [0097](./0097-total-pure-inline-expressions.md) | Add total, side-effect-free inline expressions (`.project`, `.route`, `.guard`, inline `await` projectors) compiled to Java steps or executed in-engine for polyglot apps. |
+| [0098](./0098-structured-parallel-fork-join.md) | Add structured single-engine parallel fork-join (`.par`) for independent pure and `Query` observations with isolated per-arm capture replay. |
 
 | [0088](./0088-build-census-is-compiler-owned.md) | Observe compiled applications through a compiler-owned, minimal build census. |
 

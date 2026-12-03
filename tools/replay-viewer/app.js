@@ -2881,6 +2881,9 @@ function nodeColorForStep(step) {
     if (role === "command") {
       return 0xffd166;
     }
+    if (role === "parallel") {
+      return 0x5ef2d6;
+    }
     return 0x5cc8ff;
   }
   switch (resolveDisplayIconKind(step)) {

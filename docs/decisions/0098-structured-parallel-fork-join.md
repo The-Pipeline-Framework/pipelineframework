@@ -1,6 +1,6 @@
 ---
 title: Structured parallel fork-join (.par) for independent pure and Query observations
-status: draft
+status: accepted
 ---
 
 # ADR-0098: Structured parallel fork-join (.par) for independent pure and Query observations
@@ -41,10 +41,10 @@ flowchart LR
 ### 3. Single-engine concurrency, context isolation, and replay safety
 
 - Both JSR-269 Java applications and ADR-0092/ADR-0094 polyglot applications (TypeScript, Python, PHP, and Spring Boot foreign hosts) execute `.par` inside TPF's single Java execution engine via `ParallelJoinSupport` over Mutiny `Uni.combine().all().unis(...)`.
-- Before fan-out, `ParallelJoinSupport` snapshots `PipelineContext`, `PipelineRunContext`, `AwaitExecutionContext`, `PipelineInvocationContext`, and `TransitionDispatchScope`, and installs an isolated child scope per arm (keyed with deterministic arm identity `<parentStepId>.par.<armName>`) on each arm's worker thread, restoring/clearing on termination.
-- Each arm owns an independent `QueryCaptureStore` capture scope so replay returns every arm's captured observation losslessly regardless of wall-clock completion order—including after a partial arm failure and subsequent retry.
+- Before fan-out, `ParallelJoinSupport` snapshots all active TPF execution context holders (`PipelineContextHolder`, `PipelineRunContextHolder`, `PipelineExecutionContextHolder`, `PipelineInvocationContextHolder`, `AwaitExecutionContextHolder`, `TransitionDispatchScopeHolder`, `TransportDispatchMetadataHolder`, and `PipelineCacheStatusHolder`) plus TCCL, installs an isolated child scope per arm in `ParallelArmScopeHolder` (keyed with deterministic arm identity `<parentStepId>.par.<armName>` without altering the durable `PipelineExecutionContext` record shape), and restores/clears every thread-local carrier in a `finally` block on termination.
+- Each arm owns an independent `QueryCaptureStore` capture scope (derived by `QueryStepSupport` from `ParallelArmScopeHolder`) so replay returns every arm's captured observation losslessly regardless of wall-clock completion order—including after a partial arm failure and subsequent retry.
 - Barrier semantics are all-or-fail: if any arm fails, the `.par` stage fails deterministically per standard execution failure policy.
-- `pipeline-contract.json`, `telemetry.json`, and `tools/replay-viewer` represent `.par` stages and their arms explicitly.
+- `pipeline-contract.json`, `telemetry.json` (`renderRole: "parallel"`, `actorKind: "parallel-fork-join"`), and `tools/replay-viewer` represent `.par` stages and their arms explicitly.
 
 ## Rationale
 
@@ -52,7 +52,7 @@ Restricting v1 `.par` to pure and `Query` arms inside one engine segment capture
 
 ## Consequences
 
-- `pipelineframework-contracts/semantic-model` owns `ParallelForkJoinContract` and `ParallelArmContract`.
-- `pipelineframework-compiler` validates arm purity/Query-only rules and same-segment placement, renders `ParallelJoinStepRenderer` for JSR-269 apps, and emits `PARALLEL` wiring in `PolyglotCompiler`.
-- `pipelineframework-runtime` owns `ParallelJoinSupport` for both Java-typed and class-free `TypedDurablePayload` joins.
-- `pipelineframework` (`tools/replay-viewer` and `framework/transport-completeness-tests`) renders `.par` fork-join nodes and verifies cross-transport parity.
+- `pipelineframework-contracts/semantic-model` owns `ParallelForkJoinContract`, `ParallelArmContract`, and `ParallelContractCodec`; `pipelineframework-contracts/dsl` enforces compile-time arm safety and synthetic join boundary rules in `TplV3Lowerer`.
+- `pipelineframework-compiler` validates same-segment placement (`ParallelJoinPlacementValidator`), renders reactive fork-join beans (`ParallelJoinStepRenderer`) for JSR-269 apps, emits `parallel` telemetry metadata, and classifies `.par` as `StepHost.ENGINE` while collecting arm foreign-function and polyglot-query stubs in `PolyglotCompiler`.
+- `pipelineframework-runtime` owns `ParallelArmScopeHolder`, `ParallelJoinSupport`, `QueryStepSupport` per-arm capture scoping, `CanonicalParallelJoinStep`, `PolyglotStepAutoWirer` arm materialisation, `PolyglotConnectorAutoConfiguration` arm query registration, and `PolyglotDeploymentBuildSteps` validation.
+- `pipelineframework` (`tools/replay-viewer` and `docs/decisions/`) renders `.par` fork-join nodes with dedicated styling and legend entries.

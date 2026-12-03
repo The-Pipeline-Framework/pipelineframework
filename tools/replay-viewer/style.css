@@ -839,6 +839,11 @@ dialog.info-modal::backdrop {
   box-shadow: 0 0 14px rgb(255 209 102 / 40%);
 }
 
+.legend-node--parallel {
+  background: #5ef2d6;
+  box-shadow: 0 0 14px rgb(94 242 214 / 42%);
+}
+
 .legend-list--support {
   gap: 9px;
 }
