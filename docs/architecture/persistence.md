@@ -71,7 +71,7 @@ flowchart TD
 
 Key invariants of this model:
 
-- **Durability before emission:** No item in a batch is emitted to the next step until its database transaction commits. If the process crashes before the database transaction commits, the database rolls back and none of those items have moved downstream. If the process crashes after commit but before downstream emission, recovery can re-encounter already-committed rows that were not yet emitted, so pair batched persistence with an idempotent `persistence.duplicate-key` policy (`ignore` or `upsert`).
+- **Durability before emission:** No item in a batch is emitted to the next step until its database transaction commit is confirmed. If the process crashes before the database commits the transaction, the database rolls back and none of those items have moved downstream. If the process crashes while a commit request is already in flight or after commit is confirmed but before downstream emission, the database may still have committed the rows without downstream acknowledgement, so recovery can re-encounter already-committed rows; pair batched persistence with an idempotent `persistence.duplicate-key` policy (`ignore` or `upsert`).
 - **Exact conflict and rejection isolation:** On a duplicate key under `persistence.duplicate-key=upsert`, the batch retries once via `persistOrUpdateBatch`. On `ignore`, `fail`, or any non-transient constraint failure, only the failing chunk falls back to per-item persistence so valid sibling rows still commit while duplicates or poison items follow the exact per-item policy.
 - **Zero change to managed Panache behaviour:** `ReactivePanachePersistenceProvider.supportsBatch()` returns `false`, so managed JPA entity graphs remain strictly single-item.
 
