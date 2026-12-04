@@ -35,7 +35,7 @@ Decide from the logical flow, before choosing a Java interface:
 | input stream -> output stream | `MANY_TO_MANY` | bidirectional / `Multi` | materialized lists |
 
 Use the current supported interface names from `docs/develop/code-a-step.md`; do not
-freeze their inventory here. Keep YAML cardinality aligned with the implementation.
+freeze their inventory here. Keep `.tpl` (`*` stream markers / `streaming = true`) or YAML cardinality aligned with the implementation.
 TPF does not automatically expand a repeated `List<T>` into a stream or collect a
 stream into a repeated field. When that conversion is intended, write it explicitly.
 
@@ -65,8 +65,8 @@ float64 coercion.
 ## Ordinary service or operator
 
 Use an ordinary `service:` step when the code is an application-owned transformation
-over application/canonical values. YAML owns its contract; the annotation is discovery
-plus Java-local execution hints.
+over application/canonical values. The pipeline contract (`pipeline.tpl` or `pipeline.yaml`) owns its contract; the annotation is discovery
+plus Java-local execution hints. For trivial record projections, guards, union routing, and `await` completion projectors on TPL-capable releases, prefer pure inline expressions in `.tpl` (ADR-0097) instead of creating an ordinary service class; for independent concurrent reads/computations, prefer structured `parallel` / `join` (ADR-0098).
 
 Use an `operator:` when the unit is deliberately reusable/delegated, has an unambiguous
 public method contract, and one or more of these are true:
@@ -135,7 +135,7 @@ Do not build an application retry ledger beside runtime execution state.
 ## Compile and test the contract
 
 Unit-test pure service/operator logic and authored mappers without starting the world.
-Then compile the real `pipeline.yaml` so service resolution, type applicability,
+Then compile the real `pipeline.tpl` (or `pipeline.yaml`) so service resolution, type applicability,
 cardinality, mapper pairs, provider capabilities, and generated artifacts are checked.
 Add an integration/topology test only for the boundary/layout the application uses.
 Treat compiler diagnostics as design feedback, not a reason to add reflection or glue.

@@ -13,7 +13,7 @@ Verify exact configuration and release support in current docs/source/tests.
 - Express internal work through pipeline composition: steps, Query, Command, operations with
   `await:` deferred completion, nested pipelines, bounded recursion, and configured aspects as
   appropriate.
-- Do not introduce application services, repositories, providers, or generic executors merely to orchestrate work that belongs in `pipeline.yaml`.
+- Do not introduce application services, repositories, providers, or generic executors merely to orchestrate work that belongs in `pipeline.tpl` (or `pipeline.yaml`).
 
 When reviewing an authored design, ask:
 - What is the external stimulus that starts each root execution?

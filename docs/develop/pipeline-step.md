@@ -1,34 +1,36 @@
 # Annotations
 
-The Pipeline Framework uses `@PipelineStep` to mark internal execution services that are referenced from YAML.
+The Pipeline Framework uses `@PipelineStep` to mark internal execution services that are referenced from `pipeline.tpl` (or canonical v3 `pipeline.yaml`).
 
 ## `@PipelineStep`
 
-`@PipelineStep` is the discovery marker for internal `service:` steps. It does not define the step contract by itself.
-YAML owns pipeline topology, step sequence, cardinality, and types; the annotation supplies Java-local discovery
-and execution hints such as ordering and thread safety. Current internal-step contract metadata belongs in `pipeline.yaml`.
+`@PipelineStep` is the discovery marker for internal service steps. It does not define the step contract by itself.
+`pipeline.tpl` (or `pipeline.yaml`) owns pipeline topology, step sequence, cardinality, and types; the annotation supplies Java-local discovery
+and execution hints such as ordering and thread safety. Current internal-step contract metadata belongs in `pipeline.tpl`.
 The annotation is part of `pipelineframework-api`; the current production discovery host is the JSR-269 deployment processor.
 
-For internal services, YAML is the canonical source of truth for:
+For internal services, the pipeline contract is the canonical source of truth for:
 
-- `service`
-- `cardinality`
-- `input`
-- `output`
-- `inboundMapper`
+- service binding (`using`)
+- cardinality (inferred from `*` stream transitions)
+- input and output types
+- `inboundMapper` (`via` or `inboundMapper`)
 - `outboundMapper`
 
 ### Current Usage
 
-```yaml
-steps:
-  - name: process-payment
-    service: com.app.payment.ProcessPaymentService
-    cardinality: ONE_TO_ONE
-    input: com.app.domain.PaymentRecord
-    output: com.app.domain.PaymentStatus
-    inboundMapper: com.app.payment.PaymentRecordMapper
-    outboundMapper: com.app.payment.PaymentStatusMapper
+```tpl
+bind PaymentRecord = java com.app.domain.PaymentRecord
+bind PaymentStatus = java com.app.domain.PaymentStatus
+bind ProcessPaymentService = java com.app.payment.ProcessPaymentService
+bind PaymentRecordMapper = java com.app.payment.PaymentRecordMapper
+bind PaymentStatusMapper = java com.app.payment.PaymentStatusMapper
+
+pipeline of PaymentStatus: main
+  process PaymentRecord using ProcessPaymentService (
+    inboundMapper  = PaymentRecordMapper,
+    outboundMapper = PaymentStatusMapper
+  ) as "process-payment"
 ```
 
 ```java
@@ -82,7 +84,7 @@ These operator-specific fields must use fully-qualified class::method references
 
 ## Usage
 
-1. Define the internal step contract in `pipeline.yaml`.
+1. Define the internal step contract in `pipeline.tpl` (or `pipeline.yaml`).
 2. Annotate the implementation class with `@PipelineStep`.
 3. Implement the matching reactive service interface:
    - `ReactiveService<I, O>`
@@ -95,7 +97,7 @@ These operator-specific fields must use fully-qualified class::method references
      - `BlockingIteratorService<I, O>`
      - `BlockingStreamingClientService<I, O>`
      - `BlockingBidirectionalStreamingService<I, O>`
-4. Keep YAML cardinality aligned with the implemented interface, reactive or blocking.
+4. Keep declared cardinality aligned with the implemented interface, reactive or blocking.
 
 Parallelism is configured at the pipeline level (`pipeline.parallelism` and `pipeline.max-concurrency`).
 The `ordering` and `threadSafety` values on `@PipelineStep` are propagated to the generated client step,
@@ -106,7 +108,7 @@ Virtual-thread offload is configured in YAML-owned execution metadata, not on `@
 For Quarkus, YAML-declared internal blocking services that implement the existing blocking service interfaces can set `runOnVirtualThreads: true`; generated bridges pass `true` to `BlockingExecutionSupport`, and generated REST/gRPC entrypoints receive `@RunOnVirtualThread`.
 For Spring, YAML-only `REST` or `LOCAL` + `COMPUTE` unary blocking internal steps can set the same flag; the generated Spring step calls `RuntimeAdapters.executeBlocking(..., true)`.
 
-Transport selection (gRPC vs REST) is configured in `pipeline.yaml`, not on the annotation.
+Transport selection (gRPC vs REST) is configured in `pipeline.tpl` (`via grpc` / `via rest`), not on the annotation.
 
 ## Blocking vs Reactive
 

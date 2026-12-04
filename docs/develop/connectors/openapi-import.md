@@ -157,7 +157,7 @@ not a credential or OAuth configuration.
 
 For Commands, provider idempotency is enabled only by an explicit projection of TPF's existing
 provider idempotency key onto a declared header. The application still selects its Command ID
-generator, duplicate policy, and `CommandPolicy` in `pipeline.yaml`.
+generator, duplicate policy, and `CommandPolicy` in `pipeline.tpl`.
 
 ## Command completion callbacks
 
@@ -223,15 +223,12 @@ Developers must choose one of three explicit paths:
 2. provide a curated representation type and `Mapper`; or
 3. explicitly accept an expensive runtime LLM call by authoring an LLM Query as the mapping step.
 
-For example, a stable structural rename belongs in `pipeline.yaml`:
+For example, a stable structural rename belongs in `pipeline.tpl`:
 
-```yaml
-types:
-  Evidence:
-    mappings:
-      http.evidence.lookup.response:
-        options:
-          fields: { evidence: payload.value }
+```tpl
+record Evidence
+  evidence: string
+  mapping http.evidence.lookup.response (fields = (evidence = payload.value))
 ```
 
 Compilation validates those options against the actual canonical and wire schemas and generates
@@ -246,55 +243,36 @@ replace it with deterministic `options.fields` or a curated `Mapper`.
 
 Concretely, keep the imported boundary honest by giving it a wire-shaped canonical type that maps
 directly, then place an ordinary [one-turn LLM Query](/develop/extension/llm-query) next to it. An
-illustrative Petstore read could look like this in `pipeline.yaml` after selecting `getPetById` as
+illustrative Petstore read could look like this in `pipeline.tpl` after selecting `getPetById` as
 `petstore.pet.get`:
 
-```yaml
-types:
-  PetLookup:
-    fields:
-      - [petId, long]
-  PetstorePet: # mirrors the selected OpenAPI response
-    fields:
-      - [id, long]
-      - [name, string]
-      - [status, string, optional]
-  Pet: # the application's stable business type
-    fields:
-      - [id, long]
-      - [displayName, string]
-      - [available, boolean]
+```tpl
+record PetLookup
+  petId: int64
 
-connectors:
-  petstore-http:
-    provider: http.client
-    version: 1
-    config:
-      connection: petstore
-  mapping-model:
-    provider: llm.query
-    version: 1
-    config:
-      model: qwen3:8b
+// Mirrors the selected OpenAPI response
+record PetstorePet
+  id: int64
+  name: string
+  status?: string
 
-steps:
-  - name: Read pet from Petstore
-    kind: query
-    input: PetLookup
-    output: PetstorePet
-    using: petstore-http
-    operation: petstore.pet.get
-    operationVersion: 1
-  - name: Interpret Petstore representation
-    kind: query
-    input: PetstorePet
-    output: Pet
-    using: mapping-model
-    operation: decide
-    operationVersion: 1
-    config:
-      instructions: Map this Petstore representation to the declared Pet business type.
-      structuredOutputSchema: REQUIRED
+// The application's stable business type
+record Pet
+  id: int64
+  displayName: string
+  available: bool
+
+connector petstore-http = http.client@1 (connection = "petstore")
+connector mapping-model = llm.query@1 (model = "qwen3:8b")
+
+pipeline of Pet: main
+  query PetLookup using petstore-http.petstore.pet.get@1 as "Read pet from Petstore"
+  query PetstorePet using mapping-model.decide@1 (
+    config = (
+      instructions           = "Map this Petstore representation to the declared Pet business type.",
+      structuredOutputSchema = REQUIRED
+    )
+  ) as "Interpret Petstore representation"
 ```
 
 There is no hidden fallback in this example. The HTTP operation maps directly to `PetstorePet`; the
@@ -373,25 +351,17 @@ the import omits `kind`. It does not invoke the mapper Block or produce a recomm
 Configure `http.client` with a logical host connection, then invoke the imported operation exactly
 like any other capability:
 
-```yaml
-connectors:
-  vendor-http:
-    provider: http.client
-    version: 1
-    config:
-      connection: evidence-api
-      maxResponseBytes: 1048576
-      requestTimeout: PT10S
+```tpl
+connector vendor-http = http.client@1 (
+  connection       = "evidence-api",
+  maxResponseBytes = 1048576,
+  requestTimeout   = 10s
+)
 
-steps:
-  - name: Lookup evidence
-    kind: query
-    using: vendor-http
-    operation: evidence.lookup
-    operationVersion: 1
-    input: LookupArguments
-    output: LookupResult
-    capture: { keyFields: [subject] }
+pipeline of LookupResult: main
+  query LookupArguments using vendor-http.evidence.lookup@1 (
+    capture = [subject]
+  ) as "Lookup evidence"
 ```
 
 The host resolves `HttpClientConnection` with its chosen base URI, borrowed asynchronous client,

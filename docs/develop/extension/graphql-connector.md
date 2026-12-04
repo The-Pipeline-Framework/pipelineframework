@@ -85,24 +85,24 @@ usable fallback.
 Keep GraphQL documents as application resources. The binding maps stable request keys to exactly
 one named, digest-pinned document and declares whether it is a Query or Mutation:
 
-```yaml
-connectors:
-  primary-graphql:
-    provider: graphql.smallrye
-    version: 1
-    config:
-      connection: primary-graphql
-      operations:
-        customer.lookup:
-          kind: QUERY
-          operationName: CustomerLookup
-          resource: graphql/customer-lookup.graphql
-          sha256: "<sha256-of-resource-bytes>"
-        customer.update:
-          kind: MUTATION
-          operationName: CustomerUpdate
-          resource: graphql/customer-update.graphql
-          sha256: "<sha256-of-resource-bytes>"
+```tpl
+connector primary-graphql = graphql.smallrye@1 (
+  connection = "primary-graphql",
+  operations = (
+    "customer.lookup" = (
+      kind          = QUERY,
+      operationName = CustomerLookup,
+      resource      = "graphql/customer-lookup.graphql",
+      sha256        = "<sha256-of-resource-bytes>"
+    ),
+    "customer.update" = (
+      kind          = MUTATION,
+      operationName = CustomerUpdate,
+      resource      = "graphql/customer-update.graphql",
+      sha256        = "<sha256-of-resource-bytes>"
+    )
+  )
+)
 ```
 
 Provider activation performs no network call. It loads each resource from the application
@@ -119,34 +119,33 @@ connection value, endpoint, credentials, or raw binding configuration.
 The application grants each qualified definition the capability it requires. The mutation mapping
 must explicitly select Command identity and policy:
 
-```yaml
-blockBindings:
-  org.pipelineframework.graphql/graphql-query:
-    graphql.read:
-      using: primary-graphql
+```tpl
+bind GraphQlEffectKeyCommandIdGenerator = java org.pipelineframework.connector.graphql.GraphQlEffectKeyCommandIdGenerator
 
-  org.pipelineframework.graphql/graphql-mutation:
-    graphql.write:
-      using: primary-graphql
-      commandIdGenerator: org.pipelineframework.connector.graphql.GraphQlEffectKeyCommandIdGenerator
-      duplicatePolicy: RETURN_RECORDED
-      policy:
-        requiredExecutionPosture: AUTOMATED
-        minimumMachineConfirmation: PROVIDER_ACKNOWLEDGED
+use block org.pipelineframework.graphql/graphql-query
+  bind graphql.read to primary-graphql
+
+use block org.pipelineframework.graphql/graphql-mutation
+  bind graphql.write to primary-graphql (
+    id         = GraphQlEffectKeyCommandIdGenerator,
+    duplicates = return_recorded,
+    policy     = (
+      requiredExecutionPosture   = AUTOMATED,
+      minimumMachineConfirmation = PROVIDER_ACKNOWLEDGED
+    )
+  )
 ```
 
 Then invoke them with ordinary nested composition:
 
-```yaml
-- name: Look up customer
-  pipeline: graphql-query
-  input: <tpf.graphql.GraphQlQueryRequest>
-  output: <tpf.graphql.GraphQlResult>
+```tpl
+pipeline of <tpf.graphql.GraphQlResult>: lookup-customer
+  pipeline <tpf.graphql.GraphQlQueryRequest> using graphql-query
+    as "Look up customer"
 
-- name: Update customer
-  pipeline: graphql-mutation
-  input: <tpf.graphql.GraphQlMutationRequest>
-  output: <tpf.graphql.GraphQlResult>
+pipeline of <tpf.graphql.GraphQlResult>: update-customer
+  pipeline <tpf.graphql.GraphQlMutationRequest> using graphql-mutation
+    as "Update customer"
 ```
 
 The reusable effect-key generator derives a stable Command ID from `operationKey` and `effectKey`.
@@ -186,29 +185,28 @@ flowchart LR
 
 Map all three requirements on the qualified definition:
 
-```yaml
-blockBindings:
-  org.pipelineframework.graphql/graphql-agent:
-    llm.decide:
-      using: decision-model
-    graphql.read:
-      using: primary-graphql
-    graphql.write:
-      using: primary-graphql
-      commandIdGenerator: org.pipelineframework.connector.graphql.GraphQlEffectKeyCommandIdGenerator
-      duplicatePolicy: RETURN_RECORDED
-      policy:
-        requiredExecutionPosture: AUTOMATED
-        minimumMachineConfirmation: PROVIDER_ACKNOWLEDGED
+```tpl
+bind GraphQlEffectKeyCommandIdGenerator = java org.pipelineframework.connector.graphql.GraphQlEffectKeyCommandIdGenerator
+
+use block org.pipelineframework.graphql/graphql-agent
+  bind llm.decide to decision-model
+  bind graphql.read to primary-graphql
+  bind graphql.write to primary-graphql (
+    id         = GraphQlEffectKeyCommandIdGenerator,
+    duplicates = return_recorded,
+    policy     = (
+      requiredExecutionPosture   = AUTOMATED,
+      minimumMachineConfirmation = PROVIDER_ACKNOWLEDGED
+    )
+  )
 ```
 
 Then invoke it through ordinary composition:
 
-```yaml
-- name: Resolve objective through persisted GraphQL operations
-  pipeline: graphql-agent
-  input: GraphQlAgentState
-  output: GraphQlAgentCompletion
+```tpl
+pipeline of GraphQlAgentCompletion: main
+  pipeline GraphQlAgentState using graphql-agent
+    as "Resolve objective through persisted GraphQL operations"
 ```
 
 `GraphQlAgentState.start(...)` takes the objective, a typed operation guide, an application effect

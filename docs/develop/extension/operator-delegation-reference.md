@@ -49,70 +49,77 @@ Transport Layer (grpc/http/etc.)
 
 ### Internal Steps
 
-To define an internal step that references a service annotated with `@PipelineStep`, keep the contract in YAML:
+To define an internal step that references a service annotated with `@PipelineStep`, declare the contract in `pipeline.tpl`:
 
-```yaml
-steps:
-  - name: process-payment
-    service: com.app.payment.ProcessPaymentService
-    cardinality: ONE_TO_ONE
-    input: com.app.domain.PaymentRecord
-    output: com.app.domain.PaymentStatus
-    inboundMapper: com.app.payment.PaymentRecordMapper
-    outboundMapper: com.app.payment.PaymentStatusMapper
+```tpl
+bind PaymentRecord = java com.app.domain.PaymentRecord
+bind PaymentStatus = java com.app.domain.PaymentStatus
+bind ProcessPaymentService = java com.app.payment.ProcessPaymentService
+bind PaymentRecordMapper = java com.app.payment.PaymentRecordMapper
+bind PaymentStatusMapper = java com.app.payment.PaymentStatusMapper
+
+pipeline of PaymentStatus: main
+  process PaymentRecord using ProcessPaymentService (
+    inboundMapper  = PaymentRecordMapper,
+    outboundMapper = PaymentStatusMapper
+  ) as "process-payment"
 ```
 
 ### Delegated Steps
 
 To define a delegated step that references an external operator service:
 
-```yaml
-steps:
-  - name: embed
-    operator: com.example.ai.sdk.service.EmbeddingService::embed
-    input: com.app.domain.TextChunk
-    output: com.app.domain.Vector
-    operatorMapper: com.app.mapper.ChunkVectorMapper
+```tpl
+pipeline of Vector: main
+  embed TextChunk (
+    operator       = "com.example.ai.sdk.service.EmbeddingService::embed",
+    operatorMapper = "com.app.mapper.ChunkVectorMapper",
+    java           = (input = com.app.domain.TextChunk, output = com.app.domain.Vector)
+  ) as "embed"
 ```
 
 ### Full Example
 
-Here's a complete pipeline.yaml example:
+Here is a complete `pipeline.tpl` example:
 
-```yaml
-appName: "My Pipeline App"
-basePackage: "com.app.pipeline"
-transport: "GRPC"
-runtimeLayout: "MODULAR"
-steps:
-  # Internal step referencing a service annotated with @PipelineStep
-  - name: process-payment
-    service: com.app.payment.ProcessPaymentService
-    cardinality: ONE_TO_ONE
-    input: com.app.domain.PaymentRecord
-    output: com.app.domain.PaymentStatus
-    inboundMapper: com.app.payment.PaymentRecordMapper
-    outboundMapper: com.app.payment.PaymentStatusMapper
+```tpl
+module com.app.pipeline
+app "My Pipeline App" via grpc
 
-  # Delegated step referencing an external operator service
-  - name: embed-text
-    operator: com.example.ai.sdk.service.EmbeddingService::embed
-    input: com.app.domain.TextChunk
-    output: com.app.domain.Embedding
-    operatorMapper: com.app.mapper.TextEmbeddingMapper
+bind ProcessPaymentService = java com.app.payment.ProcessPaymentService
+bind PaymentRecordMapper = java com.app.payment.PaymentRecordMapper
+bind PaymentStatusMapper = java com.app.payment.PaymentStatusMapper
 
-  # Delegated step with mapper fallback (opt-in)
-  - name: enrich-profile
-    operator: com.example.profile.service.ProfileService
-    input: com.app.domain.ProfileInput
-    output: com.app.domain.ProfileResult
-    mapperFallback: JACKSON
+// Internal step referencing a service annotated with @PipelineStep
+pipeline of PaymentStatus: process-payment
+  process PaymentRecord using ProcessPaymentService (
+    inboundMapper  = PaymentRecordMapper,
+    outboundMapper = PaymentStatusMapper,
+    java           = (input = com.app.domain.PaymentRecord, output = com.app.domain.PaymentStatus)
+  ) as "process-payment"
 
-  # Delegated step without operator mapper (uses operator types directly)
-  - name: send-email
-    operator: com.example.email.service.EmailService
-    input: com.example.email.dto.EmailRequest
-    output: com.example.email.dto.EmailResponse
+// Delegated step referencing an external operator service
+pipeline of Embedding: embed-text
+  embed TextChunk (
+    operator       = "com.example.ai.sdk.service.EmbeddingService::embed",
+    operatorMapper = "com.app.mapper.TextEmbeddingMapper",
+    java           = (input = com.app.domain.TextChunk, output = com.app.domain.Embedding)
+  ) as "embed-text"
+
+// Delegated step with mapper fallback (opt-in)
+pipeline of ProfileResult: enrich-profile
+  enrich ProfileInput (
+    operator       = "com.example.profile.service.ProfileService",
+    mapperFallback = JACKSON,
+    java           = (input = com.app.domain.ProfileInput, output = com.app.domain.ProfileResult)
+  ) as "enrich-profile"
+
+// Delegated step without operator mapper (uses operator types directly)
+pipeline of EmailResponse: send-email
+  send EmailRequest (
+    operator = "com.example.email.service.EmailService",
+    java     = (input = com.example.email.dto.EmailRequest, output = com.example.email.dto.EmailResponse)
+  ) as "send-email"
 ```
 
 ## Creating Internal Services
@@ -138,12 +145,12 @@ The annotation is the marker plus Java-local execution hints. Current internal-s
 
 When you want to use the operator's types directly without transformation:
 
-```yaml
-steps:
-  - name: send-email
-    operator: com.example.email.service.EmailService
-    input: com.example.email.dto.EmailRequest
-    output: com.example.email.dto.EmailResponse
+```tpl
+pipeline of EmailResponse: send-email
+  send EmailRequest (
+    operator = "com.example.email.service.EmailService",
+    java     = (input = com.example.email.dto.EmailRequest, output = com.example.email.dto.EmailResponse)
+  ) as "send-email"
 ```
 
 Requirements:
@@ -154,13 +161,13 @@ Requirements:
 
 When delegating with separate domain types:
 
-```yaml
-steps:
-  - name: embed-text
-    operator: com.example.ai.sdk.service.EmbeddingService::embed
-    input: com.app.domain.TextChunk
-    output: com.app.domain.Embedding
-    operatorMapper: com.app.mapper.TextEmbeddingMapper
+```tpl
+pipeline of Embedding: embed-text
+  embed TextChunk (
+    operator       = "com.example.ai.sdk.service.EmbeddingService::embed",
+    operatorMapper = "com.app.mapper.TextEmbeddingMapper",
+    java           = (input = com.app.domain.TextChunk, output = com.app.domain.Embedding)
+  ) as "embed-text"
 ```
 
 Where the operator mapper is defined as:
@@ -315,48 +322,50 @@ public class ProcessPaymentService implements ReactiveService<PaymentRecord, Pay
 ```
 
 **New approach**:
-1. Internal steps referenced through `service` in `pipeline.yaml` must point to classes annotated with `@PipelineStep`.
-2. Delegated steps referenced through `operator` (legacy: `delegate`) in `pipeline.yaml` must point to operator classes that are **not** annotated with `@PipelineStep`.
-3. Reference internal services via `service` and delegated operators via `operator`:
+1. Internal steps referenced through `using` in `pipeline.tpl` (or `service` in `pipeline.yaml`) must point to classes annotated with `@PipelineStep`.
+2. Delegated steps referenced through `operator` (legacy: `delegate`) must point to operator classes that are **not** annotated with `@PipelineStep`.
+3. Reference internal services via `using` and delegated operators via `operator`:
 
-```yaml
-steps:
-  - name: process-payment
-    service: com.app.payment.ProcessPaymentService
-    cardinality: ONE_TO_ONE
-    input: com.app.domain.PaymentRecord
-    output: com.app.domain.PaymentStatus
+```tpl
+bind PaymentRecord = java com.app.domain.PaymentRecord
+bind PaymentStatus = java com.app.domain.PaymentStatus
+bind ProcessPaymentService = java com.app.payment.ProcessPaymentService
+
+pipeline of PaymentStatus: main
+  process PaymentRecord using ProcessPaymentService
+    as "process-payment"
 ```
 
 ## Example
 
-Here's a complete example showing both internal and delegated steps:
+Here is a complete example showing both internal and delegated steps:
 
-**pipeline.yaml**:
-```yaml
-appName: "Payment Processing Pipeline"
-basePackage: "com.app.payment"
-transport: "GRPC"
-steps:
-  # Internal step
-  - name: validate-payment
-    service: com.app.payment.ValidatePaymentService
-    cardinality: ONE_TO_ONE
-    input: com.app.domain.PaymentRequest
-    output: com.app.domain.PaymentRequest
+**pipeline.tpl**:
+```tpl
+module com.app.payment
+app "Payment Processing Pipeline" via grpc
 
-  # Delegated step to external fraud detection service (using domain types with operator mapper)
-  - name: detect-fraud
-    operator: com.fraud.detection.FraudDetectionService
-    input: com.app.domain.PaymentRequest
-    output: com.app.domain.FraudCheckResult
-    operatorMapper: com.app.mapper.PaymentFraudMapper
+bind ValidatePaymentService = java com.app.payment.ValidatePaymentService
 
-  # Delegated step to external notification service (using operator types directly)
-  - name: send-notification
-    operator: com.notification.service.NotificationService
-    input: com.notification.dto.NotificationRequest
-    output: com.notification.dto.NotificationResponse
+pipeline of FraudCheckResult: main
+  // Internal step
+  validate PaymentRequest using ValidatePaymentService (
+    java = (input = com.app.domain.PaymentRequest, output = com.app.domain.PaymentRequest)
+  ) as "validate-payment"
+
+  // Delegated step to external fraud detection service (using domain types with operator mapper)
+  detect PaymentRequest (
+    operator       = "com.fraud.detection.FraudDetectionService",
+    operatorMapper = "com.app.mapper.PaymentFraudMapper",
+    java           = (input = com.app.domain.PaymentRequest, output = com.app.domain.FraudCheckResult)
+  ) as "detect-fraud"
+
+// Delegated step to external notification service (using operator types directly)
+pipeline of NotificationResponse: send-notification
+  send NotificationRequest (
+    operator = "com.notification.service.NotificationService",
+    java     = (input = com.notification.dto.NotificationRequest, output = com.notification.dto.NotificationResponse)
+  ) as "send-notification"
 ```
 
 **ValidatePaymentService.java**:

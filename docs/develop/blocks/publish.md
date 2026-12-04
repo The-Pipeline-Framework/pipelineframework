@@ -1,7 +1,7 @@
 # Publish a Block
 
 A Block artifact contains a schema-1 manifest at `META-INF/pipeline/blocks.json` and one or more
-version-3 Pipeline definition resources.
+`.tpl` Pipeline definition resources.
 
 ```mermaid
 flowchart TB
@@ -23,7 +23,7 @@ flowchart TB
   "definitions": [
     {
       "name": "extract-document",
-      "resource": "META-INF/pipeline/document.yaml",
+      "resource": "META-INF/pipeline/document.tpl",
       "requires": {
         "document.lookup": { "kind": "QUERY" }
       }
@@ -32,9 +32,29 @@ flowchart TB
 }
 ```
 
-Inside the referenced YAML, authored services and nested `pipeline:` composition use the same shape
-as local definitions. A Query or Command step refers to the manifest requirement name in `using` and
-may select a fixed operation. It cannot own the consuming application's connector binding,
+```tpl
+java org.example.documents
+  record DocumentLookupRequest
+    documentId: string
+  record RawDocument
+    documentId: string
+    body: string
+  record ExtractedDocument
+    documentId: string
+    text: string
+
+bind ExtractDocumentService = java org.example.documents.ExtractDocumentService
+
+pipeline of ExtractedDocument: extract-document
+  query DocumentLookupRequest using document.lookup/fetch.document@1 (capture = [documentId])
+  extract RawDocument using ExtractDocumentService
+```
+
+Inside the referenced `.tpl` fragment (with no `app` or `module` header), authored services and
+nested `pipeline <Input> using <name>` composition use the same shape as local definitions. A Query
+or Command step refers to the manifest requirement name and operation in
+`using <capability>/<operation>@1` (for example `document.lookup/fetch.document@1` or
+`graphql.read/execute.query@1`). It cannot own the consuming application's connector binding,
 credentials, or Command identity policy.
 
 Current Block imports deliberately reject application/runtime declarations, Await boundaries, remote

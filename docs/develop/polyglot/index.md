@@ -18,61 +18,37 @@ flowchart LR
 
 ## How the boundary works
 
-Every polyglot application starts from the same canonical v3 `pipeline.yaml` contract:
+Every polyglot application starts from the same canonical `pipeline.tpl` contract (which lowers to TPF's canonical v3 model):
 
-- **Canonical types are the authority:** Types declared under `types:` compile into `META-INF/pipeline/pipeline-contract.json` and thin language bindings (`types.ts` / `host.ts` for TypeScript, `types.py` / `host.py` for Python, `types.php` / `host.php` for PHP).
+- **Canonical types are the authority:** Types declared as `record` and `union` definitions in `pipeline.tpl` compile into `META-INF/pipeline/pipeline-contract.json` and thin language bindings (`types.ts` / `host.ts` for TypeScript, `types.py` / `host.py` for Python, `types.php` / `host.php` for PHP).
 - **Exact numeric precision across languages:** `int64` and `decimal` values never pass through IEEE-754 floating-point conversions. TypeScript maps `int64` to `bigint` and `decimal` to exact strings serialised via `JSON.rawJSON` (Node 22+); Python maps `int64` to `int` and `decimal` to `decimal.Decimal`; PHP (64-bit, 8.2+) maps `int64` to native 64-bit `int` and `decimal` to exact base-10 strings serialised directly as raw JSON number tokens.
 - **All four cardinalities are supported:** `ONE_TO_ONE`, `ONE_TO_MANY`, `MANY_TO_ONE`, and full-duplex `MANY_TO_MANY` streams execute over authenticated HTTP/1.1 using canonical JSON and newline-delimited JSON (NDJSON) with explicit completion sentinels.
 - **Strict secret isolation:** Pure business functions never receive provider credentials, resolved connections, or durable stores. Credentials belong to the host engine (Tier 1) or are delivered selectively to authenticated custom Connector hosts (Tier 2).
 
-## Example canonical `pipeline.yaml`
+## Example canonical `pipeline.tpl`
 
-```yaml
-version: 3
-appName: "Invoice Pipeline"
-basePackage: "com.example.invoices"
-transport: "LOCAL"
-platform: "COMPUTE"
+```tpl
+module com.example.invoices
+app "Invoice Pipeline" via local on compute
 
-types:
-  Invoice:
-    fields:
-      - name: invoiceId
-        type: string
-      - name: sequenceNumber
-        type: int64
-      - name: amount
-        type: decimal
-  LineItem:
-    fields:
-      - name: sku
-        type: string
-      - name: lineTotal
-        type: decimal
-  InvoiceSummary:
-    fields:
-      - name: invoiceId
-        type: string
-      - name: grandTotal
-        type: decimal
+record Invoice
+  invoiceId: string
+  sequenceNumber: int64
+  amount: decimal
 
-steps:
-  - name: "Validate Invoice"
-    cardinality: "ONE_TO_ONE"
-    input: "Invoice"
-    output: "Invoice"
-  - name: "Expand Lines"
-    cardinality: "ONE_TO_MANY"
-    input: "Invoice"
-    output: "LineItem"
-  - name: "Enrich Lines"
-    cardinality: "MANY_TO_MANY"
-    input: "LineItem"
-    output: "LineItem"
-  - name: "Summarise Invoice"
-    cardinality: "MANY_TO_ONE"
-    input: "LineItem"
-    output: "InvoiceSummary"
+record LineItem
+  sku: string
+  lineTotal: decimal
+
+record InvoiceSummary
+  invoiceId: string
+  grandTotal: decimal
+
+pipeline of InvoiceSummary: main
+  validate Invoice
+  expand Invoice as "Expand Lines"
+  enrich LineItem* (streaming = true) as "Enrich Lines"
+  summarise LineItem* as "Summarise Invoice"
 ```
 
 ## Reading order

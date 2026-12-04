@@ -29,107 +29,88 @@ the [Persistence Plugin](/architecture/persistence), even when they use the same
 
 ## YAML
 
-Declare the query once under `queries`, then reference it from a `kind: query` step.
+Declare a database connector binding in `pipeline.tpl`, then invoke `find.one@1` or `find.many@1` from a `query` step.
 
-```yaml
-queries:
-  latest-active-risk:
-    connector: "jpa"
-    input: "com.example.CustomerRiskLookup"
-    output: "com.example.CustomerRiskFacts"
-    version: "v2"
-    jpa:
-      entity: "com.example.CustomerRiskEntity"
-      where:
-        customerId: "input.customerId"
-        status:
-          eq: "ACTIVE"
-        score:
-          gte: "input.minimumScore"
-        deletedAt:
-          isNull: true
-      orderBy:
-        updatedAt: "desc"
-      limit: 1
-      projection:
-        customerId: "customerId"
-        riskBand: "riskBand"
-        score: "score"
-        accountStatus: "account.status"
-      result: "single"
+For blocking Hibernate ORM/JPA (`jpa.query@1`):
 
-steps:
-  - name: "Load Customer Risk Facts"
-    kind: "query"
-    cardinality: "ONE_TO_ONE"
-    query: "latest-active-risk"
-    input: "com.example.CustomerRiskLookup"
-    output: "com.example.CustomerRiskFacts"
-    capture:
-      keyFields: ["customerId"]
+```tpl
+java com.example
+  bind CustomerRiskLookup
+  bind CustomerRiskFacts
+  bind RiskDecision
 
-  - name: "Assess Customer Risk"
-    service: "com.example.risk.AssessCustomerRiskService"
-    cardinality: "ONE_TO_ONE"
-    input: "com.example.CustomerRiskFacts"
-    output: "com.example.RiskDecision"
+bind AssessCustomerRiskService = java com.example.risk.AssessCustomerRiskService
+
+connector database = jpa.query@1
+
+pipeline of RiskDecision: main
+  query CustomerRiskLookup using database.find.one@2 (
+    capture = [customerId],
+    config  = (
+      entity     = "com.example.CustomerRiskEntity",
+      where      = (
+        customerId = (operator = eq, values = ["input.customerId"]),
+        status     = (operator = eq, values = ["ACTIVE"]),
+        score      = (operator = gte, values = ["input.minimumScore"]),
+        deletedAt  = (operator = isNull, values = [true])
+      ),
+      orderBy    = (updatedAt = desc),
+      limit      = 1,
+      projection = (
+        customerId    = "customerId",
+        riskBand      = "riskBand",
+        score         = "score",
+        accountStatus = "account.status"
+      ),
+      result     = single
+    )
+  ) as "Load Customer Risk Facts"
+  assess CustomerRiskFacts using AssessCustomerRiskService as "Assess Customer Risk"
 ```
 
-`version` participates in captured query identity. Bump it when the read meaning changes, such as a predicate or projection change that should not reuse earlier captured facts.
+The operation version (`@2` above) participates in captured query identity. Bump it when the read meaning changes, such as a predicate or projection change that should not reuse earlier captured facts.
 
-This legacy top-level JPA form remains supported by `query-jpa-connector` and is blocking. It is
-offloaded through framework blocking facilities.
+The blocking `jpa.query` provider is offloaded through framework blocking facilities. (Existing `pipeline.yaml` deployments using the legacy top-level `queries:` form remain supported by `query-jpa-connector`.)
 
-For native provider execution, select the database behavior through a connector binding:
+For native Hibernate Reactive execution, select the `hibernate.reactive.query@1` provider binding and use `find.one@1` for unary reads or `find.many@1` with a streaming output (`*`) for fan-out reads:
 
-```yaml
-connectors:
-  database:
-    provider: hibernate.reactive.query # use jpa.query for blocking ORM/JPA
-    version: 1
+```tpl
+connector database = hibernate.reactive.query@1 // use jpa.query@1 for blocking ORM/JPA
 
-steps:
-  - name: Load Customer Risk Facts
-    kind: query
-    operation: find.one
-    operationVersion: 1
-    using: database
-    config:
-      entity: com.example.CustomerRiskEntity
-      where:
-        customerId:
-          operator: eq
-          values: [input.customerId]
-        score:
-          operator: gte
-          values: [input.minimumScore]
-      projection:
-        customerId: customerId
-        riskBand: riskBand
-        score: score
-      result: single
+pipeline of CustomerRiskFacts: load-risk-facts
+  query CustomerRiskLookup using database.find.one@1 (
+    config = (
+      entity     = "com.example.CustomerRiskEntity",
+      where      = (
+        customerId = (operator = eq, values = ["input.customerId"]),
+        score      = (operator = gte, values = ["input.minimumScore"])
+      ),
+      projection = (
+        customerId = "customerId",
+        riskBand   = "riskBand",
+        score      = "score"
+      ),
+      result     = single
+    )
+  ) as "Load Customer Risk Facts"
 
-  - name: Load Customer Risk History
-    kind: query
-    cardinality: ONE_TO_MANY
-    operation: find.many
-    operationVersion: 1
-    using: database
-    config:
-      entity: com.example.CustomerRiskEntity
-      where:
-        customerId:
-          operator: eq
-          values: [input.customerId]
-      projection:
-        customerId: customerId
-        riskBand: riskBand
-        score: score
-      orderBy:
-        observedAt: asc
-        id: asc
-      uniqueBy: [id]
-      limit: 10000
+pipeline of CustomerRiskFacts*: load-risk-history
+  query CustomerRiskLookup using database.find.many@1 (
+    config = (
+      entity     = "com.example.CustomerRiskEntity",
+      where      = (
+        customerId = (operator = eq, values = ["input.customerId"])
+      ),
+      projection = (
+        customerId = "customerId",
+        riskBand   = "riskBand",
+        score      = "score"
+      ),
+      orderBy    = (observedAt = asc, id = asc),
+      uniqueBy   = [id],
+      limit      = 10000
+    )
+  ) as "Load Customer Risk History"
 ```
 
 `jpa.query` and `hibernate.reactive.query` deliberately remain separate providers. There is no

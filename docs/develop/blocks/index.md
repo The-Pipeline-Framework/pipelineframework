@@ -7,7 +7,7 @@ graph. There is no Block registry, runtime download, or second execution engine.
 ```mermaid
 flowchart LR
     A[Block dependency] --> I[Compile-time import]
-    Y[Application pipeline.yaml] --> L[Typed linker]
+    Y[Application pipeline.tpl] --> L[Typed linker]
     I --> L
     L --> C[One pipeline contract]
     C --> R[Normal runtime execution]

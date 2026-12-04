@@ -1,0 +1,103 @@
+{
+  "name": "tpl",
+  "scopeName": "source.tpl",
+  "displayName": "The Pipeline Language",
+  "fileTypes": ["tpl"],
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#protocol-types" },
+    { "include": "#keywords" },
+    { "include": "#primitives" },
+    { "include": "#booleans" },
+    { "include": "#numbers" },
+    { "include": "#types" },
+    { "include": "#operators" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.tpl",
+          "match": "//.*$"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.triple.tpl",
+          "begin": "\"\"\"",
+          "end": "\"\"\""
+        },
+        {
+          "name": "string.quoted.double.tpl",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.tpl",
+              "match": "\\\\."
+            }
+          ]
+        }
+      ]
+    },
+    "protocol-types": {
+      "patterns": [
+        {
+          "name": "entity.name.type.protocol.tpl",
+          "match": "<[A-Za-z_][A-Za-z0-9_.]*>"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.tpl",
+          "match": "\\b(module|app|import|bind|java|connector|source|publish|payload|upload|download|representation|plugin|use|block|record|wrap|alias|union|mapping|pipeline|of|from|to|subscription|checkpoint|query|command|dynamic|match|bypass|terminal|await|using|via|and|as|on|guard|route|when|otherwise|parallel|join|include|present|round|concat)\\b"
+        }
+      ]
+    },
+    "primitives": {
+      "patterns": [
+        {
+          "name": "support.type.primitive.tpl",
+          "match": "\\b(string|bool|boolean|int32|int64|uint32|uint64|float32|float64|decimal|uuid|timestamp|date|duration|currency|path|bytes|payload_ref|list)\\b"
+        }
+      ]
+    },
+    "booleans": {
+      "patterns": [
+        {
+          "name": "constant.language.tpl",
+          "match": "\\b(true|false|null|absent|self|input|pending|answer)\\b"
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.tpl",
+          "match": "\\b\\d+(\\.\\d+)?(ms|s|m|h|d)?\\b"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "entity.name.type.tpl",
+          "match": "\\b[A-Z][A-Za-z0-9_]*\\b"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.tpl",
+          "match": "(\\*|\\?\\?|&&|\\|\\||==|!=|<=|>=|@|=|\\?|:)"
+        }
+      ]
+    }
+  }
+}

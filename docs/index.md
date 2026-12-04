@@ -10,6 +10,9 @@ hero:
     alt: The Pipeline Framework
   actions:
     - theme: brand
+      text: Learn the Pipeline Language
+      link: /develop/pipeline-language/
+    - theme: alt
       text: Explore AI Applications
       link: /value/ai-and-agentic-applications
     - theme: alt
@@ -19,6 +22,61 @@ hero:
       text: Connect SaaS Capabilities
       link: /value/saas-integration
 ---
+
+## Author Flows in The Pipeline Language (`.tpl`)
+
+**The Pipeline Language (TPL)** turns strongly typed application flows into clean, readable
+sequences of **verb + noun** steps. Streaming cardinality disappears behind `*`, pure projections
+and routing decisions stay inline without boilerplate services, `parallel` / `join` expresses
+concurrent lookups declaratively, and durable `await` boundaries read like plain prose:
+
+```tpl
+module com.acme.orders
+app "Order Pricing" via rest on compute
+
+record RawOrder
+  orderId: uuid
+  subtotal: decimal
+  vip: bool
+
+record PriceQuote
+  orderId: uuid
+  amount: decimal
+
+record StockCheck
+  orderId: uuid
+  available: bool
+
+record EnrichedOrder
+  quote: PriceQuote
+  stock: StockCheck
+
+record PricedOrder
+  orderId: uuid
+  total: decimal
+
+connector pricing = http.client@1
+connector inventory = http.client@1
+
+pipeline of PricedOrder: main
+  guard RawOrder (
+    when   = input.subtotal > 0.0,
+    code   = "INVALID_SUBTOTAL",
+    reason = "Order subtotal must be positive"
+  )
+  parallel RawOrder
+    quote: query using pricing.quote@1 (capture = [orderId])
+    stock: query using inventory.check@1 (capture = [orderId])
+  join EnrichedOrder
+  finalize EnrichedOrder: PricedOrder (
+    orderId = input.quote.orderId,
+    total   = input.quote.amount
+  )
+```
+
+One `.tpl` contract compiles into generated adapters, stubs, and `pipeline.idl.json` lockfiles
+across **Quarkus Java**, **Spring Boot**, **TypeScript**, **Python**, and **PHP**.
+[Read the TPL Guide →](/develop/pipeline-language/) · [Migrate from `pipeline.yaml` →](/develop/pipeline-language/migrating-from-yaml)
 
 ## Start with your coding agent
 
@@ -214,9 +272,10 @@ proves.
 
 ## Choose a Path
 
+- [Author flows in The Pipeline Language (`.tpl`)](/develop/pipeline-language/)
 - [Build in TypeScript, Python, PHP, or Spring Boot](/develop/polyglot/)
 - [Build AI and agentic applications](/value/ai-and-agentic-applications)
 - [Connect SaaS capabilities](/value/saas-integration)
-- [Author a typed pipeline](/develop/pipeline-template/)
+- [Pipeline Template (YAML v3) reference](/develop/pipeline-template/)
 - [Use Connectors](/develop/connectors/), [Blocks](/develop/blocks/), and [Expansions](/develop/expansions/)
 - [Operate with telemetry and replay](/operate/observability/)
