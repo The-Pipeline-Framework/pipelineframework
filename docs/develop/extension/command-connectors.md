@@ -21,7 +21,7 @@ Do not call the blocking client while constructing the `Uni`; a connector test s
 Implement `SerializedOperation` when one configured binding and operation must allow only one
 in-flight provider stage. Numeric and wider provider/connection limits remain provider-owned.
 
-For YAML setup, see [Command Steps](/deploy/orchestrator-runtime/command). This page covers the Java code.
+For pipeline declaration setup, see [Command Steps](/deploy/orchestrator-runtime/command). This page covers the Java code.
 
 ## What You Implement
 
@@ -42,41 +42,38 @@ JDK `CompletionStage<CommandOutcome<O>>`; Mutiny, CDI, and Quarkus types do not 
 public provider contract. Authors implement provider identity/version, an operation catalog, typed
 configuration records when needed, and the family-specific operation method. Lifecycle methods are
 optional no-ops. Do not construct provider/operation descriptors or write provider factories.
-Configure a provider instance once under top-level `connectors`, then select an operation from a
-Command step with `operation` and `using`:
+Declare a provider instance once with `connector`, then select an operation from a `command`
+step with `using`:
 
-```yaml
-connectors:
-  search:
-    provider: acme.search
-    version: 1
-    config:
-      connection: search-primary
+```tpl
+bind DocumentCommandIdGenerator = java com.example.DocumentCommandIdGenerator
 
-steps:
-  - name: Write document
-    kind: command
-    operation: write.document
-    operationVersion: 1
-    using: search
-    commandIdGenerator: com.example.DocumentCommandIdGenerator
-    config:
-      index: orders
-    policy:
-      requireIdempotency: true
-      requireReconciliation: true
-      requiredExecutionPosture: AUTOMATED
-      minimumMachineConfirmation: PROVIDER_ACKNOWLEDGED
+connector search = acme.search@1 (
+  connection = "search-primary"
+)
+
+pipeline of DocumentWriteResult: main
+  command DocumentWriteRequest using search.write.document@1 (
+    id     = DocumentCommandIdGenerator,
+    config = (index = "orders"),
+    policy = (
+      requireIdempotency         = true,
+      requireReconciliation      = true,
+      requiredExecutionPosture   = AUTOMATED,
+      minimumMachineConfirmation = PROVIDER_ACKNOWLEDGED
+    )
+  ) as "Write document"
 ```
 
-`connectors.search.config` is provider-lifetime configuration. The step's `config` is operation
-configuration; the pipeline item remains the dynamic invocation input. Every step using `search`
-shares that named binding, while different bindings receive distinct provider instances. Bindings
-activate on first live use, so replay of an already recorded outcome does not start the provider.
+The `connector search` parameter block is provider-lifetime configuration. The step's `config` is
+operation configuration; the pipeline item remains the dynamic invocation input. Every step using
+`search` shares that named binding, while different bindings receive distinct provider instances.
+Bindings activate on first live use, so replay of an already recorded outcome does not start the
+provider.
 
-`using` is a pipeline-local binding name, not a provider ID. `ConnectionRef` values remain logical
-deployment-owned references and are resolved only at provider start or operation invocation, never
-while parsing or compiling. `operationVersion` defaults to `1` when omitted.
+`using` selects a pipeline-local binding name, not a provider ID. `ConnectionRef` values remain
+logical deployment-owned references and are resolved only at provider start or operation invocation,
+never while parsing or compiling. The `@1` operation version suffix defaults to `1` when omitted.
 
 `SecretRef` and its context-free `SecretResolver` are deprecated for removal. Do not use them for
 Command or Query authentication: they cannot receive tenant or invocation identity. New
@@ -217,21 +214,14 @@ scheduler nor a guarantee that every interrupted external effect is knowable.
 The same named provider binding can expose a unary `QueryOperation<I, C, O>`. Select it with the
 shared operation-first grammar; there is no separate provider-first Query selector:
 
-```yaml
-connectors:
-  search:
-    provider: acme.search
-    version: 1
+```tpl
+connector search = acme.search@1
 
-steps:
-  - name: Find document
-    kind: query
-    operation: find.document
-    operationVersion: 1
-    using: search
-    config:
-      index: orders
-    negativeCacheTtl: PT20S
+pipeline of Document: main
+  query DocumentLookup using search.find.document@1 (
+    config           = (index = "orders"),
+    negativeCacheTtl = 20s
+  ) as "Find document"
 ```
 
 TPF binds `config` to the operation's immutable configuration record before invocation. Provider

@@ -4,18 +4,17 @@ This page covers how to enable caching and configure providers.
 
 ## Enable cache plugin
 
-Add the cache aspect in `pipeline.yaml`:
+Declare the cache plugin in `pipeline.tpl` and attach it to the steps you want cached with `and cache`:
 
-```yaml
-aspects:
-  cache:
-    enabled: true
-    scope: GLOBAL
-    position: AFTER_STEP
-    order: 5
+```tpl
+plugin cache = org.pipelineframework.plugin.cache.CacheService
+
+pipeline of PricedOrder: main
+  validate RawOrder and cache
+  price ValidatedOrder and cache
 ```
 
-This enables the cache plugin for pipeline steps.
+This enables the cache plugin after each annotated pipeline step.
 
 ## Optional plugin host (side-effect mode)
 

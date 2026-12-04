@@ -44,56 +44,40 @@ The contracts deliberately omit namespaces, collections, filters, metadata predi
 
 The embedding binding owns model identity because the model changes vector meaning and replay identity. It may also own an optional dimension override and a logical `ConnectionRef`:
 
-```yaml
-connectors:
-  embedder:
-    provider: acme.embedding
-    version: 1
-    config:
-      model: text-embedding-v3
-      dimensions: 1024
-      connection: embedding-production
+```tpl
+connector embedder = acme.embedding@1 (
+  model      = "text-embedding-v3",
+  dimensions = 1024,
+  connection = "embedding-production"
+)
 
-  vectors:
-    provider: acme.vector
-    version: 1
-    config:
-      collection: product-help
-      connection: vector-production
+connector vectors = acme.vector@1 (
+  collection = "product-help",
+  connection = "vector-production"
+)
 ```
 
 The vector provider defines its own binding schema for its target. Endpoints, credentials, client and connection-pool tuning, retry settings, process management, batching windows, and transport timeouts remain host/runtime configuration. Pipeline streaming cardinality supplies batching and backpressure; the portable API does not add a batch operation. Existing execution deadlines and resilience policy own operation timeouts.
 
 ## Compose indexing and retrieval
 
-```yaml
-- name: Embed chunk
-  kind: query
-  input: <tpf.embedding.EmbeddingRequest>
-  output: <tpf.embedding.EmbeddingResult>
-  using: embedder
-  operation: embed
-  operationVersion: 1
-  capture: { keyFields: [itemId, text] }
+```tpl
+bind VectorUpsertCommandIdGenerator = java example.VectorUpsertCommandIdGenerator
 
-- name: Upsert vector
-  kind: command
-  input: <tpf.vector.VectorUpsertRequest>
-  output: <tpf.vector.VectorUpsertResult>
-  using: vectors
-  operation: upsert
-  operationVersion: 1
-  commandIdGenerator: example.VectorUpsertCommandIdGenerator
-  duplicatePolicy: RETURN_RECORDED
+pipeline of <tpf.vector.VectorUpsertResult>: index-chunk
+  query <tpf.embedding.EmbeddingRequest> using embedder.embed@1 (
+    capture = [itemId, text]
+  ) as "Embed chunk"
+  prepare <tpf.embedding.EmbeddingResult>
+  command <tpf.vector.VectorUpsertRequest> using vectors.upsert@1 (
+    id         = VectorUpsertCommandIdGenerator,
+    duplicates = return_recorded
+  ) as "Upsert vector"
 
-- name: Search vectors
-  kind: query
-  input: <tpf.vector.VectorSearchRequest>
-  output: <tpf.vector.VectorSearchResult>
-  using: vectors
-  operation: search
-  operationVersion: 1
-  capture: { keyFields: [queryId, queryText, values, limit] }
+pipeline of <tpf.vector.VectorSearchResult>: search-vectors
+  query <tpf.vector.VectorSearchRequest> using vectors.search@1 (
+    capture = [queryId, queryText, values, limit]
+  ) as "Search vectors"
 ```
 
 Query capture records one external observation for a stable execution and capture key. It is not an embedding cache, and a cross-execution cache remains a separate policy. Command effect storage records logical effect authority and replay. A stable upsert command ID should include the operation namespace, item identity, content, and an unambiguous encoding of every vector value. Provider idempotency remains complementary: it protects dispatch at the external boundary but does not replace the TPF effect record.

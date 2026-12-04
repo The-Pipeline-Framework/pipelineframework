@@ -5,16 +5,18 @@ shell around small Java transformations.
 
 ```mermaid
 flowchart LR
-    Y[pipeline.yaml + canonical types] --> C[Compile and validate]
+    Y[pipeline.tpl + canonical types] --> C[Compile and validate]
     J[Authored services and mappers] --> C
     C --> G[Generated adapters and metadata]
     G --> T[Tests and deployable application]
 ```
 
-If you are new to the framework, read the [Pipeline Template Guide](./pipeline-template/),
-[Code a Step](./code-a-step), and [Pipeline Compilation](./pipeline-compilation/) in that order. The
-template is the authoring front door to the Functional Core: it names the application's types and
-flow before the compiler generates the imperative shell.
+If you are new to the framework, read [The Pipeline Language (TPL) Guide](./pipeline-language/),
+[Code a Step](./code-a-step), and [Pipeline Compilation](./pipeline-compilation/) in that order.
+`pipeline.tpl` is the primary authoring front door to the Functional Core: it names the
+application’s canonical types and flow cleanly before the compiler generates the imperative shell.
+For existing YAML v3 templates or canonical interchange details, see the
+[Pipeline Template (YAML v3) Guide](./pipeline-template/).
 
 Upgrading from 26.9.3? Start with the [26.9.4 upgrade guide](./upgrade-26.9.4) for the new product BOM,
 repository ownership boundaries, DSL v3 checks and committed IDL state.

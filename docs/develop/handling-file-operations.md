@@ -1,8 +1,8 @@
 # Handling File Operations with Generated REST Resources
 
 ::: warning Legacy approach
-The custom resource examples below predate generated owned-payload boundaries. Use `httpPayloads` for
-multipart upload and authorised download of Connector-owned `PayloadReference` values. Use
+The custom resource examples below predate generated owned-payload boundaries. Declare `payload` boundaries
+in `pipeline.tpl` for multipart upload and authorised download of Connector-owned `PayloadReference` values. Use
 [Object Ingest](/architecture/object-ingest) when an external object event starts the Pipeline.
 :::
 
@@ -10,28 +10,26 @@ This guide explains how to handle file operations such as downloads and uploads 
 
 ## Generated owned-payload boundaries
 
-Version 3 templates can declare HTTP boundaries around an ordinary typed Pipeline. Each declaration
-names a record field of type `payload_ref`, an existing bound Object Publish target or Object Ingest
-source, media types, and an authorisation scope. REST/COMPUTE uses a direct HTTP stream;
-REST/FUNCTION requires an S3 object provider and delegates payload bytes to S3.
+`pipeline.tpl` can declare HTTP payload boundaries around an ordinary typed Pipeline. Each `payload`
+declaration names a direction (`upload` or `download`), an existing bound Object Publish target or
+Object Ingest source, a record field of type `payload_ref`, allowed media types, and an
+authorisation scope. REST/COMPUTE uses a direct HTTP stream; REST/FUNCTION requires an S3 object
+provider and delegates payload bytes to S3.
 
-```yaml
-httpPayloads:
-  invoice-file:
-    direction: upload
-    object: invoices       # a bound object target under publish
-    canonicalType: InvoiceInput
-    referenceField: payload_ref
-    contentTypes: [application/pdf]
-    maxBytes: 10485760
-    authorizationScope: invoice.write
-  invoice-result:
-    direction: download
-    object: results        # a bound object source under sources
-    canonicalType: InvoiceResult
-    referenceField: payload_ref
-    contentTypes: [application/pdf]
-    authorizationScope: invoice.read
+```tpl
+payload invoice-file = upload invoices (
+  canonicalType      = InvoiceInput,
+  referenceField     = payload_ref,
+  contentTypes       = ["application/pdf"],
+  maxBytes           = 10485760,
+  authorizationScope = "invoice.write"
+)
+
+payload invoice-result = download results (
+  field        = InvoiceResult.payload_ref,
+  contentTypes = ["application/pdf"],
+  scope        = "invoice.read"
+)
 ```
 
 On COMPUTE, the generated upload route is `POST /tpf/payloads/invoice-file/upload`.
@@ -91,7 +89,7 @@ instances and restarts.
 
 ## Overview
 
-The Pipeline Framework automatically generates REST adapters when the pipeline transport is set to REST in your `pipeline.yaml`. However, the generated resources focus on standard DTO processing and may not handle specialized operations like file downloads directly.
+The Pipeline Framework automatically generates REST adapters when the pipeline transport is set to REST (`via rest`) in your `pipeline.tpl` (or `transport: REST` in `pipeline.yaml`). However, the generated resources focus on standard DTO processing and may not handle specialised operations like file downloads directly.
 
 ## Generated REST Resources vs. Manual Resources
 
@@ -188,17 +186,18 @@ Use a connector when the application needs to admit files or object-store entrie
 ### Option 2: Hybrid generated/custom REST approach
 Keep both the generated resource for standard operations and create custom resources for file operations:
 
-1. **Set `transport: REST`** in your pipeline YAML for standard DTO processing
-2. **Create a separate resource class** for specialized file operations
+1. **Set `via rest`** in your `pipeline.tpl` for standard DTO processing
+2. **Create a separate resource class** for specialised file operations
 3. **Re-use the same service instance** to avoid duplication of business logic
 
-```yaml
-steps:
-  - name: process-file-reactive
-    service: com.app.file.ProcessFileReactiveService
-    cardinality: MANY_TO_ONE
-    input: InputType
-    output: OutputFileType
+```tpl
+app "File Processing" via rest
+
+bind ProcessFileReactiveService = java com.app.file.ProcessFileReactiveService
+
+pipeline of OutputFileType: main
+  process InputType* using ProcessFileReactiveService
+    as "process-file-reactive"
 ```
 
 ```java

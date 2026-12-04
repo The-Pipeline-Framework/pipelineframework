@@ -71,20 +71,18 @@ Reactive persistence requires a Mutiny session or transaction. The plugin ensure
 
 ## Configuring the aspect
 
-Enable the persistence aspect in your pipeline config and point it at the plugin implementation class:
+Declare the persistence plugin in `pipeline.tpl` and attach it where records should be persisted with `and persist`:
 
-```yaml
-aspects:
-  persistence:
-    enabled: true
-    scope: "GLOBAL"
-    position: "AFTER_STEP"
-    config:
-      pluginImplementationClass: "org.pipelineframework.plugin.persistence.PersistenceService"
+```tpl
+plugin persist = org.pipelineframework.plugin.persistence.PersistenceService
+
+pipeline of PricedOrder: main and persist
+  validate RawOrder and persist
+  price ValidatedOrder and persist
 ```
 
-The framework expands this into side-effect steps that observe the stream after each step.
+The framework expands this into side-effect steps that observe the stream. Attaching `and persist` on a step runs `AFTER_STEP` (observing that step's output); attaching `and persist` on the `pipeline of ...` header runs `BEFORE_STEP` on pipeline ingress (capturing the first input boundary).
 
 AFTER_STEP observes the output of a step (the next step's BEFORE_STEP). This means a single
 position captures every boundary except one cap. AFTER_STEP misses the first input boundary;
-BEFORE_STEP misses the final output boundary. Use two aspects if you need both caps.
+BEFORE_STEP misses the final output boundary. Attach `and persist` to both the pipeline header and the steps when you need both caps.

@@ -2,14 +2,14 @@
 
 ## Overview
 
-The Pipeline Framework uses YAML-first compilation to automatically generate the necessary infrastructure for pipeline execution.
-For internal `service:` steps:
+The Pipeline Framework uses contract-first compilation (`pipeline.tpl`, or canonical v3 `pipeline.yaml`) to automatically generate the necessary infrastructure for pipeline execution.
+For internal authored service steps:
 
-1. `pipeline.yaml` declares the service class, cardinality, domain input/output types, and optional inbound/outbound mappers
+1. `pipeline.tpl` declares the service binding, cardinality, domain input/output types, and optional inbound/outbound mappers
 2. The Java service implements one supported TPF service contract
-3. The compiler validates the YAML contract against the implemented reactive service interface
+3. The compiler validates the pipeline contract against the implemented reactive service interface
 4. It generates transport adapters and client steps for the configured transport (gRPC or REST)
-5. It expands configured aspects into synthetic side effect steps when a plugin host is present
+5. It expands configured plugins into synthetic side-effect steps when a plugin host is present
 6. It registers all generated components with the dependency injection container
 
 This eliminates the need for manual configuration and ensures consistency across your pipeline.
@@ -69,17 +69,20 @@ CDI registration
 
 ### 1. Build-Time Discovery
 
-During the Maven build process, the compiler reads `pipeline.yaml` and resolves each internal `service:` step against the declared service class. `@PipelineStep` is still supported for existing code, but it is not required when YAML declares the step contract:
+During the Maven build process, the compiler reads `pipeline.tpl` (or `pipeline.yaml`) and resolves each internal service step against the declared service class. `@PipelineStep` is still supported for existing code, but it is not required when the pipeline contract declares the step:
 
-```yaml
-steps:
-  - name: process-payment
-    service: com.app.payment.ProcessPaymentService
-    cardinality: ONE_TO_ONE
-    input: com.app.domain.PaymentRecord
-    output: com.app.domain.PaymentStatus
-    inboundMapper: com.app.payment.PaymentRecordMapper
-    outboundMapper: com.app.payment.PaymentStatusMapper
+```tpl
+bind PaymentRecord = java com.app.domain.PaymentRecord
+bind PaymentStatus = java com.app.domain.PaymentStatus
+bind ProcessPaymentService = java com.app.payment.ProcessPaymentService
+bind PaymentRecordMapper = java com.app.payment.PaymentRecordMapper
+bind PaymentStatusMapper = java com.app.payment.PaymentStatusMapper
+
+pipeline of PaymentStatus: main
+  process PaymentRecord using ProcessPaymentService (
+    inboundMapper  = PaymentRecordMapper,
+    outboundMapper = PaymentStatusMapper
+  ) as "process-payment"
 ```
 
 ```java
@@ -92,7 +95,7 @@ public class ProcessPaymentService implements ReactiveService<PaymentRecord, Pay
 }
 ```
 
-YAML is the authoritative source for the step contract. If YAML and deprecated `@PipelineStep` contract metadata are both present, the compiler uses YAML and emits a warning.
+The pipeline contract is the authoritative source for the step definition. If the pipeline contract and deprecated `@PipelineStep` contract metadata are both present, the compiler uses the pipeline contract and emits a warning.
 
 ### 1.1 Orchestrator and Plugin Annotations
 

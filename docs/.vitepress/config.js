@@ -18,6 +18,7 @@ import {defineConfig} from 'vitepress'
 import {withMermaid} from "vitepress-plugin-mermaid"
 import {markdownGlossaryPlugin} from 'vitepress-plugin-glossary'
 import glossary from './glossary.json'
+import tplGrammar from './tpl.tmLanguage.json'
 import {emitPublicUsage} from '../scripts/public-usage.js'
 import {isCoffeeMachinePage, stripAuthorOnlyFrontmatter} from './coffee-machine/visibility-policy.js'
 
@@ -150,9 +151,21 @@ const mainSidebar = [
                 ]
             },
             {
-                text: 'Pipeline Template',
-                link: '/develop/pipeline-template/',
+                text: 'The Pipeline Language (TPL)',
+                link: '/develop/pipeline-language/',
                 collapsed: false,
+                items: [
+                    {text: 'Overview & Quickstart', link: '/develop/pipeline-language/'},
+                    {text: 'Complete Language Reference', link: '/develop/pipeline-language/reference'},
+                    {text: 'Expressions & Parallel Fork-Join', link: '/develop/pipeline-language/expressions-and-parallel'},
+                    {text: 'Blocks & Connectors in TPL', link: '/develop/pipeline-language/blocks-and-connectors'},
+                    {text: 'Migrating from pipeline.yaml', link: '/develop/pipeline-language/migrating-from-yaml'}
+                ]
+            },
+            {
+                text: 'Pipeline Template (YAML v3)',
+                link: '/develop/pipeline-template/',
+                collapsed: true,
                 items: [
                     {text: 'Guide Overview', link: '/develop/pipeline-template/'},
                     {text: 'Model the Functional Core', link: '/develop/pipeline-template/functional-core'},
@@ -636,6 +649,7 @@ export default withMermaid(
     base: '/',
 
     markdown: {
+      languages: [tplGrammar],
       config: (md) => {
         md.use(markdownGlossaryPlugin, {
           glossary,

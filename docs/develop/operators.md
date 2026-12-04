@@ -2,15 +2,15 @@
 
 TPF supports two operator execution models:
 
-- local Java operators resolved at build time with `operator: fully.qualified.Class::method`
-- remote v3 operators declared with `execution.mode: REMOTE`
+- local Java operators resolved at build time with `operator = "fully.qualified.Class::method"`
+- remote v3 operators declared with `execution = (mode = REMOTE, ...)`
 
 ## Minimal Example
 
-```yaml
-steps:
-  - name: "Enrich Payment"
-    operator: "com.acme.payment.PaymentOperators::enrich"
+```tpl
+pipeline of PaymentOut: main
+  enrich PaymentIn (operator = "com.acme.payment.PaymentOperators::enrich")
+    as "Enrich Payment"
 ```
 
 ```java
@@ -23,31 +23,23 @@ public class PaymentOperators {
 }
 ```
 
-For a wholly linear v2 pipeline, `contract.input` enables logical input propagation. Each step still
-declares its output, while Java operator signatures continue to supply and validate the runtime Java types:
+For a wholly linear pipeline in `.tpl`, each step declares its input type and its output type is inferred from the next stage (or the enclosing `pipeline of <OutputType>:` header), while Java operator signatures continue to supply and validate the runtime Java types:
 
-```yaml
-version: 2
+```tpl
+record PaymentRequest
+  orderId: uuid
 
-types:
-  PaymentRequest:
-    fields: [[1, orderId, uuid]]
-  EnrichedPayment:
-    fields: [[1, orderId, uuid]]
-  PaymentOutcome:
-    fields: [[1, orderId, uuid]]
+record EnrichedPayment
+  orderId: uuid
 
-contract:
-  input: PaymentRequest
-  output: PaymentOutcome
+record PaymentOutcome
+  orderId: uuid
 
-steps:
-  - name: Enrich Payment
-    operator: com.acme.payment.PaymentOperators::enrich
-    output: EnrichedPayment
-  - name: Complete Payment
-    operator: com.acme.payment.PaymentOperators::complete
-    output: PaymentOutcome
+pipeline of PaymentOutcome: main
+  enrich PaymentRequest (operator = "com.acme.payment.PaymentOperators::enrich")
+    as "Enrich Payment"
+  complete EnrichedPayment (operator = "com.acme.payment.PaymentOperators::complete")
+    as "Complete Payment"
 ```
 
 An explicit step input is an assertion and must equal the inherited logical contract. Branch-aware templates keep
@@ -55,29 +47,27 @@ explicit logical `input` declarations because their reachable predecessor contra
 
 ## Remote Operator Example
 
-Use the remote form when the executable code is outside the current Java build, but the step contract is still owned by the pipeline YAML.
+Use the remote form when the executable code is outside the current Java build, but the step contract is still owned by `pipeline.tpl` (or canonical v3 `pipeline.yaml`).
 
-```yaml
-version: 3
+```tpl
+record ChargeRequest
+  orderId: uuid
 
-types:
-  ChargeRequest:
-    fields: [[orderId, uuid]]
-  ChargeResult:
-    fields: [[paymentId, uuid]]
+record ChargeResult
+  paymentId: uuid
 
-steps:
-  - name: "Charge Card"
-    cardinality: "ONE_TO_ONE"
-    input: "ChargeRequest"
-    output: "ChargeResult"
-    execution:
-      mode: "REMOTE"
-      operatorId: "charge-card"
-      protocol: "PROTOBUF_HTTP_V1"
-      timeoutMs: 3000
-      target:
-        urlConfigKey: "tpf.remote-operators.charge-card.url"
+pipeline of ChargeResult: main
+  charge ChargeRequest (
+    execution = (
+      mode       = REMOTE,
+      operatorId = "charge-card",
+      protocol   = PROTOBUF_HTTP_V1,
+      timeoutMs  = 3000,
+      target     = (
+        urlConfigKey = "tpf.remote-operators.charge-card.url"
+      )
+    )
+  ) as "Charge Card"
 ```
 
 At runtime, the generated adapter:
@@ -146,20 +136,20 @@ When application domain types differ from operator I/O types, mapper coverage is
 
 ## Example: AI Pipeline Chain
 
-```yaml
-steps:
-  - name: "Chunk Document"
-    operator: "com.example.ai.sdk.service.DocumentChunkingUnaryService::process"
-  - name: "Embed Chunk"
-    operator: "com.example.ai.sdk.service.ChunkEmbeddingService::process"
-  - name: "Store Vector"
-    operator: "com.example.ai.sdk.service.VectorStoreService::process"
-  - name: "Search Similar"
-    operator: "com.example.ai.sdk.service.SimilaritySearchUnaryService::process"
-  - name: "Build Prompt"
-    operator: "com.example.ai.sdk.service.ScoredChunkPromptService::process"
-  - name: "LLM Complete"
-    operator: "com.example.ai.sdk.service.LLMCompletionService::process"
+```tpl
+pipeline of CompletionResponse: main
+  chunk Document (operator = "com.example.ai.sdk.service.DocumentChunkingUnaryService::process")
+    as "Chunk Document"
+  embed DocumentChunk (operator = "com.example.ai.sdk.service.ChunkEmbeddingService::process")
+    as "Embed Chunk"
+  store EmbeddedChunk (operator = "com.example.ai.sdk.service.VectorStoreService::process")
+    as "Store Vector"
+  search StoredVector (operator = "com.example.ai.sdk.service.SimilaritySearchUnaryService::process")
+    as "Search Similar"
+  build ScoredChunks (operator = "com.example.ai.sdk.service.ScoredChunkPromptService::process")
+    as "Build Prompt"
+  complete PromptRequest (operator = "com.example.ai.sdk.service.LLMCompletionService::process")
+    as "LLM Complete"
 ```
 
 ## Troubleshooting

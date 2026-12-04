@@ -1,6 +1,6 @@
 # Node and TypeScript
 
-Write TPF business steps and Tier-2 custom Connector adapters in TypeScript using **Node 22.18+** (when built-in TypeScript type stripping became enabled by default; earlier Node 22.x releases require `--experimental-strip-types`) with zero runtime dependencies. The native `tpf` CLI generates strongly typed interfaces and an HTTP/1.1 host module directly from your canonical v3 `pipeline.yaml`.
+Write TPF business steps and Tier-2 custom Connector adapters in TypeScript using **Node 22.18+** (when built-in TypeScript type stripping became enabled by default; earlier Node 22.x releases require `--experimental-strip-types`) with zero runtime dependencies. The native `tpf` CLI generates strongly typed interfaces and an HTTP/1.1 host module directly from your canonical `pipeline.tpl`.
 
 ```mermaid
 sequenceDiagram
@@ -22,10 +22,10 @@ sequenceDiagram
 
 ## 1. Generate TypeScript types and host bindings
 
-Run `tpf generate` against your `pipeline.yaml`:
+Run `tpf generate` against your `pipeline.tpl`:
 
 ```sh
-tpf generate --pipeline pipeline.yaml --lang typescript --out ./generated
+tpf generate --pipeline pipeline.tpl --lang typescript --out ./generated
 ```
 
 `tpf generate` runs offline and produces:

@@ -1,6 +1,6 @@
 # PHP
 
-Write TPF business steps and Tier-2 custom Connector adapters in **PHP 8.2+ (64-bit)** using only the PHP standard library — no Composer packages, no optional extensions (`bcmath` and `pcntl` are optional), and no JVM required for local development. The native `tpf` CLI generates `final readonly` value classes and a non-blocking Fiber HTTP/1.1 host directly from your canonical v3 `pipeline.yaml`.
+Write TPF business steps and Tier-2 custom Connector adapters in **PHP 8.2+ (64-bit)** using only the PHP standard library — no Composer packages, no optional extensions (`bcmath` and `pcntl` are optional), and no JVM required for local development. The native `tpf` CLI generates `final readonly` value classes and a non-blocking Fiber HTTP/1.1 host directly from your canonical `pipeline.tpl`.
 
 ```mermaid
 flowchart LR
@@ -16,10 +16,10 @@ flowchart LR
 
 ## 1. Generate PHP types and host bindings
 
-Run `tpf generate` against your `pipeline.yaml`:
+Run `tpf generate` against your `pipeline.tpl`:
 
 ```sh
-tpf generate --pipeline pipeline.yaml --lang php --out ./generated
+tpf generate --pipeline pipeline.tpl --lang php --out ./generated
 ```
 
 `tpf generate` writes a self-contained PHP namespace (`Tpf\<PipelineName>`) into `--out` containing:

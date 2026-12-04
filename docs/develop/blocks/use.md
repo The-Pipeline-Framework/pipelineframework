@@ -1,7 +1,7 @@
 # Use a Block
 
 Add the Block as a normal dependency. Its definitions become compile-time candidates for ordinary
-`pipeline:` steps; an unqualified name works only when it is unique.
+`pipeline <Input> using <block>` steps; an unqualified name works only when it is unique.
 
 ```mermaid
 flowchart LR
@@ -19,27 +19,25 @@ flowchart LR
 </dependency>
 ```
 
-```yaml
-steps:
-  - name: Extract document text
-    pipeline: document-text-extraction
-    cardinality: ONE_TO_ONE
-    input: DocumentFile
-    output: ExtractedDocument
+```tpl
+use block org.pipelineframework.document/document-text-extraction
+
+pipeline of ExtractedDocument: main
+  pipeline DocumentFile using document-text-extraction as "Extract document text"
 ```
 
 A Block may require named Query or Command capabilities. The Block chooses the required operation;
 the application maps that requirement to one of its connector bindings and retains Command authority:
 
-```yaml
-blockBindings:
-  org.pipelineframework.graphql/graphql-mutation:
-    graphql.write:
-      using: primary-graphql
-      commandIdGenerator: org.pipelineframework.blocks.graphql.GraphQlEffectKeyCommandIdGenerator
-      duplicatePolicy: RETURN_RECORDED
-      policy:
-        requiredExecutionPosture: AUTOMATED
+```tpl
+bind GraphQlEffectKeyCommandIdGenerator = java org.pipelineframework.blocks.graphql.GraphQlEffectKeyCommandIdGenerator
+
+use block org.pipelineframework.graphql/graphql-mutation
+  bind graphql.write to primary-graphql (
+    id         = GraphQlEffectKeyCommandIdGenerator,
+    duplicates = return_recorded,
+    policy     = (requiredExecutionPosture = AUTOMATED)
+  )
 ```
 
 Missing, unknown, mismatched, or extra requirement mappings fail compilation. Generated contract

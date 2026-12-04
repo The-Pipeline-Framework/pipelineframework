@@ -1,6 +1,6 @@
 ---
 name: tpf-authoring
-description: Design, author, or migrate applications built with The Pipeline Framework (TPF). Use for pipeline.yaml, canonical types, authored services/operators, mappings, deployment shape, and application architecture; not for maintaining TPF compiler/runtime internals.
+description: Design, author, or migrate applications built with The Pipeline Framework (TPF). Use for The Pipeline Language (pipeline.tpl), pipeline.yaml, canonical types, pure inline expressions, parallel/join, authored services/operators, mappings, deployment shape, and application architecture; not for maintaining TPF compiler/runtime internals.
 ---
 
 # TPF authoring
@@ -13,33 +13,37 @@ This Skill defines architectural priors. Evidence for syntax or capability must 
 
 TPF is a functional core with a framework-owned imperative shell:
 
-- Authored services are small typed transformations by default.
-- `pipeline.yaml` and canonical types own flow shape, branching, composition, cardinality, and supported I/O shells.
+- Authored services are small typed transformations by default; trivial projections, guards, union routing, and `await` completion projectors should be authored as pure inline expressions in `.tpl` (ADR-0097) rather than boilerplate micro-services.
+- `pipeline.tpl` (The Pipeline Language, lowering to canonical v3 alongside `pipeline.yaml`, ADR-0096) and canonical types own flow shape, branching (`match`), concurrency (`parallel`/`join`, ADR-0098), composition, cardinality (`*`), and supported I/O shells.
 - The compiler validates the model and generates adapters, routing, metadata, and runtime boundaries.
 - Connector/provider setup, suspension, durability, replay, retries, telemetry, and placement stay around the authored function.
 
 ```text
 known execution-local data         -> carry immutably through typed pipeline state
 large immutable content            -> PayloadReference / representation
+trivial projection / guard / route -> pure inline expression in .tpl (ADR-0097)
+independent concurrent reads/work  -> structured parallel / join in .tpl (ADR-0098)
 fresh external observation         -> Query
 external side effect               -> Command
-deferred external completion       -> await: on the initiating operation
-orthogonal persistence/history     -> persistence aspect
+deferred external completion       -> await modifier on the initiating operation
+orthogonal persistence/history     -> plugin + `and <plugin>` (or persistence aspect in YAML)
 pipeline-result replay             -> generic cache
 external-observation replay        -> Query capture
 external-effect authority          -> CommandEffectStore
 distributed business consistency   -> typed checkpoints + idempotent handoff + compensation
-branching                          -> typed unions / accepts
-one input to many outputs          -> ONE_TO_MANY
-local composition                  -> pipeline step / nested pipeline
-reusable packaged composition      -> Block
+branching                          -> typed unions + `match` (or `accepts` in YAML)
+one input to many outputs          -> `*` stream transition (`ONE_TO_MANY`)
+local composition                  -> `pipeline <Type> using <child>` (nested pipeline)
+reusable packaged composition      -> Block (`use block ns/name` + `bind <cap> to <conn>`)
 capability distribution            -> Expansion package
-typed iteration / agentic looping  -> bounded pipeline self-call (root or nested)
+typed iteration / agentic looping  -> `pipeline <Type> using self` (bounded self-call)
 Node/TS, Python, PHP, or Spring    -> thin Foreign Function Host behind the single TPF engine (ADR-0092 / ADR-0094)
 custom polyglot / Spring Connector -> Tier-2 Connector Host (isolated process & HMAC secret from pure functions)
 ```
 
-Do not introduce repositories/services/providers as architectural seams merely because implementation APIs exist. In TPF applications, first express persistence, Queries, Commands, nested pipelines and other execution semantics in pipeline.yaml. Application code should implement domain transformations and adapters behind those compiler-owned boundaries.
+Do not introduce repositories/services/providers as architectural seams merely because implementation APIs exist. In TPF applications, first express persistence, Queries, Commands, pure inline projections/guards/routing, `parallel`/`join`, nested pipelines and other execution semantics in `pipeline.tpl` (or `pipeline.yaml` when targeting an older pinned release). Application code should implement domain transformations and adapters behind those compiler-owned boundaries.
+
+Prefer **The Pipeline Language (`pipeline.tpl`)** as the default authoring surface for new pipelines and Blocks whenever the pinned TPF release supports it: use `<verb> <InputType>[*]`, parentheses `(key = value)` strictly for parameters, `bind <TypeOrSymbol> = java <FQCN>` (never `import java`), `using <capability>/<operation>@<version>` for dotted Block capabilities, `plugin` + `and <plugin>` (never `before`/`after`), and keep `pipeline.runtime.yaml` and `blocks.json` in their existing formats. `pipeline.yaml` (DSL v3) remains fully supported as the canonical interchange format and shares `pipeline.idl.json`.
 
 These are different jobs with different authorities. Do not collapse them into an application registry.
 
@@ -100,7 +104,7 @@ Read [representations-and-runtime-mappings.md](references/representations-and-ru
 Connector operation configuration selects one capability; it must not become a second pipeline language. Prefer generated/framework boundaries over generic executors, service locators, provider factories, or application glue.
 
 ```text
-portable semantic choice      -> pipeline.yaml / canonical types
+portable semantic choice      -> pipeline.tpl (or pipeline.yaml) / canonical types
 generated contract or adapter -> build-time configuration, then rebuild
 framework policy/provider     -> runtime or deployment configuration
 dynamic business fact         -> typed pipeline input
@@ -118,7 +122,7 @@ Start with the simplest supported deployment shape. Add runtime/deployment separ
 
 TPF runs **one canonical execution engine** — the standalone native `tpf` CLI (`tpf generate`, `tpf dev`) for JVM-free local development and crash-safe disk recovery, and Quarkus + `QueueAsyncCoordinator` in production — and invokes thin, authenticated Foreign Function & Connector Hosts over HTTPS + HMAC-SHA256 + canonical JSON/NDJSON ([ADR-0092](/decisions/0092-polyglot-java-execution-engine-and-foreign-function-host), [ADR-0094](/decisions/0094-non-quarkus-jvm-frameworks-use-foreign-function-host)).
 
-- **Same canonical contract, idiomatic host code:** Author plain typed business functions in Node/TypeScript (`async function` / `async function*`), Python (`def` / `Iterator` generators), PHP 8.2+ (`final readonly` classes, `FunctionHandlers`, `Generator`), or Spring Boot (`@TpfFunction` on ordinary `@Service` beans via `pipelineframework-spring-host-starter`, with zero Quarkus, Vert.x, or Mutiny dependencies). All four cardinalities (`ONE_TO_ONE`, `ONE_TO_MANY`, `MANY_TO_ONE`, and full-duplex `MANY_TO_MANY`) run behind the single TPF engine and may be mixed across languages and frameworks in one `pipeline.yaml`.
+- **Same canonical contract, idiomatic host code:** Author plain typed business functions in Node/TypeScript (`async function` / `async function*`), Python (`def` / `Iterator` generators), PHP 8.2+ (`final readonly` classes, `FunctionHandlers`, `Generator`), or Spring Boot (`@TpfFunction` on ordinary `@Service` beans via `pipelineframework-spring-host-starter`, with zero Quarkus, Vert.x, or Mutiny dependencies). All four cardinalities (`ONE_TO_ONE`, `ONE_TO_MANY`, `MANY_TO_ONE`, and full-duplex `MANY_TO_MANY`) run behind the single TPF engine and may be mixed across languages and frameworks in one `pipeline.tpl` (or `pipeline.yaml`).
 - **Never re-host the execution engine:** Do not rebuild graph sequencing, retry loops, Await stores, or effect ledgers inside Node, Python, PHP, or Spring Boot. The legacy `pipelineframework-runtime-spring` adapter and `-Apipeline.codegen.rendererProfile=spring` compiler renderers are retired.
 - **Exact numeric fidelity across languages:** Preserve canonical `int64` and `decimal` precision without IEEE-754 float64 coercion (`bigint` + exact decimal strings via `JSON.rawJSON` in TypeScript/Node 22+, `int` + `decimal.Decimal` in Python, 64-bit `int` + exact base-10 decimal `string` via raw JSON tokens in PHP 8.2+, `long` + `BigDecimal` in Java/Spring).
 - **Use the three-tier Connector boundary:** Prefer Tier 1 built-in pinned Connectors (`http.client` v1 — credentials stay inside the engine), use Tier 2 custom foreign/Spring Connector hosts (`@TpfQueryConnector`, `@TpfCommandConnector`, `@TpfCommandReconciler` or TS/Python/PHP handlers) only for provider-specific SDKs while letting the engine retain `CommandEffectStore`, `QueryCaptureStore`, `providerIdempotencyKey`, and `ConnectionResolver`, and reserve Tier 3 for distributed JVM ecosystem Connector services (JPA, pgvector, enterprise Java SDKs).
@@ -202,7 +206,7 @@ Implementation classes prove capability; they do not define application architec
 
 ## Make the product runnable early
 
-1. Define one observable user outcome and a meaningful failure case. Sketch the complete journey from entry point to visible result in `pipeline.yaml` and canonical types. Identify the data, observations, effects and suspension, then choose their TPF boundaries.
+1. Define one observable user outcome and a meaningful failure case. Sketch the complete journey from entry point to visible result in `pipeline.tpl` (or `pipeline.yaml` on older pinned releases) and canonical types. Identify the data, observations, effects, inline projections/guards/routing, `parallel`/`join` concurrency, and suspension, then choose their TPF boundaries.
 2. Use the pinned TPF release and load only the relevant reference. Compile the authored shape and probe the hardest uncertain behavior early. When the evidence answers the question, continue building. Isolate confirmed framework gaps in a focused reproduction and keep building the parts that can proceed independently.
 3. Connect the whole journey with the smallest authored code (Java services/operators for Quarkus-native steps, or thin `@TpfFunction` / TypeScript / Python / PHP foreign host handlers) and supported local bindings. For non-JVM polyglot slices, `tpf generate --lang <typescript|python|php>` plus `tpf dev` delivers a runnable, crash-testable vertical slice immediately with no JDK, Maven, or Quarkus scaffold required. Put a runnable version in front of the user as soon as they can exercise the flow. Label fixture bindings, known defects and pending acceptance checks so early feedback is grounded in what actually runs.
 4. Identify required deployment bindings and their owners early. Run focused checks during authoring, then run every applicable acceptance gate on the integrated slice, including full verification, packaging and hosted verification where required. Reuse evidence that still applies to the current inputs. Acceptance and release require all applicable gates to pass.
@@ -223,7 +227,9 @@ List used to conceal streaming                vs explicit cardinality + matching
 Path/JPA entity/provider DTO in durable state vs canonical value + local/persistence/wire representation
 retry variants in every happy-path type       vs typed failure plus runtime retry or separate redrive entrypoint
 browser/model echoes trusted context          vs framework combines trusted state with untrusted observation
-connector config sequences business logic     vs pipeline.yaml owns flow; connector config selects capability
+connector config sequences business logic     vs pipeline.tpl / pipeline.yaml owns flow; connector config selects capability
+boilerplate service for trivial projection    vs pure inline expression / guard / route in pipeline.tpl (ADR-0097)
+manual CompletableFuture/Uni fan-out glue     vs structured parallel / join in pipeline.tpl (ADR-0098)
 layout flag assumed to create JARs             vs align runtime layout with the intended build topology
 re-hosting TPF engine in Spring/Node/Py/PHP  vs single TPF engine + thin Foreign Function Host (ADR-0092 / ADR-0094)
 function host shares process/secret w/ Tier-2 vs separate hosts and HMAC secrets; pure functions stay credential-free

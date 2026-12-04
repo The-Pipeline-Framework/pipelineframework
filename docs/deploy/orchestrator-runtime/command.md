@@ -2,7 +2,7 @@
 
 Command steps record and dispatch external writes from a `QUEUE_ASYNC` pipeline, or from a registered `SYNC` transition worker executing an admitted leased segment on behalf of a shared `QUEUE_ASYNC` Coordinator. Use them when a retry or replay must not blindly call the external system again.
 
-Start here when you need to declare a command step in `pipeline.yaml`. For connector code, see [Writing Command Connectors](/develop/extension/command-connectors). For runtime signals, see [Replay & Live Topology](/operate/observability/replay) and [Metrics](/operate/observability/metrics).
+Start here when you need to declare a command step in `pipeline.tpl`. For connector code, see [Writing Command Connectors](/develop/extension/command-connectors). For runtime signals, see [Replay & Live Topology](/operate/observability/replay) and [Metrics](/operate/observability/metrics).
 
 ## When To Use
 
@@ -21,43 +21,39 @@ For application logic that does not need an effect record, keep using a normal `
 
 V1 command steps are `ONE_TO_ONE` and require either `QUEUE_ASYNC` mode or an admitted, leased transition-worker segment backed by an explicit recoverable `CommandEffectStore`. Unscoped direct `SYNC` calls remain rejected.
 
-```yaml
-steps:
-  - name: "Write Search Index Document"
-    kind: "command"
-    command: "opensearch-index-document"
-    cardinality: "ONE_TO_ONE"
-    input: "org.pipelineframework.search.common.domain.SearchIndexDocument"
-    output: "org.pipelineframework.search.common.domain.SearchIndexWriteResult"
-    commandIdGenerator: "org.pipelineframework.search.common.command.SearchIndexDocumentCommandIdGenerator"
-    duplicatePolicy: "RETURN_RECORDED"
+```tpl
+java org.pipelineframework.search.common.domain
+  bind SearchIndexDocument
+  bind SearchIndexWriteResult
+
+bind SearchIndexDocumentCommandIdGenerator = java org.pipelineframework.search.common.command.SearchIndexDocumentCommandIdGenerator
+
+pipeline of SearchIndexWriteResult: main
+  command SearchIndexDocument using opensearch-index-document (
+    id         = SearchIndexDocumentCommandIdGenerator,
+    duplicates = return_recorded
+  ) as "Write Search Index Document"
 ```
 
 The authored step names the command and the typed input/output contract. Provider details such as endpoint, credentials, index name, timeout, and provider retry tuning belong in runtime configuration.
 
 For a native Connector Provider, declare a named configured instance separately from the operation:
 
-```yaml
-connectors:
-  search:
-    provider: acme.search
-    version: 1
-    config:
-      connection: search-primary
+```tpl
+java org.example
+  bind SearchIndexDocument
+  bind SearchIndexWriteResult
+  bind SearchIndexDocumentCommandIdGenerator
 
-steps:
-  - name: "Write Search Index Document"
-    kind: command
-    operation: write.document
-    using: search
-    input: SearchIndexDocument
-    output: SearchIndexWriteResult
-    java:
-      input: org.example.SearchIndexDocument
-      output: org.example.SearchIndexWriteResult
-    commandIdGenerator: org.example.SearchIndexDocumentCommandIdGenerator
-    config:
-      index: orders
+connector search = acme.search@1 (
+  connection = "search-primary"
+)
+
+pipeline of SearchIndexWriteResult: main
+  command SearchIndexDocument using search.write.document@1 (
+    id     = SearchIndexDocumentCommandIdGenerator,
+    config = (index = "orders")
+  ) as "Write Search Index Document"
 ```
 
 The `search` binding starts once and may be reused by several Command operations. Its `config` is
@@ -72,39 +68,33 @@ provider. The operation remains `ONE_TO_ONE` and runs either in `QUEUE_ASYNC`
 mode or on a registered `SYNC` transition worker configured with both remote
 Await authority and an explicit recoverable `CommandEffectStore`:
 
-```yaml
-version: 3
-connectors:
-  jobs:
-    provider: example.jobs
-    version: 1
-steps:
-  - name: Start job
-    kind: command
-    operation: start
-    using: jobs
-    cardinality: ONE_TO_ONE
-    input: StartJobRequest
-    output: JobResult
-    java:
-      input: com.example.StartJobRequest
-      output: com.example.JobResult
-    commandIdGenerator: com.example.JobCommandIdGenerator
-    duplicatePolicy: RETURN_RECORDED
-    await:
-      operationOutput:
-        type: JobAccepted
-        java: com.example.JobAccepted
-      timeout: PT10M
-      correlation:
-        strategy: signedResumeToken
-      callback:
-        name: job.completed
-        endpointResolver: com.example.JobCallbackEndpointResolver
-        authenticator: com.example.JobCallbackAuthenticator
-      completion:
-        type: JobCallback
-        projector: com.example.JobCompletionProjector
+```tpl
+java com.example
+  bind StartJobRequest
+  bind JobAccepted
+  bind JobCallback
+  bind JobResult
+  bind JobCommandIdGenerator
+  bind JobCallbackEndpointResolver
+  bind JobCallbackAuthenticator
+  bind JobCompletionProjector
+
+connector jobs = example.jobs@1
+
+pipeline of JobResult: main
+  command StartJobRequest using jobs.start@1 (
+    id         = JobCommandIdGenerator,
+    duplicates = return_recorded
+  ) as "Start job"
+    await JobAccepted (
+      timeout     = 10m,
+      correlation = signedResumeToken,
+      callback    = job.completed (
+        endpoint = JobCallbackEndpointResolver,
+        auth     = JobCallbackAuthenticator
+      ),
+      completion  = JobCallback via JobCompletionProjector
+    )
 ```
 
 The projector implements

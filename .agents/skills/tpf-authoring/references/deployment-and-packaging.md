@@ -7,19 +7,19 @@ topology tests. Verify the chosen release/runtime against current docs/source/ex
 ## Put configuration at the right lifetime
 
 Use `docs/develop/configuration/all-settings.md` as the current search map, not as a
-property list to memorize. Classify the setting before choosing YAML, a build option,
+property list to memorize. Classify the setting before choosing `.tpl`/YAML, a build option,
 `application.properties`, an environment variable, or typed input:
 
 | Lifetime/owner | Examples | Authoring rule |
 | --- | --- | --- |
-| portable pipeline semantics | canonical types, steps, cardinality, branching, Query/Command/Await intent, connector operation choice | author in `pipeline.yaml`; do not hide in runtime properties |
+| portable pipeline semantics | canonical types, steps, cardinality, branching, pure inline expressions, `parallel`/`join`, Query/Command/Await intent, connector operation choice | author in `pipeline.tpl` (or `pipeline.yaml`); do not hide in runtime properties |
 | build-time generation and validation | transport/platform generation inputs, Java bindings, generated REST/client paths, typed telemetry metadata, provider availability to the processor, the `pipeline.parallelism` processor option | changing it requires regeneration/rebuild; changing the processor option requires recompilation so ordering and thread-safety diagnostics are revalidated; runtime config cannot create missing code or metadata |
 | runtime framework policy | `pipeline.parallelism`, concurrency, backpressure, retry, circuit admission, cache, persistence/materialization provider choice, background execution, Await adapter plumbing, health | changing runtime configuration changes execution behavior; select/tune the framework shell and do not inject it into business steps |
 | deployment/provider wiring | endpoints, brokers, buckets/tables, credentials/secret references, exporters and backends | keep outside portable contracts and supply through the current runtime/deployment mechanism |
 | invocation business data | customer/order/provider request facts that vary per item | carry as typed pipeline input, not connector or application configuration |
 
 The same subject can span lifetimes. For example, an Await step declares its semantic
-transport/boundary in YAML while runtime properties enable and tune the concrete broker
+transport/boundary in `pipeline.tpl` / YAML while runtime properties enable and tune the concrete broker
 adapter. Materialization policy declares that a value is stored out of line; runtime
 configuration selects and tunes its repository. Neither changes what the authored
 service means.
@@ -92,7 +92,7 @@ HTTP/gRPC client or changing a type to make a remote path work.
 
 ## Let the compiler and package own generated boundaries
 
-The application supplies the canonical YAML/types, smallest authored Java, genuine
+The application supplies the canonical `pipeline.tpl` (or YAML) and types, smallest authored code, genuine
 mappers/provider code, runtime config, dependencies, and a build topology. The compiler
 and packaging lifecycle generate and assemble supported adapters, clients/servers,
 role sources, transport contracts, descriptors, and `META-INF/pipeline/` metadata.
@@ -151,7 +151,7 @@ canonical TPF execution engine**:
 ## Validate proportionally
 
 Unit-test authored transformations and mappers. Run a focused compilation of the real
-YAML/build module to exercise discovery, cardinality, mappings, provider capabilities,
+`.tpl`/YAML build module to exercise discovery, cardinality, mappings, provider capabilities,
 and generated artifacts. Add a packaged integration test for the deployment shape and
 remote boundary actually used. A monolith should prove local/generated calls; a split
 layout should prove its real transport and descriptors. Do not require every application
@@ -159,5 +159,5 @@ to reproduce the repository's full topology matrix.
 
 Search order: `docs/deploy/runtime-layouts/`, `docs/develop/polyglot/`,
 `docs/develop/spring-support.md`, `docs/deploy/polyglot.md`, current configuration docs,
-pipeline POM lifecycle, the smallest relevant example POM/YAML/runtime mapping, compiler
+pipeline POM lifecycle, the smallest relevant example POM/`.tpl`/runtime mapping, compiler
 generation phases and metadata tests, then runtime-specific smoke/package tests.
