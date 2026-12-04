@@ -13,7 +13,7 @@ In YAML v3, each trivial plumbing boundary required a separate authored Java cla
 
 ## Decision
 
-TPL introduces a **total, side-effect-free inline expression sub-language** represented canonically in `pipelineframework-semantic-model` for four bounded unary positions:
+TPL introduces a **terminating, side-effect-free inline expression sub-language** (total over valid domain inputs, with dynamic zero-denominator division modelled explicitly as a deterministic non-retryable failure) represented canonically in `pipelineframework-semantic-model` for four bounded unary positions:
 
 1. **Inline projection (`<verb> <InputType>: <TargetRecord> (field = expr, ...)`)**: pure `ONE_TO_ONE` structural record construction and field projection.
 2. **Inline route (`route <InputType> [to <TargetUnion>]` with indented `when <pred>: <variant> (...)` and `otherwise: ...`)**: deterministic exhaustive routing into a closed discriminated union.
@@ -25,7 +25,7 @@ TPL introduces a **total, side-effect-free inline expression sub-language** repr
 - Permitted expressions are strictly limited to field access, typed literals (`string`, `int32`, `int64`, `decimal`, `bool`, `duration`), canonical field presence/null checks (`present(x)`, `absent(x)`, `isNull(x)`, `??`), record and union constructors, boolean logic, comparisons, exact arithmetic, pure total string/list helpers (`len`, `isEmpty`, `concat`, `contains`, `trim`, `lower`, `upper`), `when ... otherwise`, and non-recursive union `match`.
 - Arbitrary method invocation, I/O, mutation, loops, recursion, and non-deterministic functions (such as wall-clock time or randomness) are rejected at compile time.
 - Optional and nullable fields ([ADR-0016](./0016-field-presence-nullability-and-compatibility.md), [ADR-0074](./0074-canonical-presence-json.md)) require explicit narrowing (`present(...)` or `??`) so `Absent`, `NullValue`, and `Value` cannot be silently collapsed.
-- `decimal` arithmetic preserves exact `BigDecimal` precision; floating-point coercion is forbidden, division requires explicit scale and rounding mode, and literal zero denominators are rejected at compile time (runtime zero denominators fail explicitly with `ArithmeticException`). `int64` values preserve full 64-bit integer precision.
+- `decimal` arithmetic preserves exact `BigDecimal` precision; floating-point coercion is forbidden, division requires explicit scale and rounding mode, and literal zero denominators are rejected at compile time (runtime zero denominators are outside the valid domain and fail deterministically as non-retryable without silent fallback or retries). `int64` values preserve full 64-bit integer precision.
 - Normalised expression contracts are serialised deterministically into `pipeline-contract.json` and participate in `contractHash`.
 
 ### Execution without runtime interpreter drift
