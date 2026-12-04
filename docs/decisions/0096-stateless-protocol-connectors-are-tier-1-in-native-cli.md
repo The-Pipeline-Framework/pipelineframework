@@ -45,18 +45,25 @@ Connectors in the native `tpf` CLI, refining Section 4 of
 
 ```mermaid
 flowchart TD
-    New["New or existing TPF Connector capability"] --> Q1{"Stateless wire protocol expressible over JDK HttpClient / NIO + Jackson + CanonicalTypeCatalogue?"}
+    New["New or existing Connector capability"] --> Q0{"TPF-owned reusable provider contract?"}
+    Q0 -- "No (application-specific)" --> T2["Tier 2 — App-owned polyglot.connector host (or use Tier-1 http.client / mcp.client)"]
+    Q0 -- "Yes" --> Q1{"Stateless wire protocol expressible over JDK HttpClient / NIO + Jackson + CanonicalTypeCatalogue?"}
     Q1 -- "Yes" --> T1["Tier 1 — Built-in native tpf Connector"]
     Q1 -- "No" --> Q2{"Tied to JVM ORM, CDI, JDBC, LangChain4j, SmallRye, or heavy Java SDK?"}
     Q2 -- "Yes" --> T3["Tier 3 — Distributed JVM / Quarkus Connector service"]
-    Q2 -- "No" --> T2["Tier 2 — App-owned polyglot.connector host (local binaries, proprietary language SDKs)"]
+    Q2 -- "No" --> T2
 ```
 
 ### 1. Tier-1 eligibility rule
 
-Any stateless wire-protocol Connector that can be implemented cleanly over JDK `HttpClient` or
-NIO, Jackson, and `CanonicalTypeCatalogue` — with **no** CDI, ORM/JPA, JDBC, Netty, LangChain4j,
-SmallRye, or heavy vendor SDK dependencies — belongs in **Tier 1** of `tpf-cli`.
+Any **TPF-owned, reusable** stateless wire-protocol Connector (one with a canonical provider
+contract owned by TPF) that can be implemented cleanly over JDK `HttpClient` or NIO, Jackson,
+and `CanonicalTypeCatalogue` — with **no** CDI, ORM/JPA, JDBC, Netty, LangChain4j, SmallRye,
+or heavy vendor SDK dependencies — belongs in **Tier 1** of `tpf-cli`.
+
+Application-specific Connectors and tools do **not** enter Tier 1 even when they speak stateless
+HTTP/JSON; they remain in **Tier 2** (`polyglot.connector`), or consume a generic Tier-1
+Connector such as `http.client` or `mcp.client` when pinned HTTP or MCP suffices.
 
 Accordingly, in addition to `http.client`, `mcp.client`, and `object.ingest`, TPF bundles the
 following stateless protocol Connectors directly into `tpf-cli`:
@@ -88,8 +95,9 @@ Every Tier-1 Connector bundled in `tpf-cli` adheres to six invariants:
    zero runtime memory or startup cost.
 3. **Host-owned credential isolation:** API keys, bearer tokens, and OAuth credentials are
    resolved exclusively inside the engine via `ConnectionResolver`
-   ([ADR-0021](./0021-host-owned-connector-authentication.md)) and never leave the engine
-   process or reach foreign function hosts.
+   ([ADR-0021](./0021-host-owned-connector-authentication.md)). They are transmitted only to the
+   intended upstream provider (such as Gmail, OpenAI, or Anthropic) over the configured
+   transport and never reach foreign function hosts or application step payloads.
 4. **Multi-step and multi-binding dispatch:** Standard operation IDs (such as `decide`, `embed`,
    `execute.query`, `execute.mutation`, and `get.message`) support multiple steps and multiple
    bindings in one pipeline by grouping operations per `(operationId, kind, majorVersion)` and
@@ -105,9 +113,10 @@ Every Tier-1 Connector bundled in `tpf-cli` adheres to six invariants:
 
 ### 3. Boundaries that remain Tier 2 and Tier 3
 
-- **Tier 2 (`polyglot.connector`)** remains the right home for application-specific tools,
-  local media or system binaries (such as FFmpeg or native image libraries), and proprietary
-  language SDKs that TPF does not own.
+- **Tier 2 (`polyglot.connector`)** remains the right home for application-specific Connectors
+  and tools (including bespoke HTTP/JSON adapters not owned by TPF, unless generic `http.client`
+  or `mcp.client` suffices), local media or system binaries (such as FFmpeg or native image
+  libraries), and proprietary language SDKs that TPF does not own.
 - **Tier 3 (JVM ecosystem Connector services)** remains the right home for Connectors tied to
   JVM runtime frameworks — such as `query-jpa`, `query-hibernate-reactive`,
   `vector-store-pgvector`, `llm-query-langchain4j`, `embedding-query-langchain4j`, and
