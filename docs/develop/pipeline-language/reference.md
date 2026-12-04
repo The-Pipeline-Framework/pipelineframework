@@ -178,12 +178,19 @@ pipeline of <OutputType>[*]: <name> [and <ingressPlugin> ...]
 
 - **Implicit output inference**: each step’s output type is the next stage’s input type (or the
   enclosing pipeline’s declared output type for the final stage).
-- **Conventional Java service name**: when `using` is omitted in a Java-bound pipeline, `<verb> <Type>`
-  resolves cleanly to `Process<Verb><Type>Service` (e.g. `validate Order` → `ProcessValidateOrderService`),
-  checking explicit `bind` declarations first.
-- **Step display name**: derived automatically from `<Verb> <InputType>` unless overridden with
-  `as "Custom Name"` (only required when disambiguating duplicate names or referencing a step by
-  name from a `dynamic` step).
+- **Conventional Java service resolution**: when `using` is omitted in a Java-bound pipeline,
+  `<verb> <InputType>` resolves automatically against explicit `bind` / `java <package>`
+  declarations in deterministic order — covering both historical `Process<Verb><Type>Service`
+  names and concise verb-first names without `Process` or `Service` (e.g.
+  `ProcessValidateOrderService`, `NormalizeGraphQlResponseService`,
+  `ProcessFinalizePaymentOutputService`, `CreateRecordUnapprovedPaymentOutput`,
+  `ValidateCitationsService`, or `CreateRecord`).
+- **Inferred mappers**: omit `via <Mapper>` whenever the compiler already generates or infers the
+  canonical transport mapper (which is almost always); only pass `via <Mapper>` when overriding a
+  mapper explicitly.
+- **Step display name**: derived automatically from the resolved service class or `<Verb> <InputType>`
+  so `as "..."` is only needed to disambiguate duplicate names or when a `dynamic` step references a
+  decision step by name.
 
 ### Streaming Cardinality (`*`)
 
