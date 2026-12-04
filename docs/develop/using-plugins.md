@@ -81,7 +81,7 @@ The foundational `persistence-plugin` defaults to `StatelessReactivePersistenceP
 
 ```mermaid
 flowchart LR
-    BUILD["Build Time\n(Default: StatelessReactivePersistenceProvider)"] --> VAL["StatelessPersistenceEntityValidator\nRejects @OneToMany / @ManyToMany / @ElementCollection /\ncascades / LAZY / @EntityListeners / @Post*"]
+    BUILD["Build Time\n(Default: StatelessReactivePersistenceProvider)"] --> VAL["StatelessPersistenceEntityValidator\nRejects @OneToMany / @ManyToMany / @ElementCollection /\n@OneToOne-@ManyToOne (cascade, LAZY) / @EntityListeners / @Post*"]
     VAL --> GEN["Generated LocalClientStep + SideEffect Bean\nDelegates ParallelismHints &\nStepSideEffect.applyStream(Multi)"]
     GEN --> RUN["Runtime\npersistence.batch.enabled=true\npersistence.batch.max-size=64"]
     RUN -->|"Multi stream"| BATCH["DemandDrivenBatchOperator\nStatelessSession.insertMultiple"]

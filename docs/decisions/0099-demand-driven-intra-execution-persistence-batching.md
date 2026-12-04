@@ -175,8 +175,8 @@ flowchart LR
   the persistence plugin.
 - **Shifts JPA incompatibility left to compile time:** Validating stateless snapshot entities in
   JSR-269 by default catches unsupported cascades, lazy proxies, `@EntityListeners`, and
-  post-commit callbacks during the build while `@PrePersist`/`@PreUpdate` callbacks run natively
-  on the stateless provider.
+  post-persist and post-update callbacks during the build while `@PrePersist`/`@PreUpdate` callbacks
+  run natively on the stateless provider.
 
 ## Consequences
 
