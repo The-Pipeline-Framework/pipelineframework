@@ -28,7 +28,7 @@ flowchart LR
     W[Working directory and pipeline-release.json] --> CLI
     C[Host resolver configuration and credentials] --> CLI
     CLI --> V[Resolve and verify artefacts]
-    V --> API[Available private Cloud and identity APIs]
+    V --> API[Available remote deployment and identity APIs]
 ```
 
 ## Homebrew
@@ -110,8 +110,8 @@ Host `file:` paths work directly. Resolver settings, Docker credential helpers a
 host paths. No folder mounts are involved. Cache writes use the configured Maven repository or `$HOME/.m2/repository`.
 Human credentials default to `$HOME/.tpf/credentials`, kept separate from the application workspace.
 
-For [human Cloud deployment and CI Cloud deployment](./deployment-cli), configure the existing private Cloud and
-identity APIs. Human users run `tpf auth login` explicitly; `deploy` remains non-interactive.
+For [human remote deployment and CI remote deployment](./deployment-cli), configure an accessible remote deployment and
+identity API. Human users run `tpf auth login` explicitly; `deploy` remains non-interactive.
 
 ## Container alternative
 
@@ -172,13 +172,13 @@ set -- run --rm --init --user "$(id -u):$(id -g)" \
   --mount "type=bind,src=$TPF_MAVEN_SETTINGS,dst=/home/tpf/.m2/settings.xml,readonly" \
   --mount "type=bind,src=$TPF_OCI_CONFIG,dst=/home/tpf/.docker/config.json,readonly" \
   "$TPF_IMAGE" "$@"
-if [ -n "${TPF_CLOUD_CREDENTIAL_ENV:-}" ]; then
-  case "$TPF_CLOUD_CREDENTIAL_ENV" in
+if [ -n "${TPF_REMOTE_CREDENTIAL_ENV:-}" ]; then
+  case "$TPF_REMOTE_CREDENTIAL_ENV" in
     TPF_CREDENTIAL_*) ;;
-    *) echo 'TPF_CLOUD_CREDENTIAL_ENV must name a TPF_CREDENTIAL_* variable' >&2; exit 2 ;;
+    *) echo 'TPF_REMOTE_CREDENTIAL_ENV must name a TPF_CREDENTIAL_* variable' >&2; exit 2 ;;
   esac
   shift
-  set -- run --env "$TPF_CLOUD_CREDENTIAL_ENV" "$@"
+  set -- run --env "$TPF_REMOTE_CREDENTIAL_ENV" "$@"
 fi
 if [ "$(basename "$engine")" = podman ] && [ "$("$engine" info --format '{{.Host.Security.Rootless}}')" = true ]; then
   shift
@@ -233,9 +233,9 @@ environments: {}
 
 Save this as `tpf-deploy.yaml` in the working directory. The persistent directory stores the resolver cache in this
 example and is also mounted at Maven Resolver's default `/home/tpf/.m2/repository` path, so configuration that omits
-`localRepository` stays writable. For human Cloud login, mount a dedicated credential directory at a persistent container path and set
+`localRepository` stays writable. For human remote login, mount a dedicated credential directory at a persistent container path and set
 `TPF_CREDENTIAL_DIRECTORY` to that path on every auth/deploy invocation. When using the wrapper, also export
-`TPF_CLOUD_CREDENTIAL_ENV=TPF_CREDENTIAL_DIRECTORY` on every auth/deploy invocation so it forwards that selected
+`TPF_REMOTE_CREDENTIAL_ENV=TPF_CREDENTIAL_DIRECTORY` on every auth/deploy invocation so it forwards that selected
 container path. CI uses injected service credentials. Verification output is written beneath
 `/work/.tpf/verification`.
 
@@ -247,7 +247,7 @@ bytes. Promotable releases use immutable `maven:` or digest-qualified `oci:` ref
 
 The initial `local-process` target starts children inside the CLI container. A `--rm` invocation ends that container
 when the CLI exits, so it cannot keep a local application running afterwards. Use this wrapper for verification and
-Cloud registration; a durable local-container Deployment Target is a separate capability.
+remote registration; a durable local-container Deployment Target is a separate capability.
 
 ### Local author use
 
@@ -264,7 +264,7 @@ Add the same-path mount described above to the wrapper for its host `file:` URI,
 tpf release verify --release target/pipeline-release.json
 ```
 
-For Maven publication, human Cloud deployment and CI Cloud deployment, follow
+For Maven publication, human remote deployment and CI remote deployment, follow
 [Verify and Deploy a Release](./deployment-cli). Those examples use the same unchanged descriptor and keep repository
 publication separate from target selection.
 
@@ -277,6 +277,6 @@ package public on first publication; the workflow fails until an anonymous pull 
 
 After publication, the workflow pulls the reported digest anonymously and tests verification and deployment inside it.
 Each working directory begins with only `pipeline-release.json`; resolver and deployment configuration is mounted
-externally and caches begin empty. Controlled authenticated Maven, OCI and Cloud API fixtures check resolution,
-digests, JSON output, authentication failure and exact-byte Cloud registration. This proves the installed client
-contract, not availability of the private Cloud service.
+externally and caches begin empty. Controlled authenticated Maven, OCI and remote HTTP API fixtures check resolution,
+digests, JSON output, authentication failure and exact-byte remote registration. This proves the installed client
+contract, not availability of any specific remote service.
