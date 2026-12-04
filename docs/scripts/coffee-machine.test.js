@@ -37,8 +37,8 @@ function sourcePage(id = 'example-faq', overrides = {}) {
 
 test('the real Coffee Machine corpus builds a public-safe dataset', async () => {
   const dataset = buildPublicDataset(await loadCoffeeMachineSource())
-  assert.equal(dataset.faqs.length, 64)
-  assert.equal(dataset.quotes.length, 64)
+  assert.equal(dataset.faqs.length, 65)
+  assert.equal(dataset.quotes.length, 65)
   assert.equal(dataset.personas.length, 20)
   assert.equal(dataset.topics.length, 10)
   const serialized = JSON.stringify(dataset)
