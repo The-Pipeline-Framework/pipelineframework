@@ -25,27 +25,27 @@ The foundational `persistence-plugin` ships three providers behind the portable 
 
 | Provider | Execution model | Default parallelism hints | Native batch writes (`supportsBatch()`) | Best fit |
 | --- | --- | --- | --- | --- |
-| `ReactivePanachePersistenceProvider` *(default)* | Managed Hibernate Reactive `Mutiny.Session` via Panache | `STRICT_ADVISED`, `UNSAFE` | `false` (single-item) | Entity graphs that genuinely rely on JPA cascades, dirty-checking, or lazy relationships |
-| `StatelessReactivePersistenceProvider` *(opt-in, [ADR-0095](/decisions/0095-quarkus-data-stateless-persistence-driver))* | Hibernate Reactive 5 `Mutiny.StatelessSession` | `RELAXED`, `SAFE` | `true` (`insertMultiple` / `upsertMultiple`) | High-throughput streaming pipelines persisting flat, self-contained snapshots |
+| `StatelessReactivePersistenceProvider` *(default, [ADR-0095](/decisions/0095-quarkus-data-stateless-persistence-driver), [ADR-0099](/decisions/0099-demand-driven-intra-execution-persistence-batching))* | Hibernate Reactive 5 `Mutiny.StatelessSession` (with `@PrePersist`/`@PreUpdate` callbacks) | `RELAXED`, `SAFE` | `true` (`insertMultiple` / `upsertMultiple`) | Default for TPF pipelines persisting flat, self-contained snapshots |
+| `ReactivePanachePersistenceProvider` *(opt-in)* | Managed Hibernate Reactive `Mutiny.Session` via Panache | `STRICT_ADVISED`, `UNSAFE` | `false` (single-item) | Entity graphs that genuinely rely on JPA cascades, dirty-checking, `@EntityListeners`, or lazy relationships |
 | `VThreadPersistenceProvider` | Blocking Jakarta Persistence `EntityManager` offloaded from the event loop | `RELAXED`, `SAFE` | `true` (single `@Transactional` flush/clear) | Blocking JDBC or virtual-thread deployments |
 
 ```mermaid
 flowchart LR
     OUT["Pipeline Step Output\n(AFTER_STEP persistence aspect)"] --> SEL{"persistence.provider.class\n(-Apersistence.provider.class)"}
-    SEL -->|"Default (Unconfigured)"| PAN["ReactivePanachePersistenceProvider\nManaged Mutiny.Session\nSingle-item, JPA cascades"]
-    SEL -->|"Stateless Opt-In"| STAT["StatelessReactivePersistenceProvider\nMutiny.StatelessSession\nRELAXED + SAFE, insertMultiple/upsertMultiple"]
+    SEL -->|"Default (Unconfigured)"| STAT["StatelessReactivePersistenceProvider\nMutiny.StatelessSession\nRELAXED + SAFE, insertMultiple/upsertMultiple"]
+    SEL -->|"Managed JPA Opt-In"| PAN["ReactivePanachePersistenceProvider\nManaged Mutiny.Session\nSingle-item, JPA cascades"]
     SEL -->|"Blocking / Virtual Threads"| VT["VThreadPersistenceProvider\nEntityManager offloaded\nRELAXED + SAFE, flushed batch tx"]
-    PAN --> DB[("Relational Database\n(PostgreSQL)")]
-    STAT --> DB
+    STAT --> DB[("Relational Database\n(PostgreSQL)")]
+    PAN --> DB
     VT --> DB
 ```
 
-To lock a provider in production, keep both configuration surfaces aligned:
+To lock a provider in production (or opt in to managed Panache), keep both configuration surfaces aligned:
 
 - runtime property: `persistence.provider.class=<fqcn>`
 - build-time annotation processor option: `-Apersistence.provider.class=<fqcn>`
 
-When `-Apersistence.provider.class` (or `providerClass` on the aspect) selects `StatelessReactivePersistenceProvider`, the compiler validates every persistence `@Entity` on the compilation classpath at build time. Entities declaring `@OneToMany`, `@ManyToMany`, `@ElementCollection`, or `@OneToOne` / `@ManyToOne` with non-empty `cascade` or `fetch = LAZY` fail compilation early rather than failing subtly at runtime.
+By default (whenever `-Apersistence.provider.class` and aspect `providerClass` are unset or select `StatelessReactivePersistenceProvider`), the compiler validates every targeted persistence `@Entity` on the compilation classpath at build time. Entities declaring `@OneToMany`, `@ManyToMany`, `@ElementCollection`, `@EntityListeners`, `@PostPersist`, `@PostUpdate`, or `@OneToOne` / `@ManyToOne` with non-empty `cascade` or `fetch = LAZY` fail compilation early rather than failing subtly at runtime (`@PrePersist` and `@PreUpdate` callbacks are supported and invoked in superclass-first order).
 
 ## Demand-driven intra-execution batching
 

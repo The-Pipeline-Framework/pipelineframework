@@ -33,15 +33,16 @@ A plugin is not:
 
 The framework provides layered reactive contracts so side-effect plugins and storage providers stay transport-agnostic:
 
-- `ReactiveSideEffectService<T>` (`pipelineframework-runtime-api`): Observe a single item (`Uni<T> process(T)`) and return it unchanged. Side-effect services that optimise intra-execution streams (such as demand-driven batching) override `supportsStreamExecution()` to return `true` and implement `Multi<T> process(Multi<T>)`.
-- `StepSideEffect<I>` (`pipelineframework-runtime`): Generated local side-effect steps implement `StepSideEffect<I>` and `ParallelismHints`, delegating `orderingRequirement()`, `threadSafety()`, `supportsStreamExecution()`, and `applyStream(Multi<I>)` to the underlying side-effect service at runtime.
+- `ReactiveSideEffectService<T>` (`pipelineframework-runtime-api`): Minimal unary contract — observe a single item (`Uni<T> process(T)`) and return it unchanged.
+- `ReactiveStreamSideEffectService<T>` (`pipelineframework-runtime-api`, extends `ReactiveSideEffectService<T>`): Dedicated sub-interface for side-effect services that optimise intra-execution streams (such as demand-driven batching) via `Multi<T> process(Multi<T>)`. `supportsStreamExecution()` defaults to `true`, and config- or provider-gated services (such as `PersistenceService`) can override it to return `false` dynamically.
+- `StepSideEffect<I>` (`pipelineframework-runtime`): Generated local side-effect steps implement `StepSideEffect<I>` and `ParallelismHints`, delegating `orderingRequirement()`, `threadSafety()`, `supportsStreamExecution()`, and `applyStream(Multi<I>)` to `ReactiveStreamSideEffectService<T>` implementations at runtime.
 - `PersistenceProvider<T>` (`pipelineframework-runtime-spi`): Storage drivers implement single-item `persist(T)` / `persistOrUpdate(T)` and may optionally override `supportsBatch() -> true`, `persistBatch(List<T>)`, and `persistOrUpdateBatch(List<T>)` to execute multi-entity writes inside one transaction.
 
 ```mermaid
 flowchart LR
     RUN["PipelineStepExecutor"] -->|"Multi + supportsStreamExecution()"| SSE["Generated LocalClientStep\n(StepSideEffect + ParallelismHints)"]
     RUN -->|"Scalar Uni"| SSE
-    SSE --> SVC["ReactiveSideEffectService<T>\n(e.g. PersistenceService)"]
+    SSE --> SVC["ReactiveStreamSideEffectService<T>\n(e.g. PersistenceService)"]
     SVC -->|"demand-driven chunk"| MGR["PersistenceManager"]
     MGR -->|"supportsBatch() == true"| PROV["PersistenceProvider<T>\npersistBatch / persistOrUpdateBatch"]
 ```

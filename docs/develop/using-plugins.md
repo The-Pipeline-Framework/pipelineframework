@@ -54,14 +54,11 @@ That scopes plugin-server generation there and avoids leaking plugin implementat
 
 ## Selecting and tuning a persistence provider
 
-The foundational `persistence-plugin` defaults to `ReactivePanachePersistenceProvider`, which uses a managed Hibernate Reactive `Mutiny.Session` and preserves JPA cascade behaviour (single-item writes, `STRICT_ADVISED`, `UNSAFE`).
-
-For high-throughput streaming pipelines (`ONE_TO_MANY` and `MANY_TO_MANY`) persisting self-contained entity snapshots without JPA cascades or first-level cache accumulation, opt into `StatelessReactivePersistenceProvider` (backed by Hibernate Reactive 5 `Mutiny.StatelessSession`, see [ADR-0095](/decisions/0095-quarkus-data-stateless-persistence-driver) and [ADR-0099](/decisions/0099-demand-driven-intra-execution-persistence-batching)). Keep both runtime and build-time configuration aligned:
+The foundational `persistence-plugin` defaults to `StatelessReactivePersistenceProvider` (backed by Hibernate Reactive 5 `Mutiny.StatelessSession`, see [ADR-0095](/decisions/0095-quarkus-data-stateless-persistence-driver) and [ADR-0099](/decisions/0099-demand-driven-intra-execution-persistence-batching)). Out of the box, streaming pipelines (`ONE_TO_MANY` and `MANY_TO_MANY`) persisting flat, self-contained snapshots get `RELAXED` / `SAFE` parallelism hints, `@PrePersist`/`@PreUpdate` entity lifecycle callback execution, and demand-driven intra-execution batch writes with zero extra configuration:
 
 - Runtime properties (`application.properties`):
 
   ```properties
-  persistence.provider.class=org.pipelineframework.plugin.persistence.provider.StatelessReactivePersistenceProvider
   persistence.duplicate-key=ignore
   # Demand-driven intra-execution batching (enabled by default for batch-capable providers)
   persistence.batch.enabled=true
@@ -70,15 +67,21 @@ For high-throughput streaming pipelines (`ONE_TO_MANY` and `MANY_TO_MANY`) persi
   # persistence.ordering=STRICT_ADVISED
   ```
 
-- Build-time annotation processor option (`maven-compiler-plugin`):
+- Opting in to managed JPA (`ReactivePanachePersistenceProvider`) when entities genuinely require JPA cascades, dirty-checking, `@EntityListeners`, or lazy relationships — keep both runtime and build-time configuration aligned:
+
+  ```properties
+  # application.properties
+  persistence.provider.class=org.pipelineframework.plugin.persistence.provider.ReactivePanachePersistenceProvider
+  ```
 
   ```text
-  -Apersistence.provider.class=org.pipelineframework.plugin.persistence.provider.StatelessReactivePersistenceProvider
+  # maven-compiler-plugin
+  -Apersistence.provider.class=org.pipelineframework.plugin.persistence.provider.ReactivePanachePersistenceProvider
   ```
 
 ```mermaid
 flowchart LR
-    BUILD["Build Time\n-Apersistence.provider.class=Stateless..."] --> VAL["StatelessPersistenceEntityValidator\nRejects @OneToMany / @ManyToMany /\n@ElementCollection / cascades / LAZY"]
+    BUILD["Build Time\n(Default: StatelessReactivePersistenceProvider)"] --> VAL["StatelessPersistenceEntityValidator\nRejects @OneToMany / @ManyToMany / @ElementCollection /\ncascades / LAZY / @EntityListeners / @Post*"]
     VAL --> GEN["Generated LocalClientStep + SideEffect Bean\nDelegates ParallelismHints &\nStepSideEffect.applyStream(Multi)"]
     GEN --> RUN["Runtime\npersistence.batch.enabled=true\npersistence.batch.max-size=64"]
     RUN -->|"Multi stream"| BATCH["DemandDrivenBatchOperator\nStatelessSession.insertMultiple"]
@@ -87,7 +90,7 @@ flowchart LR
 
 ### What happens at compile time vs runtime
 
-- **Compile-time validation:** When `-Apersistence.provider.class` (or `providerClass` on the `persistence` aspect) selects `StatelessReactivePersistenceProvider`, the compiler inspects every target persistence `@Entity` on the compilation classpath and fails the build if it finds `@OneToMany`, `@ManyToMany`, `@ElementCollection`, or `@OneToOne`/`@ManyToOne` with non-empty `cascade` or `fetch = LAZY`. Map canonical types to flat snapshot entities when using stateless persistence, or keep `ReactivePanachePersistenceProvider` when JPA cascades are required.
+- **Compile-time validation:** By default (whenever `-Apersistence.provider.class` and aspect `providerClass` are unset or select `StatelessReactivePersistenceProvider`), the compiler inspects every targeted persistence `@Entity` on the compilation classpath and fails the build if it finds `@OneToMany`, `@ManyToMany`, `@ElementCollection`, `@EntityListeners`, `@PostPersist`, `@PostUpdate`, or `@OneToOne`/`@ManyToOne` with non-empty `cascade` or `fetch = LAZY`. `@PrePersist` and `@PreUpdate` callbacks are supported and invoked in superclass-first order. Map canonical types to flat snapshot entities for stateless persistence, or opt in to `ReactivePanachePersistenceProvider` when managed JPA graphs are required.
 - **Demand-driven batching:** On intra-execution `Multi` streams, batch-capable providers (`StatelessReactivePersistenceProvider` and `VThreadPersistenceProvider`) coalesce items arriving while a database transaction is in flight up to `min(persistence.batch.max-size, downstreamDemand)`. Sparse or single-item flows commit immediately with zero timer delay, and scalar `Uni` inputs (such as durable itemised Await continuations) execute directly on the unary path. Set `persistence.batch.enabled=false` or `persistence.batch.max-size=1` to disable batching at any time.
 - **Parallelism and ordering:** `StatelessReactivePersistenceProvider` and `VThreadPersistenceProvider` default to `RELAXED` ordering and `SAFE` thread safety so `pipeline.parallelism=AUTO` does not force flat snapshot writes into sequential execution. Set `persistence.ordering=STRICT_REQUIRED` (with `pipeline.parallelism=SEQUENTIAL`) if your workload requires strict sequential writes for same-key mutations; `STRICT_ADVISED` keeps `pipeline.parallelism=AUTO` sequential, but `pipeline.parallelism=PARALLEL` overrides it.
 

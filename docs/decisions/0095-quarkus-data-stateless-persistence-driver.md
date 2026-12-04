@@ -108,8 +108,10 @@ flowchart LR
 - **Applications & reference implementations:** Applications persisting flat or self-contained
   records can opt in via `persistence.provider.class` / `-Apersistence.provider.class`; existing
   applications relying on JPA cascades retain unchanged default behaviour.
-- **Follow-on batching and parallelism refinement:** [ADR-0099](./0099-demand-driven-intra-execution-persistence-batching.md)
+- **Follow-on default promotion and batching refinement:** [ADR-0099](./0099-demand-driven-intra-execution-persistence-batching.md)
   builds on this provider with demand-driven intra-execution batching (`insertMultiple` /
-  `upsertMultiple`), `RELAXED` default ordering for stateless and virtual-thread providers, runtime
-  `ParallelismHints` delegation on local side-effect steps, and compile-time stateless entity
-  validation.
+  `upsertMultiple`), `@PrePersist`/`@PreUpdate` entity lifecycle callback invocation, `RELAXED`
+  default ordering for stateless and virtual-thread providers, `ReactiveStreamSideEffectService<T>`,
+  compile-time stateless entity validation (enabled by default), and promotes
+  `StatelessReactivePersistenceProvider` to the default reactive provider while keeping
+  `ReactivePanachePersistenceProvider` available via explicit opt-in.
