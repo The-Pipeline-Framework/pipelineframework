@@ -13,19 +13,19 @@ In YAML v3, each trivial plumbing boundary required a separate authored Java cla
 
 ## Decision
 
-TPL introduces a **total, side-effect-free inline expression sub-language** represented canonically in `pipelineframework-semantic-model` for four bounded positions:
+TPL introduces a **total, side-effect-free inline expression sub-language** represented canonically in `pipelineframework-semantic-model` for four bounded unary positions:
 
-1. **`.project { ... }` / `.project -> TargetRecord { ... }`**: pure `ONE_TO_ONE` structural record construction and field projection.
-2. **`.route -> TargetUnion { when <pred> => <variant> { ... } otherwise => ... }`**: deterministic exhaustive routing into a closed discriminated union.
-3. **`.guard(<pred>, reject = { code, reason })`**: pure validation routing failing items to the configured `ItemRejectSink`.
-4. **Inline `await` completion projectors** (`completion = PayloadType |> (immediate, completion) => <expr>`): deterministic projection of deferred completions without a standalone projector class.
+1. **Inline projection (`<verb> <InputType>: <TargetRecord> (field = expr, ...)`)**: pure `ONE_TO_ONE` structural record construction and field projection using implicit `input`.
+2. **Inline route (`route <InputType> [to <TargetUnion>]` with indented `when <pred>: <variant> (...)` and `otherwise: ...`)**: deterministic exhaustive routing into a closed discriminated union.
+3. **Inline guard (`guard <InputType> (when = <pred>, code = "...", reason = "...")`)**: pure validation routing failing items to the configured `ItemRejectSink`.
+4. **Inline `await` completion projectors (`completion = <PayloadType> using <expr>`)**: deterministic projection of deferred completions using implicit `pending` and `answer` bindings without a standalone projector class.
 
 ### Strict totality and precision invariants
 
-- Permitted expressions are strictly limited to field access, typed literals (`string`, `int32`, `int64`, `decimal`, `bool`, `duration`), canonical field presence/null checks (`present(x)`, `isNull(x)`, `??`), record and union constructors, boolean logic, comparisons, exact arithmetic, pure total string/list helpers (`len`, `isEmpty`, `concat`, `contains`, `trim`, `lower`, `upper`), `when ... otherwise`, and non-recursive union `match`.
+- Permitted expressions are strictly limited to field access, typed literals (`string`, `int32`, `int64`, `decimal`, `bool`, `duration`), canonical field presence/null checks (`present(x)`, `absent(x)`, `isNull(x)`, `??`), record and union constructors, boolean logic, comparisons, exact arithmetic, pure total string/list helpers (`len`, `isEmpty`, `concat`, `contains`, `trim`, `lower`, `upper`), `when ... otherwise`, and non-recursive union `match`.
 - Arbitrary method invocation, I/O, mutation, loops, recursion, and non-deterministic functions (such as wall-clock time or randomness) are rejected at compile time.
 - Optional and nullable fields ([ADR-0016](./0016-field-presence-nullability-and-compatibility.md), [ADR-0074](./0074-canonical-presence-json.md)) require explicit narrowing (`present(...)` or `??`) so `Absent`, `NullValue`, and `Value` cannot be silently collapsed.
-- `decimal` arithmetic preserves exact `BigDecimal` precision; floating-point coercion is forbidden, and division requires explicit scale and rounding mode. `int64` values preserve full 64-bit integer precision.
+- `decimal` arithmetic preserves exact `BigDecimal` precision; floating-point coercion is forbidden, division requires explicit scale and rounding mode, and literal zero denominators are rejected at compile time (runtime zero denominators fail explicitly as non-retryable without silent fallback). `int64` values preserve full 64-bit integer precision.
 - Normalised expression contracts are serialised deterministically under the `inlineExpression` step descriptor key (and `await.completion.inlineProjector` for inline await projectors) into `pipeline-contract.json` and participate in `contractHash`, preserving `BranchRoutingRules`'s ban on ad-hoc predicate keys.
 
 ### Execution without runtime interpreter drift
@@ -42,5 +42,5 @@ Constraining inline expressions to a total, pure, statically typed algebra remov
 - `pipelineframework-contracts/semantic-model` owns the zero-dependency `PureExpr` sealed AST, `InlineStepContract`, `InlineAwaitProjectorContract`, and `PureExprCanonicalizer`.
 - `pipelineframework-contracts/dsl` owns Pratt expression parsing (`TplParser`), tri-state/precision/purity checking (`TplExprTypeChecker`), and deterministic lowering (`TplV3Lowerer`).
 - `pipelineframework-compiler` owns JavaPoet step/projector rendering (`PureExprJavaEmitter`, `PureExpressionStepRenderer`, `InlineAwaitProjectorRenderer`), telemetry/contract metadata emission, and `StepHost.ENGINE` classification in `PolyglotCompiler`.
-- `pipelineframework-runtime` owns `CanonicalInlineExpressionEvaluator`, `CanonicalInlineExpressionStep`, `PolyglotStepAutoWirer` engine-hosted wiring, and `PolyglotDeploymentBuildSteps` unary validation.
-- Replay metadata records inline steps as ordinary deterministic operations (`actorKind`: `inline-project`, `inline-route`, `inline-guard`) without introducing opaque runtime lambdas.
+- `pipelineframework-runtime` owns `CanonicalInlineExpressionStep` and `CanonicalInlineExpressionEvaluator` for class-free polyglot execution.
+- Replay metadata records inline steps as ordinary deterministic operations without introducing opaque runtime lambdas.

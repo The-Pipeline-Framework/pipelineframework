@@ -10,15 +10,15 @@ status: accepted
 Version 3 of the Pipeline Template DSL ([ADR-0002](./0002-compiler-owned-v3-type-model.md)) established a compiler-owned algebraic type system, explicit effect boundaries (`query`, `command`, orthogonal `await`), capability-bound Block imports, and bounded self-recursion ([ADR-0086](./0086-explicit-self-invocation-and-nested-await.md)). As real applications grew in breadth and branching depth, YAML became an awkward carrier for that semantic richness:
 
 1. Multi-level union routing, early terminal returns, and self-recursion had to be encoded as flat `steps:` lists linked by implicit bypasses and `accepts:` predicates.
-2. Large applications repeated `java:` bindings, `cardinality: ONE_TO_ONE`, and type assertions across dozens of steps with no module `import` mechanism.
-3. Aspects targeted steps through detached display-name strings far from the decorated step.
+2. Large applications repeated `java:` bindings, `cardinality: ONE_TO_ONE`, and intermediate input/output types across dozens of steps with no module `import` mechanism.
+3. Plugins targeted steps through detached display-name strings far from the decorated step.
 4. External LLM prompts and long configuration prose cluttered flow declarations without an explicit asset inclusion mechanism.
 
 At the same time, [ADR-0092](./0092-polyglot-java-execution-engine-and-foreign-function-host.md) and [ADR-0094](./0094-non-quarkus-jvm-frameworks-use-foreign-function-host.md) unified Java and polyglot applications (TypeScript, Python, PHP, and Spring Boot) onto a single Java execution engine and a standalone GraalVM Native Image `tpf` CLI. Any new authored frontend must preserve zero-dependency contracts hygiene, native-image closed-world safety, and exact wire/contract parity with YAML v3.
 
 ## Decision
 
-TPF introduces **The Pipeline Language (`.tpl`)** as a first-class declarative, chain-fluent authored frontend that lowers directly into the canonical v3 semantic model alongside `pipeline.yaml`.
+TPF introduces **The Pipeline Language (`.tpl`)** as a first-class declarative, indentation-based authored frontend that lowers directly into the canonical v3 semantic model alongside `pipeline.yaml`.
 
 ```mermaid
 flowchart LR
@@ -44,20 +44,35 @@ flowchart LR
 - Transitive `import` and `include` paths and their SHA-256 digests are recorded in a deterministic `SourceManifest` and folded into release and Block definition fingerprints so editing an imported module or external prompt always invalidates the contract hash.
 - `*.tpl` files map to sibling `*.idl.json` lockfiles (`pipeline.tpl` → `pipeline.idl.json`), allowing applications to migrate from `pipeline.yaml` to `pipeline.tpl` without reallocating protobuf tags.
 
-### 3. Declarative chain syntax and canonical rules
+### 3. Austere indentation-based syntax and canonical rules
 
-- Flow chains use the `.` operator carrying typed `Flow<Type, Uni | Multi>` shapes across explicit cardinality and effect verbs:
-  - `.map(...)` (`ONE_TO_ONE`), `.tap(...)` (`SIDE_EFFECT`), `.flatMap(...)` (`ONE_TO_MANY`), `.reduce(...)` (`MANY_TO_ONE`), `.stream(...)` (`MANY_TO_MANY`);
-  - `.query(...)` / `.queryStream(...)`, `.command(...)`, postfix `.await(...)`, `.call(...)`, `.recurse()`, `.after(aspect)` / `.before(aspect)`, and exhaustive structural `.match { ... }`.
-- Class-free polyglot steps ([ADR-0092](./0092-polyglot-java-execution-engine-and-foreign-function-host.md)) declare a handler symbol and canonical output contract directly (for example `.map(scorePayment) -> ScoredPayment` or `.tap(auditPayment)`), compiling cleanly through `PolyglotCompiler`.
-- Types declared outside a `java <package> { ... }` block default to compiler-generated canonical Java types under `<basePackage>.domain` (for Java builds) or class-free canonical types (for polyglot builds). Types inside `java <package> { ... }` bind to `<package>.<TypeName>` (with optional `from Enclosing.Nested` for inner classes), removing repetitive step-level `java:` maps.
-- Unnamed steps derive their canonical step identity by reusing TPF's existing `Process` prefix and `Service`/`Reactive` suffix normalisation rules. Explicit `as "Display Name"` overrides the step name and is mandatory when the same service or connector operation appears more than once in one definition.
-- `.match` requires exhaustiveness across all union variants. Homogeneous arms unify automatically; arms feeding an explicit or inferred target union route cleanly into that union (aligned with [ADR-0082](./0082-definition-output-completes-typed-branches.md)); unannotated heterogeneous arms fail compilation so wire unions remain explicitly authored in `pipeline.idl.json`.
+- `.tpl` uses spaces-only indentation for blocks (no braces `{}` or `=>` arrows; tabs are rejected) and reserves parentheses `(...)` with `=` exclusively for parameters rather than step input/output types.
+- A pipeline declares its final output type on its header and lists steps vertically as `<verb> <InputType>[*]`:
+
+  ```tpl
+  pipeline of OrderReceipt: priceOrder
+    validate RawOrder
+    price ValidatedOrder and cache and persist
+    publish PricedOrder
+  ```
+
+- **Implicit output chaining:** Each stage's input type immediately establishes the preceding stage's output type (and the header's `of <OutputType>[*]` establishes the final stage's output), eliminating repeated intermediate types.
+- **Stream cardinality via `*`:** Appending `*` to a stage or header type marks a reactive stream (`Multi`), distinct from repeated record fields (`list<T>`, preserving [ADR-0002](./0002-compiler-owned-v3-type-model.md)). Transitions `T` → `U*` deduce `ONE_TO_MANY`, `T*` → `U` deduce `MANY_TO_ONE`, `T*` → `U*` execute per-item `ONE_TO_ONE` (or `MANY_TO_MANY` with `(streaming = true)`), and `(sideEffect = true)` declares `SIDE_EFFECT`.
+- **Unified `using` / `via` / `and` clauses:**
+  - `query <Type>[*] using <connector.op[@version]> (capture = [...])`
+  - `command <Type>[*] using <connector.op[@version] | nativeCommand> (id = ..., duplicates = ...)`
+  - `pipeline <Type>[*] using <subPipeline | blockAlias | self>` (including bounded self-recursion)
+  - `via <Mapper>` attaches an optional mapper (omitted by default).
+  - `and <plugin>` attaches declared `plugin` extensions (`plugin persist = ...`) after a step (`AFTER_STEP`); on the pipeline header (`pipeline of T: main and persist`), it attaches to ingress (`BEFORE_STEP` on step 1). General `before`/`after` step positioning is omitted.
+  - Indented `await <ImmediateType> (timeout = ..., correlation = ..., transport = ..., completion = Payload via Projector)` attaches orthogonal deferred completion ([ADR-0036](./0036-await-is-orthogonal-deferred-completion.md), [ADR-0037](./0037-command-deferred-completion-joins-effect-and-callback.md)).
+- **Conventional Java service binding and class-free polyglot parity:** In Java applications, `validate Order` resolves conventionally to `ProcessValidateOrderService` (`Process<Verb><Type>Service`; `process Type` resolves to `Process<Type>Service`), overridable via `using <ServiceClass>`. Class-free polyglot pipelines ([ADR-0092](./0092-polyglot-java-execution-engine-and-foreign-function-host.md)) omit Java bindings cleanly and compile byte-identically through `PolyglotCompiler`.
+- **Types and representation mappings:** `record`, `wrap`, `alias`, and `union` use indented fields/variants (`field?: type?`, `mapping <surface> to <Target> via <Mapper>`) inside optional `java <package>` blocks, without `@` annotations or braces.
+- **Exhaustive `match`:** `match <Union>[*] [to <TargetUnion>[*]]` requires every variant (`variant:` or `variant of <ArmOutput>:`) to be covered, supporting `bypass`, `terminal`, and multi-step indented arms aligned with [ADR-0082](./0082-definition-output-completes-typed-branches.md).
 - `BlockDefinitionImporter` accepts `.tpl` resources declared in `META-INF/pipeline/blocks.json` alongside `.yaml` resources.
 
 ## Rationale
 
-Separating human authoring ergonomics from the compiler's canonical IR fulfils [ADR-0002](./0002-compiler-owned-v3-type-model.md): YAML v3 and `.tpl` share one semantic model, one lockfile format, one validation pipeline, and one execution engine. Developers gain readable fluent composition, structural union matching, module imports, and clean polyglot declarations without introducing imperative control flow or duplicating runtime machinery.
+Separating human authoring ergonomics from the compiler's canonical IR fulfils [ADR-0002](./0002-compiler-owned-v3-type-model.md): YAML v3 and `.tpl` share one semantic model, one lockfile format, one validation pipeline, and one execution engine. Replacing reactive monad jargon (`map`/`flatMap`/`reduce`) and brace/dot ceremony with plain `<verb> <Type>[*]` sentences lets both simple sequences and complex branching applications read directly as typed pipeline specifications.
 
 ## Consequences
 
