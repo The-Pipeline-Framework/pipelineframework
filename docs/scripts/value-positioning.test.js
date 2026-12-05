@@ -98,7 +98,7 @@ test('OpenAPI docs make every non-direct mapping choice explicit', () => {
   assert.match(openApiImport, /explicitly accept an expensive runtime LLM call/)
   assert.match(openApiImport, /one additional model call for every item/)
   assert.match(openApiImport, /wire-shaped canonical type that maps\s+directly/)
-  assert.match(openApiImport, /operation: petstore\.pet\.get/)
+  assert.match(openApiImport, /petstore\.pet\.get/)
   assert.match(openApiImport, /second authored Query performs the semantic translation/)
   assert.match(openApiImport, /possible future authoring optimisation/)
   assert.match(openApiImport, /is not today's\s+fallback/)

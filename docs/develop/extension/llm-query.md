@@ -18,35 +18,28 @@ application state + release-pinned callable catalogue
 
 Reference the connector-owned protocol type from an application-authored union:
 
-```yaml
-version: 3
-appName: invoice-agent
-basePackage: example.invoice
-transport: LOCAL
+```tpl
+module example.invoice
+app "invoice-agent" via local
 
-types:
-  InvoiceState:
-    fields:
-      - [invoiceId, string]
-      - [amount, decimal]
-      - [effectScope, string]
-      - [nextEffectKey, string]
+record InvoiceState
+  invoiceId: string
+  amount: decimal
+  effectScope: string
+  nextEffectKey: string
 
-  ChargeArguments:
-    fields:
-      - [invoiceId, string]
-      - [amount, decimal]
-      - [effectKey, string]
+record ChargeArguments
+  invoiceId: string
+  amount: decimal
+  effectKey: string
 
-  InvoiceResult:
-    fields:
-      - [status, string]
+record InvoiceResult
+  status: string
 
-  InvoiceDecision:
-    variants:
-      call: <tpf.llm.AgentCall>
-      askUser: <tpf.llm.AskUser>
-      complete: InvoiceResult
+union InvoiceDecision
+  call: <tpf.llm.AgentCall>
+  askUser: <tpf.llm.AskUser>
+  complete: InvoiceResult
 ```
 
 `AgentCall` contains `binding`, `operation`, canonical `argumentsJson`, and canonical `contextJson`.
@@ -87,17 +80,19 @@ type. Configuring `callables` for this mode is rejected.
 When trusted input context must accompany a smaller model-authored value, the output may instead be a
 record envelope and `config.completion` may name the model-authored field plus input paths to carry:
 
-```yaml
-    output: ReviewReady
-    config:
-      modelInputExcludes:
-        - documentId
-        - invoice
-      completion:
-        field: review
-        documentId: documentId
-        invoice: invoice
-      instructions: Analyse the evidence and return InvoiceReview.
+```tpl
+pipeline of ReviewReady: review-invoice
+  query ReviewInput using model.decide@1 (
+    config = (
+      modelInputExcludes = [documentId, invoice],
+      completion         = (
+        field      = review,
+        documentId = documentId,
+        invoice    = invoice
+      ),
+      instructions       = "Analyse the evidence and return InvoiceReview."
+    )
+  )
 ```
 
 Here the model schema is only `ReviewReady.review`; `documentId` and `invoice` are copied from the
@@ -117,48 +112,36 @@ directly or request one application-bound Query.
 
 The named LLM binding owns model configuration. The Query step owns its instructions and explicitly exposed callable catalogue:
 
-```yaml
-connectors:
-  model:
-    provider: llm.query
-    version: 1
-    config:
-      model: qwen3:8b
-      baseUrl: http://localhost:11434
+```tpl
+connector model = llm.query@1 (
+  model   = "qwen3:8b",
+  baseUrl = "http://localhost:11434"
+)
 
-  payments:
-    provider: acme.payments
-    version: 1
-    config:
-      connection: payments-production
+connector payments = acme.payments@1 (
+  connection = "payments-production"
+)
 
-steps:
-  - name: Decide invoice
-    kind: query
-    cardinality: ONE_TO_ONE
-    input: InvoiceState
-    output: InvoiceDecision
-    using: model
-    operation: decide
-    operationVersion: 1
-    config:
-      instructions: Decide whether to propose the charge or complete the invoice.
-      structuredOutputSchema: REQUIRED
-      modelInputExcludes:
-        - effectScope
-        - nextEffectKey
-      callContext:
-        invoiceId: invoiceId
-    callables:
-      charge:
-        using: payments
-        operation: charge.create
-        operationVersion: 1
-        kind: command
-        input: ChargeArguments
-        commandIdGenerator: example.invoice.ChargeCommandIdGenerator
-        trustedArguments:
-          effectKey: nextEffectKey
+pipeline of InvoiceDecision: main
+  query InvoiceState using model.decide@1 (
+    config = (
+      instructions           = "Decide whether to propose the charge or complete the invoice.",
+      structuredOutputSchema = REQUIRED,
+      modelInputExcludes     = [effectScope, nextEffectKey],
+      callContext            = (invoiceId = invoiceId)
+    ),
+    callables = (
+      charge = (
+        using              = payments,
+        operation          = "charge.create",
+        operationVersion   = 1,
+        kind               = command,
+        input              = ChargeArguments,
+        commandIdGenerator = "example.invoice.ChargeCommandIdGenerator",
+        trustedArguments   = (effectKey = nextEffectKey)
+      )
+    )
+  ) as "Decide invoice"
 ```
 
 `using` and `operation` select the configured capability. The compiler verifies `kind`,
@@ -187,13 +170,10 @@ callable exposure are separate stages; see [Import MCP tools as Connector operat
 
 A following ordinary step dynamically invokes exactly one capability from the named Query step's compiled catalogue:
 
-```yaml
-  - name: Invoke proposal
-    input: <tpf.llm.AgentCall>
-    output: <tpf.connector.OperationObservation>
-    operation:
-      mode: dynamic
-      from: Decide invoice
+```tpl
+pipeline of <tpf.connector.OperationObservation>: invoke-proposal
+  dynamic <tpf.llm.AgentCall> using "Decide invoice"
+    as "Invoke proposal"
 ```
 
 The generated invocation adapter revalidates the proposed `binding + operation` and canonical arguments before invoking a provider. Query operations use captured Query semantics; Command operations use the existing effect store, idempotency, duplicate, confirmation, ambiguity, and user-action semantics. Dynamic operation selection is binding mechanics, not a new semantic step kind; it neither loops nor updates application state.
@@ -274,14 +254,11 @@ Add the LangChain4j adapter:
 
 The original `llm.query` provider uses Ollama:
 
-```yaml
-connectors:
-  local-model:
-    provider: llm.query
-    version: 1
-    config:
-      model: qwen3:8b
-      baseUrl: http://localhost:11434
+```tpl
+connector local-model = llm.query@1 (
+  model   = "qwen3:8b",
+  baseUrl = "http://localhost:11434"
+)
 ```
 
 Ollama runtime tuning is configured through ordinary runtime properties rather
@@ -300,15 +277,12 @@ model inferences; retry policy remains owned by the pipeline execution.
 OpenAI-compatible chat-completion providers use the same portable Query
 contract and media mapping:
 
-```yaml
-connectors:
-  hosted-model:
-    provider: llm.query.openai.compatible
-    version: 1
-    config:
-      model: google/gemini-3.1-flash-lite
-      baseUrl: https://openrouter.ai/api/v1
-      connection: hosted-llm-primary
+```tpl
+connector hosted-model = llm.query.openai.compatible@1 (
+  model      = "google/gemini-3.1-flash-lite",
+  baseUrl    = "https://openrouter.ai/api/v1",
+  connection = "hosted-llm-primary"
+)
 ```
 
 `connection` is an opaque logical `ConnectionRef`, not a credential or account identifier. The

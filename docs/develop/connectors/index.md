@@ -2,7 +2,7 @@
 
 A Connector is a typed boundary between a Pipeline and external reality. It admits or publishes
 objects, performs a fresh Query, or carries out a Command. The connector owns protocol and provider
-integration; `pipeline.yaml` keeps the operation visible in the application contract.
+integration; `pipeline.tpl` (or `pipeline.yaml`) keeps the operation visible in the application contract.
 
 ```mermaid
 flowchart LR

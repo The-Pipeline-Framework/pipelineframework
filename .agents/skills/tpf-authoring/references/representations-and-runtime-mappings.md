@@ -14,7 +14,7 @@ canonical pipeline value
     != necessarily wire representation
 ```
 
-Concrete example: YAML carries a `SourceDocument` record containing `payload_ref`.
+Concrete example: `pipeline.tpl` (or `pipeline.yaml`) carries a `SourceDocument` record containing `payload_ref`.
 An authored transform can receive `Path`. Persistence can store a typed JPA entity.
 A remote Await can send generated protobuf. Those are four realizations of the same
 semantic flow, and none should be leaked into the others merely to avoid a mapper.

@@ -17,26 +17,20 @@ flowchart LR
 
 Add `org.pipelineframework.blocks:chat-agent` as a dependency. Its `chat-agent-core` dependency supplies the portable state and pure services. Bind the Block's one Query requirement to an application-configured LLM Connector, then invoke the Block from an ordinary typed step:
 
-```yaml
-connectors:
-  model:
-    provider: llm.query
-    version: 1
-    config: { model: my-model, connection: my-model-connection }
+```tpl
+bind ChatState = java org.pipelineframework.blocks.chat.ChatState
+bind ChatResult = java org.pipelineframework.blocks.chat.ChatResult
 
-blockBindings:
-  org.pipelineframework.chat/chat-agent:
-    llm.reply: { using: model }
+connector model = llm.query@1 (
+  model      = "my-model",
+  connection = "my-model-connection"
+)
 
-steps:
-  - name: Reply to owner
-    pipeline: chat-agent
-    cardinality: ONE_TO_ONE
-    input: ChatState
-    output: ChatResult
-    java:
-      input: org.pipelineframework.blocks.chat.ChatState
-      output: org.pipelineframework.blocks.chat.ChatResult
+use block org.pipelineframework.chat/chat-agent
+  bind llm.reply to model
+
+pipeline of ChatResult: main
+  pipeline ChatState using chat-agent as "Reply to owner"
 ```
 
 The application constructs `ChatState.start(authorisedScope, messageId, text)` or supplies a validated state carried from a previous step. `ConversationScope` must come from an authenticated host or trusted application state. If a client returns `ChatState`, validate its owner, tenant, conversation, message identity, integrity and eligible evidence before using it. The type alone is not proof of authority.
@@ -49,39 +43,38 @@ The application constructs `ChatState.start(authorisedScope, messageId, text)` o
 
 Choose `org.pipelineframework.blocks:chat-agent-query` when the model may need one application-approved read before answering. This variant uses the same `ChatState` and `ChatResult` contract. Bind two LLM Query requirements and a finite catalogue of typed, one-to-one Query operations:
 
-```yaml
-blockBindings:
-  org.pipelineframework.chat/chat-agent-query:
-    llm.decide: { using: model }
-    llm.synthesize: { using: model }
-    tools:
-      court_guide:
-        using: application
-        operation: court.guide
-        operationVersion: 1
-        input: CourtGuideRequest
-        config: { label: public-court-guide }
-      owner_action:
-        using: application
-        operation: owner.action.apply
-        operationVersion: 1
-        kind: command
-        input: OwnerAction
-        trustedArguments:
-          requestId: state.messageId
-          ownerId: state.scope.ownerId
-          ownerText: state.message
-        config: { label: proposed-owner-action }
+```tpl
+bind ChatState = java org.pipelineframework.blocks.chat.ChatState
+bind ChatResult = java org.pipelineframework.blocks.chat.ChatResult
 
-steps:
-  - name: Reply with optional court guide
-    pipeline: chat-agent-query
-    cardinality: ONE_TO_ONE
-    input: ChatState
-    output: ChatResult
-    java:
-      input: org.pipelineframework.blocks.chat.ChatState
-      output: org.pipelineframework.blocks.chat.ChatResult
+use block org.pipelineframework.chat/chat-agent-query
+  bind llm.decide to model
+  bind llm.synthesize to model
+  bind tools to (
+    court_guide = (
+      using            = application,
+      operation        = "court.guide",
+      operationVersion = 1,
+      input            = CourtGuideRequest,
+      config           = (label = "public-court-guide")
+    ),
+    owner_action = (
+      using            = application,
+      operation        = "owner.action.apply",
+      operationVersion = 1,
+      kind             = command,
+      input            = OwnerAction,
+      trustedArguments = (
+        requestId = "state.messageId",
+        ownerId   = "state.scope.ownerId",
+        ownerText = "state.message"
+      ),
+      config = (label = "proposed-owner-action")
+    )
+  )
+
+pipeline of ChatResult: main
+  pipeline ChatState using chat-agent-query as "Reply with optional court guide"
 ```
 
 The first LLM Query completes directly, proposes one Query, or proposes a Command handoff. Direct completion and handoff use one inference. TPF validates the Query arguments and dispatches exactly one native Query; its captured observation becomes bounded carried evidence and a second LLM Query writes a natural answer. A Command handoff ends the Block immediately. It contains canonically validated arguments and trusted fields copied from the authorised input, but no Command has run. The application must check the `ChatResult` disposition, operation identity, scope, integrity and business terms before its own typed Command step. A failed provider or Query call remains a native failure; an oversized observation must be shortened by the application Query or represented by a suitable `PayloadReference`.

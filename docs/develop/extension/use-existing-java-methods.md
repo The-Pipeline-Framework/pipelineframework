@@ -4,13 +4,10 @@ Use this path when a pipeline step can call a regular Java method directly and t
 
 ## YAML Shape
 
-```yaml
-steps:
-  - name: enrich-payment
-    operator: com.example.payments.PaymentEnricher::enrich
-    input: Payment
-    output: EnrichedPayment
-    cardinality: ONE_TO_ONE
+```tpl
+pipeline of EnrichedPayment: main
+  enrich Payment (operator = "com.example.payments.PaymentEnricher::enrich")
+    as "enrich-payment"
 ```
 
 The operator reference keeps the boundary explicit. TPF can still validate the method shape and generated call path before deployment.

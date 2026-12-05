@@ -20,40 +20,28 @@ For the common connector authoring model and current catalogue, see the [Connect
 
 Declare the source at top level, then bind it to the pipeline input.
 
-```yaml
-connectors:
-  local-files:
-    provider: filesystem.objects
-    version: 1
+```tpl
+bind CsvPaymentsInputFile = java org.pipelineframework.csv.common.domain.CsvPaymentsInputFile
+bind CsvPaymentFileObjectMapper = java org.pipelineframework.csv.common.mapper.CsvPaymentFileObjectMapper
 
-sources:
-  csv-payment-files:
-    kind: object
-    provider: filesystem
-    binding: local-files
-    location:
-      root: ../input-csv-file-processing-svc/csv
-      prefix: ""
-    filter:
-      include: ["*.csv"]
-    poll:
-      enabled: true
-      interval: PT10S
-      batchSize: 50
-    identity:
-      fields: [provider, container, key, etag]
-    payload:
-      mode: reference
+connector local-files = filesystem.objects@1
 
-input:
-  from: csv-payment-files
-  emits:
-    type: org.pipelineframework.csv.common.domain.CsvPaymentsInputFile
-    typeName: CsvPaymentsInputFile
-    mapper: org.pipelineframework.csv.common.mapper.CsvPaymentFileObjectMapper
+source csv-payment-files = object.filesystem (
+  binding  = local-files,
+  root     = "../input-csv-file-processing-svc/csv",
+  prefix   = "",
+  include  = ["*.csv"],
+  poll     = (enabled = true, interval = 10s, batchSize = 50),
+  identity = (fields = [provider, container, key, etag]),
+  payload  = (mode = reference)
+)
+
+pipeline of PaymentOutput*: main
+  from csv-payment-files via CsvPaymentFileObjectMapper
+  process CsvPaymentsInputFile
 ```
 
-The first pipeline step input must match `input.emits.type` or `input.emits.typeName`.
+The first pipeline step input defines the canonical type emitted by `from`.
 
 ### Grouped selection
 
@@ -61,17 +49,20 @@ Object Ingest normally admits each listed object separately. Add `selection.mode
 poll should admit the selected snapshots as one typed pipeline input. Explicit keys map canonical
 record fields to source object keys:
 
-```yaml
-input:
-  from: documents
-  selection:
-    mode: together
-    keys:
-      invoice: invoice.pdf
-      attachment: attachment.pdf
-  emits:
-    type: com.example.documents.DocumentSet
-    typeName: DocumentSet
+```tpl
+bind DocumentSet = java com.example.documents.DocumentSet
+
+pipeline of DocumentManifest: main
+  from documents (
+    selection = (
+      mode = together,
+      keys = (
+        invoice    = "invoice.pdf",
+        attachment = "attachment.pdf"
+      )
+    )
+  )
+  describe DocumentSet
 ```
 
 For a homogeneous selection, `into` names the repeated `payload_ref` field that receives the ordered
@@ -85,34 +76,27 @@ unchanged.
 Use `keys` when the objects have different roles. Field names belong to the canonical contract; source
 keys remain boundary configuration:
 
-```yaml
-types:
-  DocumentSet:
-    fields:
-      - [invoice, payload_ref]
-      - [attachment, payload_ref]
-  DocumentManifest:
-    fields:
-      - [invoiceKey, string]
-      - [attachmentType, string]
+```tpl
+java com.example.documents
+  record DocumentSet
+    invoice:    payload_ref
+    attachment: payload_ref
+  record DocumentManifest
+    invoiceKey:     string
+    attachmentType: string
+  bind DescribeDocumentSetService
 
-input:
-  from: incoming-documents
-  selection:
-    mode: together
-    keys:
-      invoice: invoice.pdf
-      attachment: terms.pdf
-  emits:
-    type: com.example.documents.DocumentSet
-    typeName: DocumentSet
-
-steps:
-  - name: Describe document bundle
-    service: com.example.documents.DescribeDocumentSetService
-    cardinality: ONE_TO_ONE
-    input: DocumentSet
-    output: DocumentManifest
+pipeline of DocumentManifest: main
+  from incoming-documents (
+    selection = (
+      mode = together,
+      keys = (
+        invoice    = "invoice.pdf",
+        attachment = "terms.pdf"
+      )
+    )
+  )
+  describe DocumentSet using DescribeDocumentSetService as "Describe document bundle"
 ```
 
 TPF generates the selection mapper. The service receives the typed bundle, not `ObjectSnapshot` or a
@@ -135,36 +119,22 @@ public final class DescribeDocumentSetService
 
 #### Example: admit a homogeneous batch
 
-Use `into` when every selected object has the same role. In the repeated-field form, the value of
-`repeated` is the element type:
+Use `into` when every selected object has the same role. Declare the repeated field with `list<payload_ref>`:
 
-```yaml
-types:
-  DocumentBatch:
-    fields:
-      - name: documents
-        repeated: payload_ref
-  BatchIndex:
-    fields:
-      - [count, int32]
-      - name: keys
-        repeated: string
+```tpl
+java com.example.scans
+  record DocumentBatch
+    documents: list<payload_ref>
+  record BatchIndex
+    count: int32
+    keys:  list<string>
+  bind IndexScanBatchService
 
-input:
-  from: daily-scans
-  selection:
-    mode: together
-    into: documents
-  emits:
-    type: com.example.scans.DocumentBatch
-    typeName: DocumentBatch
-
-steps:
-  - name: Index scan batch
-    service: com.example.scans.IndexScanBatchService
-    cardinality: ONE_TO_ONE
-    input: DocumentBatch
-    output: BatchIndex
+pipeline of BatchIndex: main
+  from daily-scans (
+    selection = (mode = together, into = documents)
+  )
+  index DocumentBatch using IndexScanBatchService as "Index scan batch"
 ```
 
 ```java
@@ -190,26 +160,23 @@ one-element list.
 EOF-delimited object from standard input and invokes the configured object mapper once. The mapper continues
 to own deserialization and the typed input contract.
 
-```yaml
-sources:
-  stdin-input:
-    kind: object
-    provider: stdio
-    location: { endpoint: stdin }
-    poll: { enabled: true, batchSize: 1 }
-    payload: { mode: text }
+```tpl
+source stdin-input = object.stdio (
+  location = (endpoint = "stdin"),
+  poll     = (enabled = true, batchSize = 1),
+  payload  = (mode = text)
+)
 ```
 
 The stream is non-seekable and is consumed once. A JSON object is a typical input; a JSON collection is also
 valid when the declared input contract and existing mapper represent that collection. NDJSON, CSV record framing,
 and multiple admissions from one stream are not supported by this endpoint.
 
-```yaml
-steps:
-  - name: Process Csv Payments Input
-    service: org.pipelineframework.csv.service.ProcessCsvPaymentsInputService
-    cardinality: ONE_TO_MANY
-    input: CsvPaymentsInputFile
+```tpl
+bind ProcessCsvPaymentsInputService = java org.pipelineframework.csv.service.ProcessCsvPaymentsInputService
+
+pipeline of PaymentRecord*: main
+  process CsvPaymentsInputFile using ProcessCsvPaymentsInputService as "Process Csv Payments Input"
 ```
 
 ## Projection Mapper
@@ -259,22 +226,17 @@ The `file` representation lets an ordinary business service work with `java.nio.
 canonical pipeline contract remains a `payload_ref`. Both boundary records opt into the same mapping;
 no application `Mapper` or new step kind is involved:
 
-```yaml
-types:
-  SourceDocument:
-    fields: [[content, payload_ref]]
-    mappings:
-      file:
-        type: java.nio.file.Path
-        options: { maxBytes: 52428800 }
-  RenderedDocument:
-    fields: [[content, payload_ref]]
-    mappings:
-      file:
-        type: java.nio.file.Path
-        options:
-          target: rendered-documents
-          maxBytes: 52428800
+```tpl
+record SourceDocument
+  content: payload_ref
+  mapping file to java java.nio.file.Path (maxBytes = 52428800)
+
+record RenderedDocument
+  content: payload_ref
+  mapping file to java java.nio.file.Path (
+    target   = rendered-documents,
+    maxBytes = 52428800
+  )
 ```
 
 The generated facade materializes bounded bytes into an invocation-scoped workspace, calls the
@@ -294,33 +256,27 @@ A grouped record may map several `payload_ref` fields to one ordinary Java recor
 This is an input-only representation: the authored service returns an ordinary typed pipeline value,
 so no files are republished on its output boundary.
 
-```yaml
-types:
-  InvoiceFiles:
-    fields:
-      - [documentId, uuid]
-      - [originalFilename, string]
-      - [invoice, payload_ref]
-      - [catalogue, payload_ref]
-    mappings:
-      file:
-        type: com.example.invoice.MaterializedInvoiceFiles
-        options:
-          fields: [documentId, originalFilename, invoice, catalogue]
-          # Optional when the record also carries a reference unchanged for downstream use.
-          # materializeFields: [invoice, catalogue]
-          maxBytes: 52428800
-  InvoiceAnalysisRequest:
-    fields:
-      - [documentId, uuid]
-      - [invoiceText, string]
+```tpl
+bind PrepareInvoiceAnalysisService = java com.example.invoice.PrepareInvoiceAnalysisService
 
-steps:
-  - name: Prepare invoice analysis
-    service: com.example.invoice.PrepareInvoiceAnalysisService
-    cardinality: ONE_TO_ONE
-    input: InvoiceFiles
-    output: InvoiceAnalysisRequest
+record InvoiceFiles
+  documentId:       uuid
+  originalFilename: string
+  invoice:          payload_ref
+  catalogue:        payload_ref
+  mapping file to java com.example.invoice.MaterializedInvoiceFiles (
+    fields   = [documentId, originalFilename, invoice, catalogue],
+    // Optional when the record also carries a reference unchanged for downstream use.
+    // materializeFields = [invoice, catalogue],
+    maxBytes = 52428800
+  )
+
+record InvoiceAnalysisRequest
+  documentId:  uuid
+  invoiceText: string
+
+pipeline of InvoiceAnalysisRequest: main
+  prepare InvoiceFiles using PrepareInvoiceAnalysisService as "Prepare invoice analysis"
 ```
 
 ```java
@@ -356,36 +312,27 @@ materializer, provider location, or storage-specific object.
 The pipeline contract remains records containing `payload_ref`, while the authored step sees only
 `Path`. The output target can be filesystem, S3, or another Object Publish provider:
 
-```yaml
-publish:
-  normalized-documents:
-    kind: object
-    provider: filesystem
-    binding: local-files
-    location: { root: ./out/normalized }
+```tpl
+bind NormalizeDocumentService = java com.example.documents.NormalizeDocumentService
 
-types:
-  SourceDocument:
-    fields: [[content, payload_ref]]
-    mappings:
-      file:
-        type: java.nio.file.Path
-        options: { maxBytes: 10485760 }
-  NormalizedDocument:
-    fields: [[content, payload_ref]]
-    mappings:
-      file:
-        type: java.nio.file.Path
-        options:
-          target: normalized-documents
-          maxBytes: 10485760
+publish normalized-documents = object.filesystem (
+  binding = local-files,
+  root    = "./out/normalized"
+)
 
-steps:
-  - name: Normalize document
-    service: com.example.documents.NormalizeDocumentService
-    cardinality: ONE_TO_ONE
-    input: SourceDocument
-    output: NormalizedDocument
+record SourceDocument
+  content: payload_ref
+  mapping file to java java.nio.file.Path (maxBytes = 10485760)
+
+record NormalizedDocument
+  content: payload_ref
+  mapping file to java java.nio.file.Path (
+    target   = normalized-documents,
+    maxBytes = 10485760
+  )
+
+pipeline of NormalizedDocument: main
+  normalize SourceDocument using NormalizeDocumentService as "Normalize document"
 ```
 
 ```java
@@ -420,36 +367,27 @@ without exposing connector or materializer APIs to the service.
 `ONE_TO_MANY` lets one materialized file produce several published objects. Each returned path is
 published independently, so meaningful output filenames make useful default keys:
 
-```yaml
-publish:
-  extracted-documents:
-    kind: object
-    provider: filesystem
-    binding: local-files
-    location: { root: ./out/extracted }
+```tpl
+bind ExtractArchiveService = java com.example.archive.ExtractArchiveService
 
-types:
-  UploadedArchive:
-    fields: [[content, payload_ref]]
-    mappings:
-      file:
-        type: java.nio.file.Path
-        options: { maxBytes: 104857600 }
-  ExtractedDocument:
-    fields: [[content, payload_ref]]
-    mappings:
-      file:
-        type: java.nio.file.Path
-        options:
-          target: extracted-documents
-          maxBytes: 20971520
+publish extracted-documents = object.filesystem (
+  binding = local-files,
+  root    = "./out/extracted"
+)
 
-steps:
-  - name: Extract archive
-    service: com.example.archive.ExtractArchiveService
-    cardinality: ONE_TO_MANY
-    input: UploadedArchive
-    output: ExtractedDocument
+record UploadedArchive
+  content: payload_ref
+  mapping file to java java.nio.file.Path (maxBytes = 104857600)
+
+record ExtractedDocument
+  content: payload_ref
+  mapping file to java java.nio.file.Path (
+    target   = extracted-documents,
+    maxBytes = 20971520
+  )
+
+pipeline of ExtractedDocument*: main
+  extract UploadedArchive using ExtractArchiveService as "Extract archive"
 ```
 
 ```java
@@ -474,41 +412,33 @@ offload blocking file work; a reactive event-loop thread must not perform `Files
 
 Declare the target at top level, then bind terminal pipeline output to it.
 
-```yaml
-publish:
-  csv-payment-output-files:
-    kind: object
-    provider: filesystem
-    binding: local-files
-    location:
-      root: ../input-csv-file-processing-svc/csv
-    naming:
-      keyTemplate: "{groupKey}.out"
-    payload:
-      contentType: text/csv
-    grouping:
-      maxOpenGroups: 1
+```tpl
+bind PaymentOutput = java org.pipelineframework.csv.common.domain.PaymentOutput
+bind CsvPaymentOutputPublishMapper = java org.pipelineframework.csv.common.mapper.CsvPaymentOutputPublishMapper
 
-output:
-  to: csv-payment-output-files
-  consumes:
-    type: org.pipelineframework.csv.common.domain.PaymentOutput
-    typeName: PaymentOutput
-    mapper: org.pipelineframework.csv.common.mapper.CsvPaymentOutputPublishMapper
+publish csv-payment-output-files = object.filesystem (
+  binding     = local-files,
+  root        = "../input-csv-file-processing-svc/csv",
+  keyTemplate = "{groupKey}.out",
+  contentType = "text/csv",
+  grouping    = (maxOpenGroups = 1)
+)
+
+pipeline of PaymentOutput*: main
+  finalize PaymentOutputBranch* terminal
+  to csv-payment-output-files via CsvPaymentOutputPublishMapper
 ```
 
-`output.to` attaches Object Publish to terminal pipeline output. It is not a user-authored step, so the pipeline still ends at the last business transition.
+`to <target>` attaches Object Publish to terminal pipeline output. It is not a user-authored step, so the pipeline still ends at the last business transition.
 
 ### Standard output
 
 Use the same object publish mapping with a `stdio` target to write mapper-rendered payload bytes to standard output:
 
-```yaml
-publish:
-  stdout-output:
-    kind: object
-    provider: stdio
-    location: { endpoint: stdout }
+```tpl
+publish stdout-output = object.stdio (
+  location = (endpoint = "stdout")
+)
 ```
 
 TPF flushes the output session at completion and never closes stdout. Standard output is non-atomic: emitted bytes
@@ -519,34 +449,31 @@ The [Stdio Object Demo](https://github.com/The-Pipeline-Framework/pipelineframew
 is the Unix endpoint reference. CSV
 Payments remains the filesystem object ingest/publish reference, while Search includes the S3 object-ingest mapping.
 
-```yaml
-steps:
-  - name: ProcessApprovedPaymentStatus
-    service: org.pipelineframework.csv.service.ProcessApprovedPaymentStatusService
-    cardinality: ONE_TO_ONE
-    input: ApprovedPaymentStatus
-    # accepts omitted — implicitly accepts ApprovedPaymentStatus
-    output: ApprovedPaymentOutput
+```tpl
+java org.pipelineframework.csv.service
+  bind ProcessApprovedPaymentStatusService
+  bind ProcessUnapprovedPaymentStatusService
+  bind ProcessFinalizePaymentOutputService
 
-  - name: ProcessUnapprovedPaymentStatus
-    service: org.pipelineframework.csv.service.ProcessUnapprovedPaymentStatusService
-    cardinality: ONE_TO_ONE
-    input: UnapprovedPaymentStatus
-    # accepts omitted — implicitly accepts UnapprovedPaymentStatus
-    output: UnapprovedPaymentOutput
+bind PaymentOutputMapper = java org.pipelineframework.csv.common.mapper.PaymentOutputMapper
 
-  - name: Finalize Payment Output
-    service: org.pipelineframework.csv.service.ProcessFinalizePaymentOutputService
-    cardinality: ONE_TO_ONE
-    input: PaymentOutputBranch
-    accepts:
-      - ApprovedPaymentOutput
-      - UnapprovedPaymentOutput
-    output: PaymentOutput
-    # Required here: adapts the final local domain result to the object-output contract.
-    # This is separate from output.consumes.mapper, which renders published object payloads.
-    outboundMapper: org.pipelineframework.csv.common.mapper.PaymentOutputMapper
-    terminal: true
+union PaymentStatus
+  approved:   ApprovedPaymentStatus
+  unapproved: UnapprovedPaymentStatus
+
+union PaymentOutputBranch
+  approved:   ApprovedPaymentOutput
+  unapproved: UnapprovedPaymentOutput
+
+pipeline of PaymentOutput*: main
+  match PaymentStatus* to PaymentOutputBranch*
+    approved of ApprovedPaymentOutput:
+      process ApprovedPaymentStatus using ProcessApprovedPaymentStatusService as "ProcessApprovedPaymentStatus"
+    unapproved of UnapprovedPaymentOutput:
+      process UnapprovedPaymentStatus using ProcessUnapprovedPaymentStatusService as "ProcessUnapprovedPaymentStatus"
+  // Required here: adapts the final local domain result to the object-output contract.
+  // This is separate from 'to <target> via <Mapper>', which renders published object payloads.
+  finalize PaymentOutputBranch* using ProcessFinalizePaymentOutputService (outboundMapper = PaymentOutputMapper) as "Finalize Payment Output" terminal
 ```
 
 The output contract must match the last step output type. For an object output, the terminal step also declares
@@ -655,37 +582,23 @@ libraries own I/O boundary behavior, not pipeline side-effect semantics.
 
 S3 text ingest example:
 
-```yaml
-sources:
-  search-documents:
-    kind: object
-    provider: s3
-    location:
-      bucket: tpf-search-documents
-      prefix: raw/
-    filter:
-      include: ["**/*.txt", "**/*.md", "**/*.html"]
-    payload:
-      mode: text
-      maxBytes: 1048576
-      charset: UTF-8
+```tpl
+source search-documents = object.s3 (
+  bucket  = "tpf-search-documents",
+  prefix  = "raw/",
+  include = ["**/*.txt", "**/*.md", "**/*.html"],
+  payload = (mode = text, maxBytes = 1048576, charset = "UTF-8")
+)
 ```
 
 S3 publish example:
 
-```yaml
-publish:
-  search-results:
-    kind: object
-    provider: s3
-    location:
-      bucket: tpf-search-results
-      prefix: rendered/
-      region: us-east-1
-    naming:
-      keyTemplate: "{groupKey}.json"
-    payload:
-      contentType: application/json
+```tpl
+publish search-results = object.s3 (
+  location    = (bucket = "tpf-search-results", prefix = "rendered/", region = "us-east-1"),
+  keyTemplate = "{groupKey}.json",
+  contentType = "application/json"
+)
 ```
 
 ## Runtime Requirements
