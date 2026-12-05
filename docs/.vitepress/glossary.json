@@ -48,6 +48,7 @@
   "Orchestrator runtime": "The generated runtime surface that admits Pipeline work, invokes Steps, and owns execution status and background lifecycle behaviour.",
   "PayloadReference": "A typed reference to payload content stored out of line instead of carried inline.",
   "Persistence": "Durable storage of business outputs for later APIs, reports, audit, or follow-on processing; it is distinct from execution state.",
+  "Persistence batch": "A non-durable, demand-driven coalescing of persistence side-effect writes into one database transaction within a single execution; it never spans execution records or Await units.",
   "Pipeline": "A strongly typed application flow made from ordered Steps; it is not a CI/CD pipeline or an arbitrary workflow graph.",
   "Pipeline contract": "The declared logical input, output, types, and ordered transformations that define one Pipeline independently of deployment shape.",
   "Pipeline template": "The Pipeline YAML document that declares canonical types, contracts, Steps, composition, and supported semantic boundaries.",
