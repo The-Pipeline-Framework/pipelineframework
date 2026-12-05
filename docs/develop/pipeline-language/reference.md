@@ -181,9 +181,9 @@ pipeline of <OutputType>[*]: <name> [and <ingressPlugin> ...]
 - **Conventional Java service resolution**: when `using` is omitted in a Java-bound pipeline,
   `<verb> <InputType>` resolves automatically against explicit `bind` / `java <package>`
   declarations in deterministic order — covering both historical `Process<Verb><Type>Service`
-  names and concise verb-first names without `Process` or `Service` (e.g.
+  names, `*Step` names, and concise verb-first names without `Process` or `Service` (e.g.
   `ProcessValidateOrderService`, `NormalizeGraphQlResponseService`,
-  `ProcessFinalizePaymentOutputService`, `CreateRecordUnapprovedPaymentOutput`,
+  `PrepareInvoiceAnalysisStep`, `CreateRecordUnapprovedPaymentOutput`,
   `ValidateCitationsService`, or `CreateRecord`).
 - **Inferred mappers**: omit `via <Mapper>` whenever the compiler already generates or infers the
   canonical transport mapper (which is almost always); only pass `via <Mapper>` when overriding a
@@ -273,6 +273,9 @@ Inside a `match` arm:
   declared output.
 - **`to <TargetUnion>`** explicitly declares the output union when arms return heterogeneous types
   that converge into a single downstream union.
+- **Staged convergence**: when a non-final `match` has arms producing distinct live types (for
+  example via `bypass` on a multi-entry union), downstream stages can consume subsets of those live
+  types in order until the flow converges to the pipeline’s declared output.
 
 ## 8. Durable Await Modifier (`await`)
 
@@ -391,6 +394,10 @@ pipeline of PricedOrder: main and persist
   validate RawOrder and cache and persist
   price ValidatedOrder and persist
 ```
+
+Optional plugin parameters `position` (`BEFORE_STEP` / `AFTER_STEP`), `scope` (`STEPS` / `GLOBAL`),
+`order`, and `enabled` promote to top-level aspect metadata; a plugin declaring `targetTypes = [...]`
+without step attachments defaults to `scope: GLOBAL`.
 
 `and <plugin>` on a step attaches an `AFTER_STEP` aspect; `and <plugin>` on the `pipeline of ...`
 header attaches a `BEFORE_STEP` aspect on pipeline ingress. Legacy `before`/`after` step modifiers
