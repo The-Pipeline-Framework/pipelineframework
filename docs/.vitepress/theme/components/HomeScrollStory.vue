@@ -1,0 +1,469 @@
+<!--
+  Copyright (c) 2023-2026 Mariano Barcia
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+
+<script setup>
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+
+const chapters = [
+  {
+    id: 'flow',
+    step: '01',
+    kicker: 'THE FLOW',
+    title: 'Read the whole system in twelve lines',
+    body: 'Every stage is a verb and a typed noun. Reads (query), external side effects (command), and pure business checks stay unmistakably distinct—so retries, recovery, and replay follow semantics instead of guessing.',
+    filename: 'pipeline.tpl · Application Flow',
+    lang: 'tpl',
+    highlightNote: 'One file declares the entire execution graph, checked at compile time.',
+    code: `module demo.video
+app "ProductVideo" via local on compute
+
+pipeline of VideoResult: main
+  ingest   VideoRequest
+  query    ProductDetails  using image-io.fetch@1
+  command  FetchedProduct  using video-io.artwork@1
+  query    PreparedProduct using script-llm.decide@1
+  validate ScriptedProduct
+  command  ScriptedProduct using speech-io.synthesize@1
+  command  VoicedProduct   using video-io.compose@1`
+  },
+  {
+    id: 'types',
+    step: '02',
+    kicker: 'CANONICAL TYPES',
+    title: 'Declare data once, keep exact precision everywhere',
+    body: 'Canonical records and unions compile into thin language bindings (types.ts, types.py, types.php, Java records) plus a versioned lockfile. Exact int64 and decimal values cross languages without floating-point drift.',
+    filename: 'pipeline.tpl · Canonical Records',
+    lang: 'tpl',
+    highlightNote: 'Compiled into types.ts, types.py, types.php, Java records, and pipeline.idl.json.',
+    code: `record ProductDetails
+  jobId:        string
+  title:        string
+  price:        string
+  specs:        list<string>
+  frames:       list<Frame>
+  affiliateUrl: string
+
+record ScriptBeat
+  narration: string
+  caption:   string
+
+record ScriptedProduct
+  prepared: PreparedProduct
+  beats:    list<ScriptBeat>`
+  },
+  {
+    id: 'boundaries',
+    step: '03',
+    kicker: 'HOST AUTHORITY',
+    title: 'Keep models, secrets, and SaaS boundaries outside your core',
+    body: 'LLM prompts, timeouts, MCP catalogues, GraphQL digests, and API credentials are pinned at the Connector boundary. Pure business steps never touch tokens, HTTP clients, or retry loops.',
+    filename: 'pipeline.tpl · Pinned Connectors',
+    lang: 'tpl',
+    highlightNote: 'Credentials resolve behind the host boundary—zero secrets ever enter pipeline values.',
+    code: `connector script-llm = llm.query@1 (
+  protocol     = "ollama",
+  model        = "gemma4:12b-it-qat",
+  apiKeySecret = "llm-api-key",
+  temperature  = 0,
+  maxTokens    = 650,
+  promptPath   = "product",
+  carryFields  = (prepared = "."),
+  systemPrompt = "Write a 3-beat product script..."
+)
+
+connector video-io = polyglot.connector@1 (
+  connection = "media-host",
+  timeoutMs  = 110000
+)`
+  },
+  {
+    id: 'business',
+    step: '04',
+    kicker: 'PLAIN BUSINESS CODE',
+    title: 'Author pure functions in whatever language your team uses',
+    body: 'Unlike workflow SDKs that lock orchestration inside each language with determinism rules and replay pitfalls, TPL owns the flow once. Your business steps stay ordinary, unit-testable functions in TypeScript, Python, PHP, Spring Boot, or Quarkus Java.',
+    hasLanguages: true,
+    highlightNote: 'Real validateShortScript step from MokapotLabs/product-video-genai — zero workflow SDK imports.',
+    variants: {
+      typescript: {
+        label: 'TypeScript',
+        filename: 'node/src/pipeline/validate-short-script.ts',
+        lang: 'ts',
+        code: `import type { ScriptedProduct } from '../../generated/types.ts';
+import { mockScript } from '../adapter/mock-script.ts';
+import { validateBeats } from '../adapter/script-format.ts';
+
+export function validateShortScript(
+  scripted: ScriptedProduct
+): ScriptedProduct {
+  try {
+    const beats = validateBeats(scripted.beats);
+    return { prepared: scripted.prepared, beats };
+  } catch {
+    const beats = mockScript(scripted.prepared.product);
+    return { prepared: scripted.prepared, beats };
+  }
+}`
+      },
+      python: {
+        label: 'Python',
+        filename: 'python/product_video/pipeline/validate_short_script.py',
+        lang: 'py',
+        code: `from generated import types as t
+from ..adapter.mock_script import MockScriptAdapter
+from ..adapter.script_format import validate_beats
+
+class ValidateShortScriptStep:
+    def __call__(
+        self, scripted: t.ScriptedProduct
+    ) -> t.ScriptedProduct:
+        try:
+            beats = validate_beats(scripted.beats)
+        except RuntimeError:
+            beats = MockScriptAdapter().generate(
+                scripted.prepared.product
+            )
+        return t.ScriptedProduct(
+            prepared=scripted.prepared,
+            beats=tuple(beats),
+        )`
+      },
+      php: {
+        label: 'PHP 8.2+',
+        filename: 'php/src/Pipeline/ValidateShortScriptStep.php',
+        lang: 'php',
+        code: `<?php
+declare(strict_types=1);
+
+namespace ProductVideo\\Pipeline;
+
+use ProductVideo\\Adapter\\{MockScriptAdapter, ScriptFormat};
+use Tpf\\ProductVideo\\ScriptedProduct;
+
+final class ValidateShortScriptStep
+{
+    public function __invoke(
+        ScriptedProduct $input
+    ): ScriptedProduct {
+        try {
+            $beats = ScriptFormat::validateBeats($input->beats);
+        } catch (\\RuntimeException) {
+            $beats = (new MockScriptAdapter())
+                ->generate($input->prepared->product);
+        }
+        return new ScriptedProduct(
+            prepared: $input->prepared,
+            beats: $beats,
+        );
+    }
+}`
+      },
+      spring: {
+        label: 'Spring Boot',
+        filename: 'spring/src/main/java/demo/video/ProductFunctions.java',
+        lang: 'java',
+        code: `@Service
+public class ProductFunctions {
+
+    @TpfFunction(stepId = "validate-short-script")
+    public ScriptedProduct validateScript(
+        ScriptedProduct script
+    ) {
+        try {
+            var beats = validateBeats(script.beats());
+            return new ScriptedProduct(script.prepared(), beats);
+        } catch (IllegalArgumentException invalid) {
+            var fallback = mock(script.prepared().product());
+            return new ScriptedProduct(script.prepared(), fallback);
+        }
+    }
+}`
+      }
+    }
+  }
+]
+
+const activeIndex = ref(0)
+const selectedLang = ref('typescript')
+const copied = ref(false)
+const stepRefs = ref([])
+let observer = null
+let copyTimer = null
+
+const activeChapter = computed(() => chapters[activeIndex.value] ?? chapters[0])
+
+const activeView = computed(() => {
+  const ch = activeChapter.value
+  if (ch.hasLanguages) {
+    const v = ch.variants[selectedLang.value] ?? ch.variants.typescript
+    return {
+      filename: v.filename,
+      lang: v.lang,
+      code: v.code,
+      note: ch.highlightNote
+    }
+  }
+  return {
+    filename: ch.filename,
+    lang: ch.lang,
+    code: ch.code,
+    note: ch.highlightNote
+  }
+})
+
+const TPL_KEYWORDS = new Set([
+  'module', 'app', 'connector', 'record', 'union', 'pipeline', 'of',
+  'query', 'command', 'await', 'using', 'via', 'on', 'use', 'block', 'match', 'parallel', 'join'
+])
+
+const CODE_KEYWORDS = new Set([
+  'import', 'type', 'from', 'export', 'function', 'try', 'catch', 'return',
+  'class', 'def', 'public', 'final', 'new', 'namespace', 'use', 'declare'
+])
+
+const PRIMITIVES = new Set([
+  'string', 'uuid', 'decimal', 'int64', 'int32', 'bool', 'list', 'local', 'compute', 'rest', 'grpc'
+])
+
+function tokenizeLine(line, lang) {
+  const trimmed = line.trimStart()
+  if (trimmed.startsWith('//') || trimmed.startsWith('#')) {
+    return [{ text: line, cls: 'tok-cmt' }]
+  }
+  const keywords = lang === 'tpl' ? TPL_KEYWORDS : CODE_KEYWORDS
+  const pattern = /("[^"]*"|'[^']*'|@[A-Za-z0-9_]+|\b[A-Za-z_][A-Za-z0-9_-]*\b|\b\d+(?:\.\d+)?\b|[=:*->]+)/g
+  const tokens = []
+  let last = 0
+  for (const match of line.matchAll(pattern)) {
+    const start = match.index ?? 0
+    if (start > last) {
+      tokens.push({ text: line.slice(last, start), cls: '' })
+    }
+    const word = match[0]
+    let cls = ''
+    if (word.startsWith('"') || word.startsWith("'")) cls = 'tok-str'
+    else if (word.startsWith('@')) cls = 'tok-ver'
+    else if (keywords.has(word)) cls = 'tok-kw'
+    else if (PRIMITIVES.has(word)) cls = 'tok-prim'
+    else if (/^[A-Z][A-Za-z0-9_]*$/.test(word)) cls = 'tok-type'
+    else if (/^\d/.test(word)) cls = 'tok-num'
+    else if (/^[=:*->]+$/.test(word)) cls = 'tok-op'
+    tokens.push({ text: word, cls })
+    last = start + word.length
+  }
+  if (last < line.length) {
+    tokens.push({ text: line.slice(last), cls: '' })
+  }
+  return tokens
+}
+
+const highlightedLines = computed(() =>
+  activeView.value.code.split('\n').map((line) => tokenizeLine(line, activeView.value.lang))
+)
+
+function linesForChapter(ch) {
+  const src = ch.hasLanguages
+    ? (ch.variants[selectedLang.value] ?? ch.variants.typescript)
+    : ch
+  return src.code.split('\n').map((line) => tokenizeLine(line, src.lang))
+}
+
+function selectChapter(index) {
+  activeIndex.value = index
+  copied.value = false
+}
+
+async function copyCode() {
+  if (typeof navigator === 'undefined' || !navigator.clipboard) return
+  try {
+    await navigator.clipboard.writeText(activeView.value.code)
+    copied.value = true
+    clearTimeout(copyTimer)
+    copyTimer = window.setTimeout(() => {
+      copied.value = false
+    }, 2000)
+  } catch {
+    copied.value = false
+  }
+}
+
+onMounted(() => {
+  if (typeof IntersectionObserver === 'undefined') return
+  observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          const idx = Number(entry.target.dataset.chapterIndex)
+          if (!Number.isNaN(idx)) {
+            activeIndex.value = idx
+            copied.value = false
+          }
+        }
+      }
+    },
+    {
+      rootMargin: '-34% 0px -46% 0px',
+      threshold: 0
+    }
+  )
+  stepRefs.value.forEach((el) => {
+    if (el) observer.observe(el)
+  })
+})
+
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  clearTimeout(copyTimer)
+})
+</script>
+
+<template>
+  <section class="tpf-band tpf-band--obsidian tpf-story" aria-labelledby="tpf-story-heading">
+    <div class="tpf-band__inner">
+      <header class="tpf-story__intro tpf-reveal">
+        <p class="tpf-eyebrow tpf-eyebrow--dark">THE PIPELINE LANGUAGE (.tpl)</p>
+        <h2 id="tpf-story-heading" class="tpf-display-h2 tpf-display-h2--dark">
+          One architecture language.<br />Every runtime language.
+        </h2>
+        <p class="tpf-lead tpf-lead--dark">
+          Unlike workflow SDKs such as Temporal—where orchestration is embedded in each language with
+          language-specific determinism rules—TPF separates flow from code. Walk through one real
+          application (<strong>ProductVideo</strong>) to see all four layers in place.
+        </p>
+      </header>
+
+      <div class="tpf-story__grid">
+        <!-- Left Scrolling Narrative Chapters -->
+        <div class="tpf-story__steps">
+          <article
+            v-for="(ch, idx) in chapters"
+            :key="ch.id"
+            :ref="(el) => { if (el) stepRefs[idx] = el }"
+            :data-chapter-index="idx"
+            class="tpf-story__step"
+            :class="{ 'is-active': activeIndex === idx }"
+          >
+            <button
+              type="button"
+              class="tpf-story__step-trigger"
+              :aria-current="activeIndex === idx ? 'step' : undefined"
+              @click="selectChapter(idx)"
+            >
+              <span class="tpf-story__step-meta">
+                <span class="tpf-story__step-num">{{ ch.step }}</span>
+                <span class="tpf-story__step-kicker">{{ ch.kicker }}</span>
+              </span>
+              <h3 class="tpf-story__step-title">{{ ch.title }}</h3>
+              <p class="tpf-story__step-body">{{ ch.body }}</p>
+            </button>
+
+            <!-- Inline Mobile Code Block (shown below 960px where sticky stage hides) -->
+            <div class="tpf-story__mobile-code">
+              <div v-if="ch.hasLanguages" class="tpf-story__lang-row" role="group" aria-label="Business logic language">
+                <button
+                  v-for="(variant, key) in ch.variants"
+                  :key="key"
+                  type="button"
+                  class="tpf-lang-pill"
+                  :aria-pressed="selectedLang === key ? 'true' : 'false'"
+                  @click="selectedLang = key"
+                >
+                  {{ variant.label }}
+                </button>
+              </div>
+              <pre class="tpf-stage__pre"><code><span
+                v-for="(tokens, lIdx) in linesForChapter(ch)"
+                :key="lIdx"
+                class="tpf-code-line"
+              ><span class="tpf-line-no" aria-hidden="true">{{ lIdx + 1 }}</span><span class="tpf-line-content"><template v-for="(tok, tIdx) in tokens" :key="tIdx"><span v-if="tok.cls" :class="tok.cls">{{ tok.text }}</span><template v-else>{{ tok.text }}</template></template></span></span></code></pre>
+            </div>
+          </article>
+        </div>
+
+        <!-- Right Sticky Editorial Code Stage (Desktop >= 960px) -->
+        <div class="tpf-story__sticky-col">
+          <div class="tpf-stage">
+            <div class="tpf-stage__top">
+              <div class="tpf-stage__progress" aria-label="Walkthrough chapters">
+                <button
+                  v-for="(ch, idx) in chapters"
+                  :key="ch.id"
+                  type="button"
+                  class="tpf-stage__dot"
+                  :class="{ 'is-active': activeIndex === idx }"
+                  :aria-label="`Jump to step ${ch.step}: ${ch.kicker}`"
+                  @click="selectChapter(idx)"
+                >
+                  {{ ch.step }}
+                </button>
+              </div>
+              <button type="button" class="tpf-copy-btn" @click="copyCode">
+                {{ copied ? 'Copied' : 'Copy' }}
+              </button>
+            </div>
+
+            <div class="tpf-stage__filebar">
+              <span class="tpf-stage__filename">{{ activeView.filename }}</span>
+              <div
+                v-if="activeChapter.hasLanguages"
+                class="tpf-story__lang-row"
+                role="group"
+                aria-label="Business logic language"
+              >
+                <button
+                  v-for="(variant, key) in activeChapter.variants"
+                  :key="key"
+                  type="button"
+                  class="tpf-lang-pill"
+                  :aria-pressed="selectedLang === key ? 'true' : 'false'"
+                  @click="selectedLang = key"
+                >
+                  {{ variant.label }}
+                </button>
+              </div>
+            </div>
+
+            <div :key="`${activeChapter.id}-${selectedLang}`" class="tpf-stage__code-wrap">
+              <pre class="tpf-stage__pre"><code><span
+                v-for="(tokens, lIdx) in highlightedLines"
+                :key="lIdx"
+                class="tpf-code-line"
+              ><span class="tpf-line-no" aria-hidden="true">{{ lIdx + 1 }}</span><span class="tpf-line-content"><template v-for="(tok, tIdx) in tokens" :key="tIdx"><span v-if="tok.cls" :class="tok.cls">{{ tok.text }}</span><template v-else>{{ tok.text }}</template></template></span></span></code></pre>
+            </div>
+
+            <div class="tpf-stage__footer">
+              <span>{{ activeView.note }}</span>
+              <a
+                href="https://github.com/MokapotLabs/product-video-genai/blob/main/pipeline.tpl"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Full repo ↗
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tpf-story__links">
+        <a href="/develop/pipeline-language/">Read the TPL Guide →</a>
+        <a href="/develop/pipeline-language/expressions-and-parallel">Inline Expressions &amp; Parallel Fork-Join →</a>
+        <a href="/develop/pipeline-language/migrating-from-yaml">Migrating from <code>pipeline.yaml</code> →</a>
+      </div>
+    </div>
+    <span class="visually-hidden" aria-live="polite">{{ copied ? 'Code copied to clipboard.' : '' }}</span>
+  </section>
+</template>

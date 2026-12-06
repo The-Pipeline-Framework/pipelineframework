@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023-2025 Mariano Barcia
+ * Copyright (c) 2023-2026 Mariano Barcia
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,7 +16,6 @@
 
 // .vitepress/theme/index.js
 import DefaultTheme from 'vitepress/theme'
-import GlossaryTooltip from 'vitepress-plugin-glossary/vue'
 import {h} from 'vue'
 import './custom.css'
 import './mermaid.css'
@@ -25,10 +24,17 @@ import './coffee-machine.css'
 import Callout from './components/Callout.vue'
 import FeaturedArticles from './components/FeaturedArticles.vue'
 import HeroSection from './components/HeroSection.vue'
+import HomeBlueprintExplorer from './components/HomeBlueprintExplorer.vue'
+import HomeHeroCodeCard from './components/HomeHeroCodeCard.vue'
+import HomeQuickstartTabs from './components/HomeQuickstartTabs.vue'
 import HomeReplayVideo from './components/HomeReplayVideo.vue'
+import HomeScrollStory from './components/HomeScrollStory.vue'
 import VersionBadge from './components/VersionBadge.vue'
 import LatestReleases from './components/LatestReleases.vue'
 import MermaidDiagramEnhancer from './components/MermaidDiagramEnhancer.vue'
+import SiteFooter from './components/SiteFooter.vue'
+import TpfGlossaryTooltip from './components/TpfGlossaryTooltip.vue'
+import TpfMermaid from './components/TpfMermaid.vue'
 import GlossaryIndex from './components/GlossaryIndex.vue'
 import SidebarAccordion from './components/SidebarAccordion.vue'
 import CoffeeFaqFooter from './components/coffee-machine/CoffeeFaqFooter.vue'
@@ -73,26 +79,39 @@ export default {
   Layout() {
     return h('div', [
       h(DefaultTheme.Layout, null, {
+        'home-hero-info-before': () =>
+          h('div', { class: 'tpf-hero-eyebrow' }, [
+            h('span', { class: 'tpf-hero-eyebrow__badge' }, 'Open Source · Apache-2.0'),
+            h('span', { class: 'tpf-hero-eyebrow__sep', 'aria-hidden': 'true' }, '·'),
+            h('span', { class: 'tpf-hero-eyebrow__text' }, 'Durable Pipelines & AI Applications')
+          ]),
+        'home-hero-image': () => h(HomeHeroCodeCard),
         'doc-before': () => h(VersionBadge),
-        'doc-after': () => h(CoffeeFaqFooter)
+        'doc-after': () => h(CoffeeFaqFooter),
+        'layout-bottom': () => h(SiteFooter)
       }),
       h(SidebarAccordion),
       h(MermaidDiagramEnhancer)
     ])
   },
   enhanceApp({ app }) {
-    // Register custom components
     app.component('Callout', Callout)
     app.component('FeaturedArticles', FeaturedArticles)
     app.component('HeroSection', HeroSection)
+    app.component('HomeBlueprintExplorer', HomeBlueprintExplorer)
+    app.component('HomeHeroCodeCard', HomeHeroCodeCard)
+    app.component('HomeQuickstartTabs', HomeQuickstartTabs)
     app.component('HomeReplayVideo', HomeReplayVideo)
+    app.component('HomeScrollStory', HomeScrollStory)
     app.component('LatestReleases', LatestReleases)
+    app.component('SiteFooter', SiteFooter)
+    app.component('TpfMermaid', TpfMermaid)
     app.component('CoffeeMachineLanding', CoffeeMachineLanding)
     app.component('CoffeeMisconceptions', CoffeeMisconceptions)
     app.component('CoffeePersonas', CoffeePersonas)
     app.component('CoffeeQuotes', CoffeeQuotes)
     app.component('CoffeeSearch', CoffeeSearch)
-    app.component('GlossaryTooltip', GlossaryTooltip)
+    app.component('GlossaryTooltip', TpfGlossaryTooltip)
     app.component('GlossaryIndex', GlossaryIndex)
     installReplayViewerHardNavigation()
   }

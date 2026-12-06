@@ -75,3 +75,17 @@ test('desktop documentation pages remove the hidden-sidebar content cap', () => 
   assert.match(customStyles, /\.VPDoc\.has-sidebar > \.container > \.content,[^{}]*\{[^}]*max-width: none !important/)
   assert.match(customStyles, /\.VPDoc\.has-sidebar\.has-aside \.content-container/)
 })
+
+test('dark mode primary brand buttons preserve WCAG contrast and mobile code blocks stay aligned', () => {
+  assert.match(customStyles, /\.dark:root\s*\{[\s\S]*?--vp-button-brand-bg:\s*#2563eb/)
+  assert.match(customStyles, /\.dark:root\s*\{[\s\S]*?--vp-button-brand-text:\s*#ffffff/)
+  assert.match(customStyles, /\.vp-doc div\[class\*='language-'\]\s*\{[\s\S]*?margin-inline:\s*0 !important/)
+})
+
+test('site emits canonical, Open Graph image, Twitter card, and hydration-safe Mermaid markup', () => {
+  assert.match(config, /property:\s*'og:image'/)
+  assert.match(config, /name:\s*'twitter:card',\s*content:\s*'summary_large_image'/)
+  assert.match(config, /rel:\s*'canonical'/)
+  assert.match(config, /<ClientOnly><TpfMermaid graph=/)
+  assert.doesNotMatch(config, /A framework for building reactive pipeline processing systems/)
+})

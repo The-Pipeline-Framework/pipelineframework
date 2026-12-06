@@ -202,7 +202,9 @@ watch(
 )
 </script>
 
-<template></template>
+<template>
+  <span class="tpf-sidebar-accordion-anchor" hidden aria-hidden="true"></span>
+</template>
 
 <style>
 .VPNavBarMenuGroup .VPMenuGroup.tpf-nav-accordion > .title {
