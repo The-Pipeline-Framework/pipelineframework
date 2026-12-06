@@ -6,6 +6,7 @@ import {spawn} from 'node:child_process';
 import {parseArgs} from 'node:util';
 import {readJson, validateComponentsConfig} from './lib/contracts.mjs';
 import {candidateBuildArguments, candidateFromOutput, expectedCandidateVersion, orderedMavenTargets, pinDependencyProperties} from './lib/compatibility-bootstrap.mjs';
+import {checkoutCompatibilitySource, checkoutPinForTarget} from './lib/git-checkout.mjs';
 
 const {values} = parseArgs({
   options: {
@@ -117,60 +118,33 @@ resolvedSet.candidates.sort((left, right) => left.component.localeCompare(right.
 await writeFile(values.output, `${JSON.stringify(resolvedSet, null, 2)}\n`);
 
 function candidateRecord(target, candidateVersion, manifestDigest) {
+  const checkout = checkoutPinForTarget(target);
   return {
     component: target.component,
     repository: target.repository,
     sha: target.sourceSha,
     candidateVersion,
     manifestDigest,
-    suiteHints: []
+    suiteHints: [],
+    ...(checkout === null ? {} : {checkout})
   };
 }
 
 async function checkout(target) {
-  const destination = join(values.sources, target.component);
-  await mkdir(destination, {recursive: true});
-  await run('git', ['init', '--quiet', destination]);
-  await run('git', ['-C', destination, 'remote', 'add', 'origin', `https://github.com/${target.repository}.git`]);
-  await run('git', ['-C', destination, '-c', 'protocol.version=2', 'fetch', '--quiet', '--no-tags', 'origin', target.baseRef]);
-  if (target.merged) {
-    if (!(await containsCommit(destination, target.testedSha))) throw new Error(`merged commit for ${target.component} is not on ${target.baseRef}`);
-    await run('git', ['-C', destination, 'checkout', '--quiet', '--detach', target.testedSha]);
-  } else {
-    if (!(await containsCommit(destination, target.baseSha))) throw new Error(`base commit for ${target.component} is not on ${target.baseRef}`);
-    await run('git', ['-C', destination, '-c', 'protocol.version=2', 'fetch', '--quiet', '--no-tags', 'origin', `refs/pull/${target.pullRequestNumber}/head`]);
-    const fetchedHead = (await capture('git', ['-C', destination, 'rev-parse', 'FETCH_HEAD'])).trim();
-    if (fetchedHead !== target.sourceSha) throw new Error(`PR head for ${target.component} moved after resolution`);
-    await run('git', ['-C', destination, 'checkout', '--quiet', '--detach', target.baseSha]);
-    await run('git', ['-C', destination, '-c', 'user.name=TPF System Tests', '-c', 'user.email=system-tests@pipelineframework.org', 'merge', '--quiet', '--no-ff', '--no-commit', target.sourceSha]);
-    const tree = (await capture('git', ['-C', destination, 'write-tree'])).trim();
-    const testedSha = (await capture('git', ['-C', destination, 'commit-tree', tree, '-p', target.baseSha, '-p', target.sourceSha], {
-      env: {
-        ...process.env,
-        GIT_AUTHOR_NAME: 'TPF System Tests',
-        GIT_AUTHOR_EMAIL: 'system-tests@pipelineframework.org',
-        GIT_AUTHOR_DATE: '2000-01-01T00:00:00Z',
-        GIT_COMMITTER_NAME: 'TPF System Tests',
-        GIT_COMMITTER_EMAIL: 'system-tests@pipelineframework.org',
-        GIT_COMMITTER_DATE: '2000-01-01T00:00:00Z'
-      },
-      input: `TPF compatibility merge: ${target.component}\n`
-    })).trim();
-    await run('git', ['-C', destination, 'reset', '--quiet', '--hard', testedSha]);
-    target.testedSha = testedSha;
-  }
-  const actual = (await capture('git', ['-C', destination, 'rev-parse', 'HEAD'])).trim();
-  if (actual !== target.testedSha) throw new Error(`checkout for ${target.component} resolved ${actual}`);
+  const actual = await checkoutCompatibilitySource({
+    destination: join(values.sources, target.component),
+    remoteUrl: `https://github.com/${target.repository}.git`,
+    component: target.component,
+    sourceSha: target.sourceSha,
+    baseRef: target.baseRef,
+    baseSha: target.baseSha,
+    pullRequestNumber: target.pullRequestNumber,
+    merged: target.merged,
+    expectedTestedSha: target.merged ? target.testedSha : undefined,
+    strictPrHead: true
+  });
+  target.testedSha = actual;
   return actual;
-}
-
-async function containsCommit(destination, sha) {
-  try {
-    await capture('git', ['-C', destination, 'merge-base', '--is-ancestor', sha, 'FETCH_HEAD']);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 async function writeManifest(target, candidateVersion, versionArguments) {
@@ -223,22 +197,6 @@ function run(command, arguments_, options = {}) {
     child.once('error', reject);
     child.once('exit', (code, signal) => {
       if (code === 0) resolvePromise();
-      else reject(new Error(`${command} failed with ${signal === null ? `exit code ${code}` : `signal ${signal}`}`));
-    });
-  });
-}
-
-function capture(command, arguments_, options = {}) {
-  return new Promise((resolvePromise, reject) => {
-    const child = spawn(command, arguments_, {...options, stdio: ['pipe', 'pipe', 'inherit'], shell: false});
-    let output = '';
-    if (options.input === undefined) child.stdin.end();
-    else child.stdin.end(options.input);
-    child.stdout.setEncoding('utf8');
-    child.stdout.on('data', (chunk) => { output += chunk; });
-    child.once('error', reject);
-    child.once('exit', (code, signal) => {
-      if (code === 0) resolvePromise(output);
       else reject(new Error(`${command} failed with ${signal === null ? `exit code ${code}` : `signal ${signal}`}`));
     });
   });
