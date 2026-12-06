@@ -3,6 +3,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { parseArgs } from 'node:util';
+import { checkoutCompatibilitySource, validateCheckoutPin } from './lib/git-checkout.mjs';
 
 const {values} = parseArgs({
   options: {
@@ -23,19 +24,40 @@ for (const suite of shard.suites) {
   if (!/^[A-Za-z0-9._-]+$/.test(suite.owner)) throw new Error(`invalid suite owner ${suite.owner}`);
   if (!/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(suite.repository)) throw new Error(`invalid repository ${suite.repository}`);
   if (!/^[0-9a-f]{40}$/.test(suite.sha)) throw new Error(`invalid source SHA for ${suite.owner}`);
+  const checkout = validateCheckoutPin(suite.checkout, `checkout for ${suite.owner}`);
   const existing = owners.get(suite.owner);
-  if (existing !== undefined && (existing.repository !== suite.repository || existing.sha !== suite.sha)) {
+  if (existing !== undefined && (
+    existing.repository !== suite.repository
+    || existing.sha !== suite.sha
+    || JSON.stringify(existing.checkout) !== JSON.stringify(checkout)
+  )) {
     throw new Error(`shard contains conflicting pins for ${suite.owner}`);
   }
-  owners.set(suite.owner, {repository: suite.repository, sha: suite.sha});
+  owners.set(suite.owner, {repository: suite.repository, sha: suite.sha, checkout});
 }
 
 await mkdir(values.output, {recursive: true});
 for (const [owner, pin] of [...owners.entries()].sort(([left], [right]) => left.localeCompare(right))) {
   const destination = join(values.output, owner);
+  const remoteUrl = `https://github.com/${pin.repository}.git`;
+  if (pin.checkout !== null) {
+    await checkoutCompatibilitySource({
+      destination,
+      remoteUrl,
+      component: owner,
+      sourceSha: pin.sha,
+      baseRef: pin.checkout.baseRef,
+      baseSha: pin.checkout.mode === 'merge' ? pin.checkout.baseSha : undefined,
+      pullRequestNumber: pin.checkout.mode === 'merge' ? pin.checkout.pullRequestNumber : undefined,
+      merged: pin.checkout.mode === 'commit',
+      expectedTestedSha: pin.checkout.testedSha,
+      strictPrHead: false
+    });
+    continue;
+  }
   await mkdir(destination, {recursive: true});
   await run('git', ['init', '--quiet', destination]);
-  await run('git', ['-C', destination, 'remote', 'add', 'origin', `https://github.com/${pin.repository}.git`]);
+  await run('git', ['-C', destination, 'remote', 'add', 'origin', remoteUrl]);
   await run('git', ['-C', destination, '-c', 'protocol.version=2', 'fetch', '--quiet', '--depth=1', 'origin', pin.sha]);
   await run('git', ['-C', destination, 'checkout', '--quiet', '--detach', 'FETCH_HEAD']);
   const actual = (await capture('git', ['-C', destination, 'rev-parse', 'HEAD'])).trim();

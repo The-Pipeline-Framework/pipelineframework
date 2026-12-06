@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { validateCheckoutPin } from './git-checkout.mjs';
 
 const SHA_PATTERN = /^[0-9a-f]{40}$/;
 const SHA256_PATTERN = /^[0-9a-f]{64}$/;
@@ -580,7 +581,21 @@ export function suiteMatrix(selectedSuites, policy, resolvedSet, config) {
     }
     const component = config.components[suite.owner];
     const pin = component.kind === 'maven' ? resolvedSet.components[suite.owner] : resolvedSet.testHarnesses[suite.owner];
-    return {suite: name, owner: suite.owner, repository: component.repository, sha: pin.sha, manifest: component.suiteManifest, entrypoint: suite.entrypoint, tier: suite.tier, versionProperties: component.consumerVersionProperties};
+    const candidate = Array.isArray(resolvedSet.candidates)
+      ? resolvedSet.candidates.find((value) => value.component === suite.owner && value.sha === pin.sha && value.checkout !== undefined && value.checkout !== null)
+      : undefined;
+    const checkout = candidate === undefined ? null : validateCheckoutPin(candidate.checkout, `candidate ${suite.owner} checkout`);
+    return {
+      suite: name,
+      owner: suite.owner,
+      repository: component.repository,
+      sha: pin.sha,
+      ...(checkout === null ? {} : {checkout}),
+      manifest: component.suiteManifest,
+      entrypoint: suite.entrypoint,
+      tier: suite.tier,
+      versionProperties: component.consumerVersionProperties
+    };
   });
 }
 
