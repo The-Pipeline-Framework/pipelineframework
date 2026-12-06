@@ -6,6 +6,8 @@ import {augmentCompatibilityTargets, candidateBuildArguments, candidateFromOutpu
 const config = JSON.parse(await readFile(new URL('../components.yml', import.meta.url), 'utf8'));
 const workflow = await readFile(new URL('../../.github/workflows/system-test-compatibility-set.yml', import.meta.url), 'utf8');
 const bootstrap = await readFile(new URL('../scripts/bootstrap-compatibility-set.mjs', import.meta.url), 'utf8');
+const preparer = await readFile(new URL('../scripts/prepare-shard-sources.mjs', import.meta.url), 'utf8');
+const gitCheckout = await readFile(new URL('../scripts/lib/git-checkout.mjs', import.meta.url), 'utf8');
 const sha = 'abcdef1234567890abcdef1234567890abcdef12';
 const target = (component, pullRequestNumber) => ({component, pullRequestNumber, sourceSha: sha, baseSha: sha, baseRef: 'main', merged: false});
 const currentHead = (value) => ({baseRef: 'main', sha: value});
@@ -177,7 +179,9 @@ test('compatibility targets are merged locally from the exact current base and P
   assert.match(workflow, /repos\/\$repository\/commits\/\$base_ref/);
   assert.match(workflow, /baseRef: \$baseRef/);
   assert.doesNotMatch(workflow, /\.mergeable/);
-  assert.match(bootstrap, /refs\/pull\/\$\{target\.pullRequestNumber\}\/head/);
-  assert.match(bootstrap, /'commit-tree', tree, '-p', target\.baseSha, '-p', target\.sourceSha/);
-  assert.match(bootstrap, /GIT_COMMITTER_DATE: '2000-01-01T00:00:00Z'/);
+  assert.match(bootstrap, /checkoutCompatibilitySource/);
+  assert.match(preparer, /checkoutCompatibilitySource/);
+  assert.match(gitCheckout, /refs\/pull\/\$\{pullRequestNumber\}\/head/);
+  assert.match(gitCheckout, /'commit-tree', tree, '-p', baseSha, '-p', sourceSha/);
+  assert.match(gitCheckout, /GIT_COMMITTER_DATE: '2000-01-01T00:00:00Z'/);
 });
