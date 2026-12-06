@@ -72,8 +72,41 @@ flowchart TD
 Key invariants of this model:
 
 - **Durability before emission:** No item in a batch is emitted to the next step until its database transaction commit is confirmed. If the process crashes before the database commits the transaction, the database rolls back and none of those items have moved downstream. If the process crashes while a commit request is already in flight or after commit is confirmed but before downstream emission, the database may still have committed the rows without downstream acknowledgement, so recovery can re-encounter already-committed rows; pair batched persistence with an idempotent `persistence.duplicate-key` policy (`ignore` or `upsert`).
-- **Exact conflict and rejection isolation:** On a duplicate key under `persistence.duplicate-key=upsert`, the batch retries once via `persistOrUpdateBatch`. On `ignore`, `fail`, or any non-transient constraint failure, only the failing chunk falls back to per-item persistence so valid sibling rows still commit while duplicates or poison items follow the exact per-item policy.
+- **Exact conflict and rejection isolation:** On a duplicate key under `persistence.duplicate-key=upsert`, the batch retries once via `persistOrUpdateBatch`. On `ignore`, only the failing chunk falls back to per-item persistence so valid sibling rows still commit while duplicates are skipped. On `fail` (or any non-duplicate constraint failure), per-item fallback commits rows before the first failing item and then terminates the stream at that item without writing later rows.
 - **Zero change to managed Panache behaviour:** `ReactivePanachePersistenceProvider.supportsBatch()` returns `false`, so managed JPA entity graphs remain strictly single-item.
+
+### Rollbacks, conflicts, and race conditions
+
+A natural question when moving from one-transaction-per-row to batched writes is: *if `r1` and `r2` share a batch transaction and `r2` fails, doesn't rolling back the batch lose `r1`?*
+
+No — rollback of the batch attempt is followed immediately by scoped recovery before anything is emitted downstream:
+
+1. **Batch rollback without premature emission:** When `insertMultiple([r1, r2, r3])` fails on `r2` (for example due to a duplicate key from a concurrent pod or a constraint violation), PostgreSQL rolls back the entire transaction. None of `[r1, r2, r3]` has been committed or emitted downstream.
+2. **Automatic chunk isolation (`PersistenceService`):**
+   - **Duplicate key + `persistence.duplicate-key=upsert`:** Retries the rolled-back chunk once via `persistOrUpdateBatch([r1, r2, r3])`. If that fails non-transiently (for instance, a non-duplicate constraint error or two items in the same batch sharing the same primary key under PostgreSQL `ON CONFLICT DO UPDATE`), it falls back to per-item sequential execution below.
+   - **Duplicate key (`ignore` / `fail`) or non-transient constraint error:** Replays only the failing chunk sequentially, one transaction per item:
+     - `r1` commits in its own transaction.
+     - Under `ignore`, duplicate `r2` is ignored and `r3` commits in its own transaction, emitting `[r1, r2, r3]`.
+     - Under `fail` (or any non-duplicate constraint error), `r2` fails with `NonRetryableException`, and `DemandDrivenBatchOperator` emits the already-committed `r1` downstream *before* terminating the stream with `r2`'s error (`r3` is never inserted).
+   - **Transient database error (connection reset, deadlock, serialisation timeout):** The chunk retries under the step's configured retry policy. Deadlocks and pre-commit failures roll back cleanly, whereas a connection reset *after* commit (before confirmation reaches the client) leaves the outcome uncertain — the database may have committed the batch without client acknowledgement. Recovery must therefore be idempotent (pair batched persistence with `persistence.duplicate-key=ignore` or `upsert` and deterministic entity IDs).
+
+The resulting database state and downstream stream under `ignore` and `fail` match single-item sequential execution, while colliding chunks pay one rolled-back batch plus per-item fallback rather than slowing down clean chunks.
+
+For **same-key ordering and concurrent races**:
+
+- **Within one intra-execution stream (`Multi`):** When batching is active, `DemandDrivenBatchOperator` executes **one batch in flight at a time in arrival order** — it never overlaps two batches for the same stream. If `r1` and `r2` in the same chunk target the same primary key, rollback + per-item fallback executes `r1` then `r2` strictly in order.
+- **When batching is disabled (`persistence.batch.enabled=false` or `max-size=1`):** Because `StatelessReactivePersistenceProvider` and `VThreadPersistenceProvider` declare `OrderingRequirement.RELAXED`, `pipeline.parallelism=AUTO` and `PARALLEL` execute single-row writes concurrently. If your domain mutates the same primary key in arrival order and you disable batching, set `pipeline.parallelism=SEQUENTIAL` — `persistence.ordering=STRICT_ADVISED` preserves order under `pipeline.parallelism=AUTO` but allows concurrent writes under `PARALLEL`, while `STRICT_REQUIRED` requires `pipeline.parallelism=SEQUENTIAL` and fails under `AUTO` or `PARALLEL`.
+- **Across concurrent pods (`UPSERT`):** Concurrent pods racing on the same key follow last-write-wins semantics; a batch rollback + `upsertMultiple` retry widens the write window for sibling rows by one round-trip, which is equivalent to concurrent single-row upserts unless optimistic locking or domain-level sequencing is used.
+
+### Startup configuration guardrails
+
+`PersistenceConfigurationGuard` validates persistence configuration eagerly at Quarkus startup so configuration mistakes fail fast or surface immediately in boot logs:
+
+- **Fail-fast at boot (`IllegalStateException`):** unknown `persistence.duplicate-key` values (must be `fail`, `ignore`, or `upsert`), `persistence.batch.max-size < 1`, `persistence.vertx-context-timeout-seconds < 1`, unknown `persistence.ordering` values, or an unresolvable `persistence.provider.class`.
+- **Startup warnings (`WARN`):**
+  - Batching active (`batch.enabled=true`, `batch.max-size > 1`) with `persistence.duplicate-key=fail` — warns that a crash during an in-flight commit or before downstream emission will fail redrive on already-committed rows unless `ignore` or `upsert` is used with deterministic entity IDs.
+  - Batching disabled on a `RELAXED` provider without an explicit `persistence.ordering` override under `pipeline.parallelism=AUTO` or `PARALLEL` (suppressed under `SEQUENTIAL`) — warns that single-row writes may execute concurrently out of arrival order.
+- **Startup info (`INFO`):** `persistence.batch.enabled=true` with `persistence.batch.max-size > 1` paired with a non-batching provider (`ReactivePanachePersistenceProvider`) notes that single-item transactions remain active.
 
 ## Backpressure, Await boundaries, and durable execution
 
