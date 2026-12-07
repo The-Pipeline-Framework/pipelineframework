@@ -9,13 +9,14 @@ hero:
   tagline: "One architecture language (.tpl). Plain business logic in TypeScript, Python, PHP, Spring Boot, or Quarkus."
 ---
 
-<section id="start" class="tpf-band tpf-band--start">
+<HomeScrollStory />
+
+<section id="start" class="tpf-band tpf-band--start" aria-labelledby="tpf-start-heading">
   <div class="tpf-band__inner">
+    <h2 id="tpf-start-heading" class="tpf-display-h2 tpf-start-heading">Get Started</h2>
     <HomeQuickstartTabs agent-command="gh skill install The-Pipeline-Framework/pipelineframework tpf-authoring --allow-hidden-dirs" />
   </div>
 </section>
-
-<HomeScrollStory />
 
 <HomeBlueprintExplorer />
 

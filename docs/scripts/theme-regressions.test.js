@@ -105,6 +105,7 @@ test('homepage interactive tabs connect controls to panels', () => {
   assert.match(quickstartTabs, /id="qs-panel-agent"/)
   assert.match(scrollStory, /Math\.min\(window\.innerHeight \* 0\.33, 290\)/)
   assert.match(scrollStory, /triggerRefs\[idx\]/)
+  assert.match(scrollStory, /window\.scrollTo\(\{[\s\S]*?top:\s*destinationY/)
   assert.doesNotMatch(scrollStory, /rootMargin:\s*'-34% 0px -46% 0px'/)
 })
 

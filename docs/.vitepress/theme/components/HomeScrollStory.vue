@@ -198,6 +198,8 @@ const copied = ref(false)
 const triggerRefs = ref([])
 let rafId = 0
 let copyTimer = null
+let programmaticTargetY = null
+let programmaticTimer = null
 
 const activeChapter = computed(() => chapters[activeIndex.value] ?? chapters[0])
 
@@ -277,10 +279,45 @@ function linesForChapter(ch) {
   return src.code.split('\n').map((line) => tokenizeLine(line, src.lang))
 }
 
+function getFocalY() {
+  return Math.min(window.innerHeight * 0.33, 290)
+}
+
+function clearProgrammaticScroll() {
+  programmaticTargetY = null
+  clearTimeout(programmaticTimer)
+  programmaticTimer = null
+}
+
 function selectChapter(index) {
   activeIndex.value = index
   copied.value = false
   clearTimeout(copyTimer)
+
+  if (typeof window === 'undefined') return
+  const target = triggerRefs.value[index]
+  if (!target) return
+
+  const rect = target.getBoundingClientRect()
+  const maxScrollY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+  const targetCenterY = window.scrollY + rect.top + rect.height * 0.5
+  const destinationY = Math.min(maxScrollY, Math.max(0, Math.round(targetCenterY - getFocalY())))
+
+  clearProgrammaticScroll()
+  if (Math.abs(destinationY - window.scrollY) <= 4) return
+
+  const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+  if (!prefersReducedMotion) {
+    programmaticTargetY = destinationY
+    programmaticTimer = window.setTimeout(() => {
+      clearProgrammaticScroll()
+    }, 700)
+  }
+
+  window.scrollTo({
+    top: destinationY,
+    behavior: prefersReducedMotion ? 'auto' : 'smooth'
+  })
 }
 
 function selectLang(lang) {
@@ -305,13 +342,20 @@ async function copyCode() {
 
 function syncActiveChapterFromScroll() {
   if (typeof window === 'undefined') return
+  if (programmaticTargetY !== null) {
+    if (Math.abs(window.scrollY - programmaticTargetY) <= 4) {
+      clearProgrammaticScroll()
+    } else {
+      return
+    }
+  }
   const triggers = triggerRefs.value
   if (!triggers.length) return
 
   // Keep the focal line fixed relative to the viewport (matching the sticky .tpf-stage
   // upper-middle band) rather than reading stage.getBoundingClientRect(), because stage
   // height varies by chapter and would oscillate when unpinned at the section bottom.
-  const focalY = Math.min(window.innerHeight * 0.33, 290)
+  const focalY = getFocalY()
 
   let bestIdx = 0
   let bestDistance = Number.POSITIVE_INFINITY
@@ -347,15 +391,22 @@ onMounted(() => {
   if (typeof window === 'undefined') return
   syncActiveChapterFromScroll()
   window.addEventListener('scroll', scheduleSync, { passive: true })
+  window.addEventListener('scrollend', clearProgrammaticScroll, { passive: true })
+  window.addEventListener('wheel', clearProgrammaticScroll, { passive: true })
+  window.addEventListener('touchstart', clearProgrammaticScroll, { passive: true })
   window.addEventListener('resize', scheduleSync, { passive: true })
 })
 
 onBeforeUnmount(() => {
   if (typeof window !== 'undefined') {
     window.removeEventListener('scroll', scheduleSync)
+    window.removeEventListener('scrollend', clearProgrammaticScroll)
+    window.removeEventListener('wheel', clearProgrammaticScroll)
+    window.removeEventListener('touchstart', clearProgrammaticScroll)
     window.removeEventListener('resize', scheduleSync)
     if (rafId) window.cancelAnimationFrame(rafId)
   }
+  clearProgrammaticScroll()
   clearTimeout(copyTimer)
 })
 </script>

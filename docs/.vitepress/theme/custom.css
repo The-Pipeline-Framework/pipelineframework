@@ -1395,9 +1395,13 @@ kbd {
 
 .tpf-band--start {
   scroll-margin-top: calc(var(--vp-nav-height) + 16px);
-  padding-block: clamp(1.5rem, 2.8vw, 2.25rem);
-  border-top: 1px solid var(--vp-c-divider);
+  padding-block: clamp(3rem, 5vw, 4.5rem);
+  border-bottom: 1px solid var(--vp-c-divider);
   background: var(--tpf-light-surface);
+}
+
+.tpf-start-heading {
+  margin-bottom: 1.5rem !important;
 }
 
 .dark .tpf-band--start {

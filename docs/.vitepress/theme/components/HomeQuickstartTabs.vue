@@ -25,17 +25,52 @@ const props = defineProps({
 })
 
 const activeTab = ref('agent')
+const activeSkillMethod = ref('npx')
 const activeLang = ref('typescript')
 const copied = ref(false)
 let copyTimer = null
 
 const tabRefs = ref([])
 
+const skillMethods = [
+  { id: 'npx', label: 'npx skills' },
+  { id: 'gh', label: 'GitHub CLI' },
+  { id: 'manual', label: 'SKILL.md / Gems' }
+]
+
 const languages = [
   { id: 'typescript', label: 'TypeScript' },
   { id: 'python', label: 'Python' },
   { id: 'php', label: 'PHP' }
 ]
+
+const SKILL_REPO_URL =
+  'https://github.com/The-Pipeline-Framework/pipelineframework/tree/main/.agents/skills/tpf-authoring'
+
+const agentDisplayText = computed(() => {
+  if (activeSkillMethod.value === 'gh') {
+    return [
+      '# Install via GitHub CLI (gh)',
+      props.agentCommand
+    ].join('\n')
+  }
+  if (activeSkillMethod.value === 'manual') {
+    return [
+      '# Open Agent Skill (SKILL.md) — import into Gemini Gems, Claude/ChatGPT, or .agents/skills/',
+      SKILL_REPO_URL
+    ].join('\n')
+  }
+  return [
+    '# Standard Agent Skills CLI — works across Codex, Claude Code, Gemini CLI, Cursor, and Antigravity',
+    'npx skills add The-Pipeline-Framework/pipelineframework@tpf-authoring'
+  ].join('\n')
+})
+
+const agentCopyText = computed(() => {
+  if (activeSkillMethod.value === 'gh') return props.agentCommand
+  if (activeSkillMethod.value === 'manual') return SKILL_REPO_URL
+  return 'npx skills add The-Pipeline-Framework/pipelineframework@tpf-authoring'
+})
 
 const activeLanguage = computed(
   () => languages.find((lang) => lang.id === activeLang.value) ?? languages[0]
@@ -55,10 +90,16 @@ const cliCommand = computed(() => {
   ].join('\n')
 })
 
-const activeCopyText = computed(() => (activeTab.value === 'cli' ? cliCommand.value : props.agentCommand))
+const activeCopyText = computed(() => (activeTab.value === 'cli' ? cliCommand.value : agentCopyText.value))
 
 function selectTab(id) {
   activeTab.value = id
+  copied.value = false
+  clearTimeout(copyTimer)
+}
+
+function selectSkillMethod(id) {
+  activeSkillMethod.value = id
   copied.value = false
   clearTimeout(copyTimer)
 }
@@ -156,8 +197,23 @@ async function copySnippet() {
         class="tpf-quickstart__panel"
       >
         <div class="tpf-quickstart__panel-inner">
-          <pre class="tpf-code-surface"><code>{{ props.agentCommand }}</code></pre>
+          <div class="tpf-quickstart__toolbar">
+            <div class="tpf-quickstart__lang-group" role="group" aria-label="Agent skill install method">
+              <button
+                v-for="method in skillMethods"
+                :key="method.id"
+                type="button"
+                class="tpf-pill-toggle"
+                :aria-pressed="activeSkillMethod === method.id ? 'true' : 'false'"
+                @click="selectSkillMethod(method.id)"
+              >
+                {{ method.label }}
+              </button>
+            </div>
+          </div>
+          <pre class="tpf-code-surface"><code>{{ agentDisplayText }}</code></pre>
           <div class="tpf-quickstart__links">
+            <a :href="SKILL_REPO_URL" target="_blank" rel="noopener noreferrer">Browse <code>SKILL.md</code> ↗</a>
             <a href="/develop/pipeline-language/">TPL Guide →</a>
             <a href="/develop/examples/">Examples →</a>
           </div>
