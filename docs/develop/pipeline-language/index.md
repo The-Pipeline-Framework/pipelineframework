@@ -108,14 +108,14 @@ java org.pipelineframework.restaurantapproval.common.domain
     declined: RestaurantOrderDeclined
 
 pipeline of TerminalOrderState: main
-  validate PlaceRestaurantOrderRequest
-  create ValidatedRestaurantOrderRequest
+  validate PlaceRestaurantOrderRequest using ProcessValidateOrderRequestService
+  create ValidatedRestaurantOrderRequest using ProcessCreatePendingApprovalService
     await PendingRestaurantApproval (
       timeout     = 30m,
       correlation = interactionId,
       transport   = interaction-api
     )
-  finalize RestaurantDecision
+  finalize RestaurantDecision using ProcessFinalizeRestaurantDecisionService
 ```
 
 Here `create ValidatedRestaurantOrderRequest` suspends durably on an `interaction-api` Await

@@ -1,7 +1,7 @@
 # Publish a Block
 
 A Block artifact contains a schema-1 manifest at `META-INF/pipeline/blocks.json` and one or more
-`.tpl` Pipeline definition resources.
+`.tpl` or `.yaml` Pipeline definition resources.
 
 ```mermaid
 flowchart TB

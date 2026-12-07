@@ -2,7 +2,7 @@
 
 Use this path when a pipeline step can call a regular Java method directly and the method already uses the application contract types.
 
-## YAML Shape
+## TPL Shape
 
 ```tpl
 pipeline of EnrichedPayment: main

@@ -391,7 +391,7 @@ Use that contributed output directly in your Query step:
 
 ```tpl
 pipeline of <tpf.connector.JsonPayload>: read-quickbooks-customer
-  query QuickBooksCustomerSearchRequest using quickbooks/quickbooks.customer.search@1
+  query QuickBooksCustomerSearchRequest using quickbooks.quickbooks.customer.search@1
     as "Read QuickBooks customer data"
 ```
 

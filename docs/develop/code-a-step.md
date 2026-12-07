@@ -103,7 +103,7 @@ java com.example
   record PaymentRecord
     id: uuid
 
-pipeline of PaymentRecord: main
+pipeline of PaymentRecord*: main
   process CsvFile using ProcessCsvService (runOnVirtualThreads = true) as "process csv"
 ```
 

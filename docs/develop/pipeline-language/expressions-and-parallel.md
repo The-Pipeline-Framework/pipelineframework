@@ -191,7 +191,9 @@ record and `answer` is bound to the admitted `ApprovalAnswer` payload.
 ## 2. Structured Parallel Fork-Join (`parallel` / `join`)
 
 When multiple independent lookups or pure computations share one input, express concurrent
-execution declaratively with `parallel` and `join`:
+execution declaratively with `parallel` and `join` (assuming the referenced HTTP operations such
+as `pricing-api.quote@1` and `stock-api.check@1` are imported and pinned per
+[OpenAPI Connector Import](/develop/connectors/openapi-import)):
 
 ```tpl
 module com.acme.enrichment
@@ -236,9 +238,11 @@ pipeline of PricedOrder: main
 - **Explicit join record**: each arm name (`pricing`, `inventory`, `loyalty`) must match a field
   name and type on the target `join` record (`EnrichedOrder`). The compiler verifies every arm
   output type against the join record at build time.
-- **Anonymous local join**: if the join result is consumed immediately by the next step (for
-  example an inline projection) and never escapes as a terminal pipeline output, you may declare
-  arm outputs (`a of QuoteResult: ...`) and join into a compiler-synthesised local record.
+- **Anonymous local join**: if the join result is consumed immediately by the next step in the
+  same local segment (for example an inline projection) and never crosses a remote or durable
+  boundary or escapes as a terminal pipeline output, you may declare arm outputs
+  (`a of QuoteResult: ...`) and join into a compiler-synthesised local record. Otherwise declare
+  an explicit canonical record in `pipeline.idl.json`.
 - **Deterministic lineage & replay**: arms execute concurrently while recording deterministic
   branch-indexed lineage (`armIndex` / `armName`), so replays, traces, and the Replay Viewer
   reconstruct every parallel fork and join cleanly.

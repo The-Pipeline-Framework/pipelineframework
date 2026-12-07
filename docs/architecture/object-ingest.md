@@ -36,7 +36,7 @@ source csv-payment-files = object.filesystem (
   payload  = (mode = reference)
 )
 
-pipeline of PaymentOutput*: main
+pipeline of PaymentRecord*: main
   from csv-payment-files via CsvPaymentFileObjectMapper
   process CsvPaymentsInputFile
 ```
@@ -173,9 +173,11 @@ valid when the declared input contract and existing mapper represent that collec
 and multiple admissions from one stream are not supported by this endpoint.
 
 ```tpl
+bind CsvPaymentFileObjectMapper = java org.pipelineframework.csv.common.mapper.CsvPaymentFileObjectMapper
 bind ProcessCsvPaymentsInputService = java org.pipelineframework.csv.service.ProcessCsvPaymentsInputService
 
 pipeline of PaymentRecord*: main
+  from stdin-input via CsvPaymentFileObjectMapper
   process CsvPaymentsInputFile using ProcessCsvPaymentsInputService as "Process Csv Payments Input"
 ```
 

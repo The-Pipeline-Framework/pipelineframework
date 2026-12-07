@@ -23,8 +23,9 @@ TPF discovers pipeline contracts in the following order within a module (checkin
 3. `pipeline.yaml`
 
 > [!WARNING]
-> Do not place both `pipeline.tpl` and `pipeline.yaml` in the same discovery directory. Ambiguity
-> fails compilation immediately so the source of truth is never guessed.
+> Do not place both `pipeline.tpl` and a YAML contract (`pipeline.yaml` or `pipeline.yml`)
+> anywhere in the same module's discovery paths. Ambiguity fails compilation immediately so the
+> source of truth is never guessed.
 
 Both `pipeline.tpl` and `pipeline.yaml` share the exact same `pipeline.idl.json` compatibility
 lockfile (`<basename>.idl.json`), so migrating from YAML to `.tpl` preserves every generated Proto
@@ -262,8 +263,8 @@ Branch exhaustively over a declared `union` type:
 match PaymentStatus* to PaymentOutputBranch*
   approved of ApprovedPaymentOutput:
     process ApprovedPaymentStatus
-  unapproved of UnapprovedPaymentOutput:
-    process UnapprovedPaymentStatus
+  declined of DeclinedPaymentOutput:
+    process DeclinedPaymentStatus
 ```
 
 Inside a `match` arm:

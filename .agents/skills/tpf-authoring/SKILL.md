@@ -22,7 +22,7 @@ TPF is a functional core with a framework-owned imperative shell:
 known execution-local data         -> carry immutably through typed pipeline state
 large immutable content            -> PayloadReference / representation
 trivial projection / guard / route -> pure inline expression in .tpl (ADR-0097)
-independent concurrent reads/work  -> structured parallel / join in .tpl (ADR-0098)
+independent pure / Query reads     -> structured parallel / join in .tpl (unary, single-segment; no Commands; ADR-0098)
 fresh external observation         -> Query
 external side effect               -> Command
 deferred external completion       -> await modifier on the initiating operation

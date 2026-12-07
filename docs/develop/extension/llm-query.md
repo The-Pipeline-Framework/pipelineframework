@@ -168,7 +168,7 @@ callable exposure are separate stages; see [Import MCP tools as Connector operat
 
 ## Invoke one proposal
 
-A following ordinary step dynamically invokes exactly one capability from the named Query step's compiled catalogue:
+A following ordinary step (for example, inside a helper pipeline invoked from a `match` arm handling the `call` variant of the decision union) dynamically invokes exactly one capability from the named Query step's compiled catalogue:
 
 ```tpl
 pipeline of <tpf.connector.OperationObservation>: invoke-proposal

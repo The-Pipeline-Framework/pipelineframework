@@ -62,13 +62,14 @@ The vector provider defines its own binding schema for its target. Endpoints, cr
 ## Compose indexing and retrieval
 
 ```tpl
+bind PrepareVectorUpsertService = java example.PrepareVectorUpsertService
 bind VectorUpsertCommandIdGenerator = java example.VectorUpsertCommandIdGenerator
 
 pipeline of <tpf.vector.VectorUpsertResult>: index-chunk
   query <tpf.embedding.EmbeddingRequest> using embedder.embed@1 (
     capture = [itemId, text]
   ) as "Embed chunk"
-  prepare <tpf.embedding.EmbeddingResult>
+  prepare <tpf.embedding.EmbeddingResult> using PrepareVectorUpsertService as "Prepare vector upsert"
   command <tpf.vector.VectorUpsertRequest> using vectors.upsert@1 (
     id         = VectorUpsertCommandIdGenerator,
     duplicates = return_recorded
