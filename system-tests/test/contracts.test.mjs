@@ -572,7 +572,27 @@ test('suite matrix pins owner source SHAs from the resolved set', () => {
   const [suite] = suiteMatrix(['expansions-resolution'], policy, resolved, config);
   assert.equal(suite.repository, config.components.expansions.repository);
   assert.equal(suite.sha, resolved.components.expansions.sha);
+  assert.equal(suite.checkout, undefined);
   assert.deepEqual(suite.versionProperties, config.components.expansions.consumerVersionProperties);
+
+  const checkout = {
+    mode: 'merge',
+    baseRef: 'main',
+    baseSha: 'e'.repeat(40),
+    pullRequestNumber: 165,
+    testedSha: 'f'.repeat(40)
+  };
+  resolved.candidates.push({
+    component: 'runtime',
+    repository: config.components.runtime.repository,
+    sha: resolved.components.runtime.sha,
+    candidateVersion: '26.12.3-pr.165.111111111111',
+    manifestDigest: digest,
+    suiteHints: [],
+    checkout
+  });
+  const [runtimeSuite] = suiteMatrix(['runtime-deployment'], policy, resolved, config);
+  assert.deepEqual(runtimeSuite.checkout, checkout);
 });
 
 test('product matrix groups suites into a bounded set of coarse shards', () => {

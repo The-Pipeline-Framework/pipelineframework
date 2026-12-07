@@ -163,7 +163,7 @@
             </dependency>
             <dependency>
                 <groupId>org.pipelineframework</groupId>
-                <artifactId>tpf-deployment-target-cloud</artifactId>
+                <artifactId>tpf-deployment-target-remote</artifactId>
                 <version>${pipelineframework.cli.version}</version>
             </dependency>
             <dependency>

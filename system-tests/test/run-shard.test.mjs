@@ -4,6 +4,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import test from 'node:test';
+import {checkoutCompatibilitySource} from '../scripts/lib/git-checkout.mjs';
 
 const runner = new URL('../scripts/run-shard.mjs', import.meta.url).pathname;
 const preparer = new URL('../scripts/prepare-shard-sources.mjs', import.meta.url).pathname;
@@ -146,3 +147,149 @@ for (const [owner, version] of [['runtime', 21], ['cli', 25]]) {
     await assert.rejects(readFile(capture), {code: 'ENOENT'});
   });
 }
+
+function git(cwd, args, env = process.env) {
+  const result = spawnSync('git', ['-C', cwd, ...args], {encoding: 'utf8', env});
+  assert.equal(result.status, 0, `git ${args.join(' ')} failed:\n${result.stderr}`);
+  return result.stdout.trim();
+}
+
+async function createDivergedPullRequestRemote(directory, repository, pullRequestNumber, allowAnySha = true) {
+  const remoteRoot = join(directory, 'remotes');
+  const bare = join(remoteRoot, `${repository}.git`);
+  const seed = join(directory, 'seed');
+  await mkdir(bare, {recursive: true});
+  await mkdir(seed, {recursive: true});
+  git(bare, ['init', '--quiet', '--bare', '--initial-branch=main']);
+  if (allowAnySha) git(bare, ['config', 'uploadpack.allowAnySHA1InWant', 'true']);
+
+  const commitEnv = {
+    ...process.env,
+    GIT_AUTHOR_NAME: 'Test Author',
+    GIT_AUTHOR_EMAIL: 'test@example.com',
+    GIT_COMMITTER_NAME: 'Test Author',
+    GIT_COMMITTER_EMAIL: 'test@example.com'
+  };
+  git(seed, ['init', '--quiet', '--initial-branch=main']);
+  git(seed, ['remote', 'add', 'origin', bare]);
+  await writeFile(join(seed, 'base.txt'), 'initial\n');
+  git(seed, ['add', 'base.txt']);
+  git(seed, ['commit', '--quiet', '-m', 'initial'], commitEnv);
+  git(seed, ['checkout', '--quiet', '-b', 'feat/pr']);
+  await writeFile(join(seed, 'pr.txt'), 'from-pr\n');
+  git(seed, ['add', 'pr.txt']);
+  git(seed, ['commit', '--quiet', '-m', 'pr change'], commitEnv);
+  const sourceSha = git(seed, ['rev-parse', 'HEAD']);
+  git(seed, ['push', '--quiet', 'origin', `HEAD:refs/pull/${pullRequestNumber}/head`]);
+
+  git(seed, ['checkout', '--quiet', 'main']);
+  await writeFile(join(seed, 'main-only.txt'), 'from-main-after-branch-cut\n');
+  git(seed, ['add', 'main-only.txt']);
+  git(seed, ['commit', '--quiet', '-m', 'main advances'], commitEnv);
+  const baseSha = git(seed, ['rev-parse', 'HEAD']);
+  git(seed, ['push', '--quiet', 'origin', 'main']);
+
+  return {remoteRoot, bare, seed, commitEnv, baseSha, sourceSha};
+}
+
+test('shard source preparation reproduces the exact base+PR merge commit from bootstrap even if the PR ref advances', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'tpf-shard-merge-'));
+  const repository = 'The-Pipeline-Framework/pipelineframework-runtime';
+  const {remoteRoot, bare, seed, commitEnv, baseSha, sourceSha} = await createDivergedPullRequestRemote(directory, repository, 165, true);
+
+  const testedSha = await checkoutCompatibilitySource({
+    destination: join(directory, 'bootstrap-runtime'),
+    remoteUrl: bare,
+    component: 'runtime',
+    sourceSha,
+    baseRef: 'main',
+    baseSha,
+    pullRequestNumber: 165,
+    merged: false,
+    strictPrHead: true
+  });
+
+  // Advance refs/pull/165/head after bootstrap; shard preparation must still reproduce exact pinned sourceSha.
+  git(seed, ['checkout', '--quiet', 'feat/pr']);
+  await writeFile(join(seed, 'moved-pr.txt'), 'should-not-appear\n');
+  git(seed, ['add', 'moved-pr.txt']);
+  git(seed, ['commit', '--quiet', '-m', 'pr moved after bootstrap'], commitEnv);
+  git(seed, ['push', '--quiet', '--force', 'origin', 'HEAD:refs/pull/165/head']);
+
+  const gitConfig = join(directory, 'gitconfig');
+  await writeFile(gitConfig, `[url "file://${remoteRoot}/"]\n\tinsteadOf = https://github.com/\n`);
+  const shard = join(directory, 'shard.json');
+  await writeFile(shard, JSON.stringify({suites: [{
+    owner: 'runtime',
+    repository,
+    sha: sourceSha,
+    checkout: {mode: 'merge', baseRef: 'main', baseSha, pullRequestNumber: 165, testedSha}
+  }]}));
+
+  const owners = join(directory, 'owners');
+  const result = spawnSync(process.execPath, [preparer, '--shard', shard, '--output', owners], {
+    env: {...process.env, GIT_CONFIG_GLOBAL: gitConfig},
+    encoding: 'utf8'
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const runtimeDir = join(owners, 'runtime');
+  assert.equal(git(runtimeDir, ['rev-parse', 'HEAD']), testedSha);
+  assert.equal(await readFile(join(runtimeDir, 'main-only.txt'), 'utf8'), 'from-main-after-branch-cut\n');
+  assert.equal(await readFile(join(runtimeDir, 'pr.txt'), 'utf8'), 'from-pr\n');
+  await assert.rejects(readFile(join(runtimeDir, 'moved-pr.txt')), {code: 'ENOENT'});
+
+  // Tampering with testedSha must fail verification.
+  const tamperedShard = join(directory, 'tampered-shard.json');
+  await writeFile(tamperedShard, JSON.stringify({suites: [{
+    owner: 'runtime',
+    repository,
+    sha: sourceSha,
+    checkout: {mode: 'merge', baseRef: 'main', baseSha, pullRequestNumber: 165, testedSha: '0'.repeat(40)}
+  }]}));
+  const tampered = spawnSync(process.execPath, [preparer, '--shard', tamperedShard, '--output', join(directory, 'owners-tampered')], {
+    env: {...process.env, GIT_CONFIG_GLOBAL: gitConfig},
+    encoding: 'utf8'
+  });
+  assert.notEqual(tampered.status, 0);
+  assert.match(tampered.stderr, /expected 0000000000000000000000000000000000000000/);
+});
+
+test('shard source preparation checks out merged commit mode and rejects conflicting checkout pins', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'tpf-shard-commit-mode-'));
+  const repository = 'The-Pipeline-Framework/pipelineframework-examples';
+  const {remoteRoot, seed, commitEnv, sourceSha} = await createDivergedPullRequestRemote(directory, repository, 77, false);
+
+  git(seed, ['checkout', '--quiet', 'main']);
+  git(seed, ['merge', '--quiet', '--no-ff', sourceSha, '-m', 'merge pr 77'], commitEnv);
+  const mergeCommitSha = git(seed, ['rev-parse', 'HEAD']);
+  git(seed, ['push', '--quiet', 'origin', 'main']);
+
+  const gitConfig = join(directory, 'gitconfig');
+  await writeFile(gitConfig, `[url "file://${remoteRoot}/"]\n\tinsteadOf = https://github.com/\n`);
+  const shard = join(directory, 'shard.json');
+  await writeFile(shard, JSON.stringify({suites: [{
+    owner: 'examples',
+    repository,
+    sha: sourceSha,
+    checkout: {mode: 'commit', baseRef: 'main', testedSha: mergeCommitSha}
+  }]}));
+
+  const owners = join(directory, 'owners');
+  const result = spawnSync(process.execPath, [preparer, '--shard', shard, '--output', owners], {
+    env: {...process.env, GIT_CONFIG_GLOBAL: gitConfig},
+    encoding: 'utf8'
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(git(join(owners, 'examples'), ['rev-parse', 'HEAD']), mergeCommitSha);
+
+  const conflictingShard = join(directory, 'conflict-shard.json');
+  await writeFile(conflictingShard, JSON.stringify({suites: [
+    {owner: 'examples', repository, sha: sourceSha, checkout: {mode: 'commit', baseRef: 'main', testedSha: mergeCommitSha}},
+    {owner: 'examples', repository, sha: sourceSha}
+  ]}));
+  const conflict = spawnSync(process.execPath, [preparer, '--shard', conflictingShard, '--output', join(directory, 'owners-conflict')], {
+    encoding: 'utf8'
+  });
+  assert.notEqual(conflict.status, 0);
+  assert.match(conflict.stderr, /conflicting pins/);
+});

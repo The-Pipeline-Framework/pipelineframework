@@ -5,6 +5,14 @@ status: accepted
 
 # ADR-0095: Opt-in Hibernate Reactive stateless persistence provider for the persistence plugin
 
+> [!NOTE]
+> **Partially superseded by [ADR-0099](./0099-demand-driven-intra-execution-persistence-batching.md):**
+> While this record preserves the original rationale for introducing `StatelessReactivePersistenceProvider`
+> as an opt-in driver, [ADR-0099](./0099-demand-driven-intra-execution-persistence-batching.md) promotes
+> `StatelessReactivePersistenceProvider` to the **default** reactive provider (with demand-driven
+> intra-execution batching, `@PrePersist`/`@PreUpdate` callback execution, and default-on compile-time
+> validation) and makes `ReactivePanachePersistenceProvider` the explicit managed-JPA opt-in.
+
 ## Context
 
 TPF's foundational persistence plugin records domain step outputs across configured aspect boundaries
@@ -108,3 +116,10 @@ flowchart LR
 - **Applications & reference implementations:** Applications persisting flat or self-contained
   records can opt in via `persistence.provider.class` / `-Apersistence.provider.class`; existing
   applications relying on JPA cascades retain unchanged default behaviour.
+- **Follow-on default promotion and batching refinement:** [ADR-0099](./0099-demand-driven-intra-execution-persistence-batching.md)
+  builds on this provider with demand-driven intra-execution batching (`insertMultiple` /
+  `upsertMultiple`), `@PrePersist`/`@PreUpdate` entity lifecycle callback invocation, `RELAXED`
+  default ordering for stateless and virtual-thread providers, `ReactiveStreamSideEffectService<T>`,
+  compile-time stateless entity validation (enabled by default), and promotes
+  `StatelessReactivePersistenceProvider` to the default reactive provider while keeping
+  `ReactivePanachePersistenceProvider` available via explicit opt-in.

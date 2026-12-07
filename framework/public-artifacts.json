@@ -189,7 +189,7 @@
       "note": "Published from the standalone pipelineframework-cli repository"
     },
     {
-      "artifactId": "tpf-deployment-target-cloud",
+      "artifactId": "tpf-deployment-target-remote",
       "packaging": "jar",
       "ownership": "external",
       "note": "Published from the standalone pipelineframework-cli repository"

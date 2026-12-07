@@ -63,6 +63,7 @@ file with the public glossary because they serve different concerns.
 - **Await unit**: durable runtime record for deferred completion. It tracks pending interaction state, completion admission, correlation, timeout, duplicate completion handling, and resume semantics.
 - **Checkpoint handoff**: stable cross-pipeline admission boundary. One pipeline publishes a checkpoint; another pipeline admits it and owns the downstream lifecycle, retries, and DLQ after admission.
 - **Persistence**: durable business output storage for later APIs, reports, UIs, audit, or follow-on processing. It is not the same as queue-async execution state.
+- **Persistence batch**: a non-durable, demand-driven coalescing of persistence side-effect writes into one database transaction within a single execution. It is strictly intra-execution and must never span separate `ExecutionRecord`s or `AwaitUnitRecord`s.
 - **Caching**: reuse of deterministic derived outputs to avoid expensive recomputation during normal execution or replay. It is not the durable business record.
 - **Field materialization**: claim-check style representation policy for large fields. TPF can move payloads out of line via `payload_ref` while preserving the semantic message contract.
 - **Replay**: rerunning or reconstructing execution from captured lineage, state surfaces, cache, persistence, await completions, and connector snapshots where supported. Replay is bounded by what was captured.
