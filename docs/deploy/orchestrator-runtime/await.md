@@ -257,88 +257,70 @@ That matters for plugin-style side effects after an await boundary. A resumed qu
 
 ## Webhook Example
 
-```yaml
-steps:
-  - name: "Fraud Check"
-    service: "com.example.CreateFraudCheckRequestService"
-    cardinality: "ONE_TO_ONE"
-    input: "com.example.FraudCheckRequest"
-    output: "com.example.FraudCheckDecision"
-    await:
-      operationOutput:
-        type: "com.example.FraudCheckRequest"
-        java: "com.example.FraudCheckRequest"
-      timeout: "PT10M"
-      idempotency:
-        fields: ["orderId"]
-      correlation:
-        strategy: "signedResumeToken"
-      transport:
-        type: "webhook"
-        request:
-          url: "https://partner.example/fraud-check"
-        callback:
-          baseUrl: "https://orchestrator.example"
+```tpl
+java com.example
+  bind FraudCheckRequest
+  bind FraudCheckDecision
+  bind CreateFraudCheckRequestService
+
+pipeline of FraudCheckDecision: main
+  create FraudCheckRequest using CreateFraudCheckRequestService as "Fraud Check"
+    await FraudCheckRequest (
+      timeout     = 10m,
+      idempotency = [orderId],
+      correlation = signedResumeToken,
+      transport   = webhook (
+        request  = (url = "https://partner.example/fraud-check"),
+        callback = (baseUrl = "https://orchestrator.example")
+      )
+    )
 ```
 
 Webhook dispatch sends an envelope containing the interaction id, correlation id, resume token, deadline, request payload, tenant id, step id, output type, and callback metadata when configured. Completion is submitted through the generated REST/gRPC completion APIs; TPF validates the token before accepting the response snapshot.
 
 ## Kafka Example
 
-```yaml
-steps:
-  - name: "Brokered Fraud Check"
-    service: "com.example.CreateFraudCheckRequestService"
-    cardinality: "ONE_TO_ONE"
-    input: "com.example.FraudCheckRequest"
-    output: "com.example.FraudCheckDecision"
-    await:
-      operationOutput:
-        type: "com.example.FraudCheckRequest"
-        java: "com.example.FraudCheckRequest"
-      timeout: "PT10M"
-      idempotency:
-        fields: ["orderId"]
-      correlation:
-        strategy: "signedResumeToken"
-      transport:
-        type: "kafka"
-        request:
-          topic: "fraud-check.requests"
-          key: "correlationId" # optional: interactionId or correlationId
-        response:
-          topic: "fraud-check.decisions"
-        consumer:
-          group: "fraud-check-orchestrator" # optional; channel config remains authoritative
-        headers:
-          x-source: "tpf"
+```tpl
+java com.example
+  bind FraudCheckRequest
+  bind FraudCheckDecision
+  bind CreateFraudCheckRequestService
+
+pipeline of FraudCheckDecision: main
+  create FraudCheckRequest using CreateFraudCheckRequestService as "Brokered Fraud Check"
+    await FraudCheckRequest (
+      timeout     = 10m,
+      idempotency = [orderId],
+      correlation = signedResumeToken,
+      transport   = kafka (
+        request  = (topic = "fraud-check.requests", key = correlationId), // optional: interactionId or correlationId
+        response = (topic = "fraud-check.decisions"),
+        group    = "fraud-check-orchestrator", // optional; channel config remains authoritative
+        headers  = ("x-source" = "tpf")
+      )
+    )
 ```
 
 Kafka dispatch sends a framework-owned JSON envelope containing tenant id, execution id, interaction id, correlation id, step id, deadline, input/output types, resume token, request payload, and dispatch metadata. The response envelope is consumed by TPF and completed directly through `AwaitCoordinator`, not by looping back through REST. Use the generated REST/gRPC completion APIs for human/UI or webhook clients that are not broker consumers.
 
-```yaml
-steps:
-  - name: "Process Csv Payments Input"
-    service: "org.pipelineframework.csv.orchestrator.service.RequestPaymentProviderService"
-    cardinality: "ONE_TO_ONE"
-    input: "org.pipelineframework.csv.common.domain.PaymentRecord"
-    output: "org.pipelineframework.csv.common.domain.PaymentStatus"
-    await:
-      operationOutput:
-        type: "org.pipelineframework.csv.common.domain.PaymentRecord"
-        java: "org.pipelineframework.csv.common.domain.PaymentRecord"
-      timeout: "PT5M"
-      idempotency:
-        fields: ["csvId", "recipient", "amount", "currency"]
-      correlation:
-        strategy: "signedResumeToken"
-      transport:
-        type: "kafka"
-        request:
-          topic: "csv-payments.payment.requests"
-          key: "correlationId"
-        response:
-          topic: "csv-payments.payment.results"
+```tpl
+java org.pipelineframework.csv.common.domain
+  bind PaymentRecord
+  bind PaymentStatus
+
+bind RequestPaymentProviderService = java org.pipelineframework.csv.orchestrator.service.RequestPaymentProviderService
+
+pipeline of PaymentStatus: main
+  request PaymentRecord using RequestPaymentProviderService as "Process Csv Payments Input"
+    await PaymentRecord (
+      timeout     = 5m,
+      idempotency = [csvId, recipient, amount, currency],
+      correlation = signedResumeToken,
+      transport   = kafka (
+        request  = (topic = "csv-payments.payment.requests", key = correlationId),
+        response = (topic = "csv-payments.payment.results")
+      )
+    )
 ```
 
 Add the Quarkus Kafka messaging extension to the application that hosts the orchestrator, enable the default Kafka bridge with `tpf.await.kafka.reactive-messaging.enabled=true`, then configure the SmallRye channels:
@@ -354,28 +336,23 @@ mp.messaging.incoming.tpf-await-kafka-responses.value.deserializer=org.apache.ka
 
 ## SQS Example
 
-```yaml
-steps:
-  - name: "Brokered Fraud Check"
-    service: "com.example.CreateFraudCheckRequestService"
-    cardinality: "ONE_TO_ONE"
-    input: "com.example.FraudCheckRequest"
-    output: "com.example.FraudCheckDecision"
-    await:
-      operationOutput:
-        type: "com.example.FraudCheckRequest"
-        java: "com.example.FraudCheckRequest"
-      timeout: "PT10M"
-      idempotency:
-        fields: ["orderId"]
-      correlation:
-        strategy: "signedResumeToken"
-      transport:
-        type: "sqs"
-        request:
-          queueUrl: "https://sqs.us-east-1.amazonaws.com/123456789012/fraud-check-requests"
-        response:
-          queueUrl: "https://sqs.us-east-1.amazonaws.com/123456789012/fraud-check-decisions"
+```tpl
+java com.example
+  bind FraudCheckRequest
+  bind FraudCheckDecision
+  bind CreateFraudCheckRequestService
+
+pipeline of FraudCheckDecision: main
+  create FraudCheckRequest using CreateFraudCheckRequestService as "Brokered Fraud Check"
+    await FraudCheckRequest (
+      timeout     = 10m,
+      idempotency = [orderId],
+      correlation = signedResumeToken,
+      transport   = sqs (
+        request  = (queueUrl = "https://sqs.us-east-1.amazonaws.com/123456789012/fraud-check-requests"),
+        response = (queueUrl = "https://sqs.us-east-1.amazonaws.com/123456789012/fraud-check-decisions")
+      )
+    )
 ```
 
 SQS dispatch sends a framework-owned JSON envelope with the same interaction identity and resume token fields as Kafka. The coordinator-side SQS completion poller consumes the response queue and admits completions through the await coordinator. SQS await v1 supports standard queues, not FIFO queue URLs. This is separate from SQS work dispatch, SQS DLQ publication, and the SQS transition-worker request/reply protocol.
@@ -389,13 +366,23 @@ pipeline.orchestrator.sqs.region=us-east-1
 When a separately configured completion host owns admission, select its response
 binding explicitly instead of naming a coordinator-side response queue:
 
-```yaml
-transport:
-  type: sqs
-  request:
-    queueUrl: "https://sqs.us-east-1.amazonaws.com/123456789012/fraud-check-requests"
-  response:
-    mode: HOST_MANAGED
+```tpl
+java com.example
+  bind FraudCheckRequest
+  bind FraudCheckDecision
+  bind CreateFraudCheckRequestService
+
+pipeline of FraudCheckDecision: main
+  create FraudCheckRequest using CreateFraudCheckRequestService as "Brokered Fraud Check"
+    await FraudCheckRequest (
+      timeout     = 10m,
+      idempotency = [orderId],
+      correlation = signedResumeToken,
+      transport   = sqs (
+        request  = (queueUrl = "https://sqs.us-east-1.amazonaws.com/123456789012/fraud-check-requests"),
+        response = (mode = HOST_MANAGED)
+      )
+    )
 ```
 
 Keep `tpf.await.sqs.poller.enabled=false` for this binding. `HOST_MANAGED` rejects

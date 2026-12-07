@@ -18,19 +18,14 @@ This keeps old cache entries but makes them unreachable.
 
 ## Explicit invalidation (per item)
 
-Add an invalidation aspect that runs before the target step:
+Declare the invalidation plugin and attach it before the target step (at pipeline ingress with `and cache-invalidate` on the pipeline header, or on the preceding step):
 
-```yaml
-aspects:
-  cache-invalidate:
-    enabled: true
-    scope: STEPS
-    position: BEFORE_STEP
-    order: -5
-    config:
-      targetSteps:
-        - ProcessParseDocumentService
-      pluginImplementationClass: "org.pipelineframework.plugin.cache.CacheInvalidationService"
+```tpl
+plugin cache-invalidate = org.pipelineframework.plugin.cache.CacheInvalidationService
+bind ProcessParseDocumentService = java org.pipelineframework.search.service.ProcessParseDocumentService
+
+pipeline of ParsedDocument: parse and cache-invalidate
+  parse RawDocument using ProcessParseDocumentService
 ```
 
 This uses the configured cache key strategies to invalidate a single entry.
@@ -43,19 +38,14 @@ x-pipeline-replay: true
 
 ## Bulk invalidation (by input type)
 
-Use the bulk invalidation service to clear all entries for a step input type:
+Use the bulk invalidation plugin to clear all entries for a step input type:
 
-```yaml
-aspects:
-  cache-invalidate-all:
-    enabled: true
-    scope: STEPS
-    position: BEFORE_STEP
-    order: -5
-    config:
-      targetSteps:
-        - ProcessParseDocumentService
-      pluginImplementationClass: "org.pipelineframework.plugin.cache.CacheInvalidationAllService"
+```tpl
+plugin cache-invalidate-all = org.pipelineframework.plugin.cache.CacheInvalidationAllService
+bind ProcessParseDocumentService = java org.pipelineframework.search.service.ProcessParseDocumentService
+
+pipeline of ParsedDocument: parse and cache-invalidate-all
+  parse RawDocument using ProcessParseDocumentService
 ```
 
 Bulk invalidation requires a backend that can enumerate keys (Redis or in-memory). Caffeine does not support prefix invalidation.
@@ -64,28 +54,18 @@ Bulk invalidation also requires `x-pipeline-replay: true`.
 
 ## Search example snippets
 
-From [`search/config/pipeline.yaml`](https://github.com/The-Pipeline-Framework/pipelineframework-reference-implementations/blob/main/search/config/pipeline.yaml):
+Equivalent `.tpl` form of [`search/config/pipeline.yaml`](https://github.com/The-Pipeline-Framework/pipelineframework-reference-implementations/blob/main/search/config/pipeline.yaml):
 
-```yaml
-aspects:
-  cache-invalidate:
-    enabled: true
-    scope: "STEPS"
-    position: "BEFORE_STEP"
-    order: -4
-    config:
-      targetSteps:
-        - "ProcessTokenizeContentService"
-      pluginImplementationClass: "org.pipelineframework.plugin.cache.CacheInvalidationService"
-  cache-invalidate-all:
-    enabled: true
-    scope: "STEPS"
-    position: "BEFORE_STEP"
-    order: -5
-    config:
-      targetSteps:
-        - "ProcessParseDocumentService"
-      pluginImplementationClass: "org.pipelineframework.plugin.cache.CacheInvalidationAllService"
+```tpl
+plugin cache-invalidate = org.pipelineframework.plugin.cache.CacheInvalidationService
+plugin cache-invalidate-all = org.pipelineframework.plugin.cache.CacheInvalidationAllService
+
+bind ProcessParseDocumentService = java org.pipelineframework.search.service.ProcessParseDocumentService
+bind ProcessTokenizeContentService = java org.pipelineframework.search.service.ProcessTokenizeContentService
+
+pipeline of TokenizedContent: main and cache-invalidate-all
+  parse RawDocument using ProcessParseDocumentService and cache-invalidate
+  tokenize ParsedDocument using ProcessTokenizeContentService
 ```
 
 Why these targets?

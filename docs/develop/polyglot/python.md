@@ -1,6 +1,6 @@
 # Python
 
-Write TPF business steps and Tier-2 custom Connector adapters in **Python 3.11+** using only the Python standard library. The native `tpf` CLI generates typed `@dataclass` definitions and a threaded HTTP/1.1 host directly from your canonical v3 `pipeline.yaml`.
+Write TPF business steps and Tier-2 custom Connector adapters in **Python 3.11+** using only the Python standard library. The native `tpf` CLI generates typed `@dataclass` definitions and a threaded HTTP/1.1 host directly from your canonical `pipeline.tpl`.
 
 ```mermaid
 flowchart LR
@@ -16,10 +16,10 @@ flowchart LR
 
 ## 1. Generate Python types and host bindings
 
-Run `tpf generate` against your `pipeline.yaml`:
+Run `tpf generate` against your `pipeline.tpl`:
 
 ```sh
-tpf generate --pipeline pipeline.yaml --lang python --out ./invoice_pipeline
+tpf generate --pipeline pipeline.tpl --lang python --out ./invoice_pipeline
 ```
 
 `tpf generate` writes a self-contained Python package into `--out` containing:
@@ -43,7 +43,7 @@ tpf generate --pipeline pipeline.yaml --lang python --out ./invoice_pipeline
 
 ## 3. Implement business functions
 
-Author a handler class whose snake_case methods match the step names in `pipeline.yaml`. Streaming steps accept and yield standard Python `Iterator` values so full-duplex `MANY_TO_MANY` steps emit outputs incrementally as inputs arrive.
+Author a handler class whose snake_case methods match the step names in `pipeline.tpl`. Streaming steps accept and yield standard Python `Iterator` values so full-duplex `MANY_TO_MANY` steps emit outputs incrementally as inputs arrive.
 
 ```python
 from decimal import Decimal

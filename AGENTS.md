@@ -141,7 +141,7 @@ Transport and platform are orthogonal dimensions; avoid coupling operator catego
 
 Compilation and contracts:
 
-- YAML-driven compilation is the primary contract source. Annotations may mark services or compatibility paths, but YAML/model phases should own flow shape, step order, cardinality, transport/platform choices, operators, connectors, and semantic step kinds.
+- Declarative pipeline compilation (The Pipeline Language `.tpl` as primary authoring surface and canonical YAML v3 `pipeline.yaml` as interchange format, ADR-0096) is the primary contract source. Annotations may mark services or compatibility paths, but the TPL/YAML model phases own flow shape, step order, cardinality, pure inline expressions (ADR-0097), structured `parallel`/`join` (ADR-0098), transport/platform choices, operators, connectors, and semantic step kinds.
 - Contract failures should surface at build time whenever possible: step resolution, operator method shape, mapper compatibility, cardinality/link compatibility, connector declarations, transport requirements, and generated artifact availability.
 - Mapper inference and selection must remain pair-accurate (`Domain` + `External`) and deterministic in ambiguity diagnostics.
 - gRPC-bound flows require descriptor availability and compatible bindings during generation/binding phases.

@@ -1,8 +1,17 @@
-# Pipeline Template Guide
+# Pipeline Template Guide (YAML v3)
 
-The pipeline template is the authoring front door to TPF's Functional Core, Imperative Shell model.
-It names the domain types and flow that form the application contract; small Java functions make the
-business decisions; the compiler validates both and generates the surrounding shell.
+> [!TIP]
+> **Authoring a new pipeline or Block?** Start with
+> **[The Pipeline Language (`.tpl`)](../pipeline-language/)**—TPF’s austere, indentation-based
+> authoring language. `.tpl` compiles directly into the canonical v3 model documented here, shares
+> the same `pipeline.idl.json` lockfile, and adds pure inline expressions and structured
+> `parallel` / `join`. See [Migrating from `pipeline.yaml`](../pipeline-language/migrating-from-yaml)
+> to convert existing YAML templates.
+
+The YAML v3 pipeline template remains fully supported as TPF’s canonical interchange format and
+compatibility surface. It names the domain types and flow that form the application contract; small
+typed functions make the business decisions; the compiler validates both and generates the
+surrounding shell.
 
 ```mermaid
 flowchart LR

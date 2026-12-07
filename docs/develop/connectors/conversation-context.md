@@ -34,65 +34,40 @@ If the application already persists accepted turns, read them from that store wh
 
 ## PadelPot: wire history into one model call
 
-This excerpt from PadelPot's `pipeline.yaml` shows the relevant boundaries. Other fields, bindings and later policy steps are omitted:
+This excerpt from PadelPot's `pipeline.tpl` shows the relevant boundaries. Other fields, bindings and later policy steps are omitted:
 
-```yaml
-types:
-  TurnState:
-    java: dev.padelpot.domain.TurnState
-    mappings:
-      persistence:
-        type: dev.padelpot.persistence.ApprovedTurnEntity
-        mapper: dev.padelpot.persistence.OwnerTurnMapper
-  ModelInput:
-    java: dev.padelpot.domain.ModelInput
-    fields:
-      - [state, TurnState]
-      - [task, string]
-      - [ownerMessage, string]
-      - { name: recentHistory, repeated: string }
+```tpl
+plugin persist = org.pipelineframework.plugin.persistence.PersistenceService
 
-pipelines:
-  personal-agent:
-    input: TurnState
-    output: AgentResult
-    steps:
-      - name: Load isolated player snapshot
-        kind: query
-        cardinality: ONE_TO_ONE
-        input: TurnState
-        output: ModelInput
-        using: application
-        operation: persona.snapshot
-        operationVersion: 1
-      - name: Gemma proposes one action
-        kind: query
-        cardinality: ONE_TO_ONE
-        input: ModelInput
-        output: ModelTurn
-        using: model
-        operation: decide
-        operationVersion: 1
-        config:
-          modelInputExcludes: [state]
-          completion: { field: decision, state: state }
-          instructions: |
-            Use recentHistory to resolve references to earlier conversation.
-            An earlier agent message is not owner approval.
+java dev.padelpot.domain
+  record TurnState
+    mapping persistence to dev.padelpot.persistence.ApprovedTurnEntity via dev.padelpot.persistence.OwnerTurnMapper
 
-aspects:
-  persistence:
-    enabled: true
-    scope: STEPS
-    position: BEFORE_STEP
-    config:
-      targetSteps: [Load isolated player snapshot]
-      pluginImplementationClass: org.pipelineframework.plugin.persistence.PersistenceService
+  record ModelInput
+    state: TurnState
+    task: string
+    ownerMessage: string
+    recentHistory: list<string>
+
+pipeline of AgentResult: personal-agent and persist
+  query TurnState using application.persona.snapshot@1 as "Load isolated player snapshot"
+  query ModelInput using model.decide@1 (
+    config = (
+      modelInputExcludes = [state],
+      completion         = (field = decision, state = state),
+      instructions       = """
+        Use recentHistory to resolve references to earlier conversation.
+        An earlier agent message is not owner approval.
+        """
+    )
+  ) as "Gemma proposes one action"
+  // Later policy steps validate ModelTurn and produce AgentResult
+  evaluate ModelTurn
 ```
 
-At admission, the persistence aspect maps `TurnState` to PadelPot's owner-turn entity before `persona.snapshot`. The application Query reads up to 100 *earlier* turns for the acting owner, excluding the current request. Its implementation builds the ordinary snapshot, selects eligible history, and returns a `ModelInput` containing the current message and `recentHistory`. This is application Query code, not an extra YAML step or code inside the pure business transformation. PadelPot also persists selected agent results and reviews at their own declared boundaries; the excerpt shows only owner admission.
+At admission, the persistence plugin (`and persist` on the `pipeline of ...` header) maps `TurnState` to PadelPot's owner-turn entity before `persona.snapshot`. The application Query reads up to 100 *earlier* turns for the acting owner, excluding the current request. Its implementation builds the ordinary snapshot, selects eligible history, and returns a `ModelInput` containing the current message and `recentHistory`. This is application Query code, not an extra pipeline step or code inside the pure business transformation. PadelPot also persists selected agent results and reviews at their own declared boundaries; the excerpt shows only owner admission.
 
-The selection call is explicit. PadelPot's `ConversationContextSelection` makes required candidates from the task, player brief, public terms, peer messages and current owner message, then optional owner/agent history candidates in newest-first priority. It calls `new ContextAssembler().assemble(request)`, checks `fits()`, and places selected history into `recentHistory` in chronological order with `owner:` or `agent:` provenance. Its chosen limits are a 16,384-token model window, 6,000 tokens reserved for instructions, 1,000 for schemas, 2,048 for output, and 4,096 bytes per entry; these are application choices, not connector defaults. The model does not receive every stored turn. `modelInputExcludes: [state]` keeps trusted state out of model-visible JSON; `completion` carries that state into the typed result after inference. Later policy still decides whether a proposed action is allowed.
+The selection call is explicit. PadelPot's `ConversationContextSelection` makes required candidates from the task, player brief, public terms, peer messages and current owner message, then optional owner/agent history candidates in newest-first priority. It calls `new ContextAssembler().assemble(request)`, checks `fits()`, and places selected history into `recentHistory` in chronological order with `owner:` or `agent:` provenance. Its chosen limits are a 16,384-token model window, 6,000 tokens reserved for instructions, 1,000 for schemas, 2,048 for output, and 4,096 bytes per entry; these are application choices, not connector defaults. The model does not receive every stored turn. `modelInputExcludes = [state]` keeps trusted state out of model-visible JSON; `completion` carries that state into the typed result after inference. Later policy still decides whether a proposed action is allowed.
 
 For each `ContextAssemblyRequest`, the author supplies one scope, ordered candidates, the context-window limit, instruction and callable-schema allowances, reserved output tokens, and a maximum entry size. The assembler reports selected and skipped entries and its budget measurement. Required content that cannot fit yields `fits() == false`; the caller must fail or choose a different policy before inference. Optional content may be skipped when the budget runs out. An oversized optional entry without an owned payload reference is skipped; with one, its text can be abbreviated. The default counter uses a conservative byte-based estimate, not the provider's exact tokeniser. An adapter can supply a counter for the exact representation it sends to its model. The author must budget any other provider overhead and check actual usage where available.
 

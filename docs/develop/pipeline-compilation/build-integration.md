@@ -21,7 +21,7 @@ The annotation processor runs during the `compile` phase:
 ```bash
 # During mvn compile
 [INFO] --- quarkus:3.28.0.CR1:generate-code (default) @ service-module ---
-[INFO] [org.pipelineframework.processor.PipelineStepProcessor] Loading pipeline.yaml
+[INFO] [org.pipelineframework.processor.PipelineStepProcessor] Loading pipeline.tpl
 [INFO] [org.pipelineframework.processor.PipelineStepProcessor] Resolving YAML-declared services and operators
 [INFO] [org.pipelineframework.processor.PipelineStepProcessor] Generated ProcessPaymentServiceGrpcService
 [INFO] [org.pipelineframework.processor.PipelineStepProcessor] Generated ProcessPaymentGrpcClientStep
@@ -53,7 +53,7 @@ which can run pipeline generation a second time against the incomplete test-comp
                     <!-- Add connector/provider processors used by this application here. -->
                 </annotationProcessorPaths>
                 <compilerArgs>
-                    <arg>-Apipeline.config=${project.basedir}/src/main/resources/pipeline.yaml</arg>
+                    <arg>-Apipeline.config=${project.basedir}/src/main/resources/pipeline.tpl</arg>
                 </compilerArgs>
             </configuration>
         </execution>
@@ -101,5 +101,5 @@ public class CustomProcessPaymentGrpcClientStep extends ProcessPaymentGrpcClient
 
 Use configuration and transport settings instead of transport-specific annotation fields:
 
-- Set `transport: GRPC` or `transport: REST` in `pipeline.yaml`.
+- Set `via grpc` or `via rest` on `app "..."` in `pipeline.tpl` (or `transport: GRPC` / `REST` in `pipeline.yaml`).
 - Override REST paths with `pipeline.rest.path.<ServiceName>` in `application.properties`.

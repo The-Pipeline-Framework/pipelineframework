@@ -44,7 +44,7 @@ When authoring a reusable JVM Connector (internally or for `pipelineframework-co
    - `pipelineframework-compiler`: contributed-type discovery, canonical validation, and generated adapters.
    - `pipelineframework-runtime`: provider lifecycle, Query capture, Command effect authority, and Await integration.
    - `pipelineframework-connectors`: closest existing Query, Command, representation-provider, or host-adapter precedent.
-2. **Prove it through a compiling consumer:** Provider unit tests alone do not prove build-time discovery, contributed-type resolution, mapping compatibility, or packaging. Add a minimal compiling consumer test/fixture exercising real `pipeline.yaml` compilation and runtime execution.
+2. **Prove it through a compiling consumer:** Provider unit tests alone do not prove build-time discovery, contributed-type resolution, mapping compatibility, or packaging. Add a minimal compiling consumer test/fixture exercising real `pipeline.tpl` (or `pipeline.yaml`) compilation and runtime execution.
 3. **Challenge real external-boundary hazards:** Where applicable, test pagination/cardinality, unknown/nullable fields, size/budget limits, timeouts and cancellation, resource cleanup, duplicate or ambiguous Command outcomes (`RETURN_RECORDED` and reconciliation), replay under changed external state, schema evolution, and foreign-scope rejection.
 4. **Distinguish fixture evidence from live provider evidence:** Local stub/container tests prove contract mechanics; do not present them as live commercial-provider verification when live integration is required.
 

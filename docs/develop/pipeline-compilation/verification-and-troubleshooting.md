@@ -63,7 +63,7 @@ mvn clean compile
 
 ### Development Workflow
 
-1. **Author Internal Step Contracts in YAML**: Define `service`, `cardinality`, `input`, `output`, and optional `inboundMapper` / `outboundMapper` in `pipeline.yaml`.
+1. **Author Internal Step Contracts in `pipeline.tpl` (or `pipeline.yaml`)**: Define steps, `*` stream cardinality, input/output types, and optional `via <Mapper>` / `outboundMapper` in your pipeline contract.
 2. **Build Project**: Run `mvn compile` to trigger generation
 3. **Verify Generation**: Check that generated classes are created and the service interface matches the YAML cardinality
 4. **Test Integration**: Run integration tests to verify the pipeline works
@@ -71,7 +71,7 @@ mvn clean compile
 
 ### Maintenance
 
-1. **Keep YAML and Service Signatures in Sync**: Update `pipeline.yaml` whenever an internal service interface changes
+1. **Keep the Pipeline Contract and Service Signatures in Sync**: Update `pipeline.tpl` (or `pipeline.yaml`) whenever an internal service interface changes
 2. **Review Generated Code**: Periodically review generated code for correctness
 3. **Monitor Build Logs**: Watch for generation warnings or errors
 4. **Test Changes**: Thoroughly test after making changes to YAML-defined steps or service implementations

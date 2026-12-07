@@ -19,10 +19,9 @@ flowchart LR
 
 Use `operator` in `fully.qualified.Class::method` format.
 
-```yaml
-steps:
-  - name: "Enrich Payment"
-    operator: "com.acme.payment.ExternalPaymentLibrary::enrich"
+```tpl
+pipeline of EnrichedPayment: main
+  enrich Payment (operator = "com.acme.payment.ExternalPaymentLibrary::enrich") as "Enrich Payment"
 ```
 
 Rules:
@@ -34,45 +33,41 @@ Rules:
 
 Use a v3 step with an `execution` block when the operator lives outside the current Java build, for example in a Python Lambda or another HTTP service. The compiler resolves the logical contracts to the canonical generated Java and wire types; authors do not add a second Java type declaration for the remote boundary.
 
-```yaml
-version: 3
+```tpl
+record ChargeRequest
+  orderId: uuid
 
-types:
-  ChargeRequest:
-    fields: [[orderId, uuid]]
-  ChargeResult:
-    fields: [[paymentId, uuid]]
+record ChargeResult
+  paymentId: uuid
 
-steps:
-  - name: "Charge Card"
-    cardinality: "ONE_TO_ONE"
-    input: "ChargeRequest"
-    output: "ChargeResult"
-    execution:
-      mode: "REMOTE"
-      operatorId: "charge-card"
-      protocol: "PROTOBUF_HTTP_V1"
-      timeoutMs: 3000
-      target:
-        # Set exactly one of execution.target.url or execution.target.urlConfigKey.
-        urlConfigKey: "tpf.remote-operators.charge-card.url"
+pipeline of ChargeResult: main
+  charge ChargeRequest (
+    execution = (
+      mode       = REMOTE,
+      operatorId = "charge-card",
+      protocol   = PROTOBUF_HTTP_V1,
+      timeoutMs  = 3000,
+      target     = (
+        // Set exactly one of execution.target.url or execution.target.urlConfigKey.
+        urlConfigKey = "tpf.remote-operators.charge-card.url"
+      )
+    )
+  ) as "Charge Card"
 ```
 
 Or provide the full URL directly:
 
-```yaml
-steps:
-  - name: "Charge Card"
-    cardinality: "ONE_TO_ONE"
-    input: "ChargeRequest"
-    output: "ChargeResult"
-    execution:
-      mode: "REMOTE"
-      operatorId: "charge-card"
-      protocol: "PROTOBUF_HTTP_V1"
-      timeoutMs: 3000
-      target:
-        url: "https://operators.example.com/charge-card/process"
+```tpl
+pipeline of ChargeResult: main
+  charge ChargeRequest (
+    execution = (
+      mode       = REMOTE,
+      operatorId = "charge-card",
+      protocol   = PROTOBUF_HTTP_V1,
+      timeoutMs  = 3000,
+      target     = (url = "https://operators.example.com/charge-card/process")
+    )
+  ) as "Charge Card"
 ```
 
 Rules:
@@ -87,19 +82,17 @@ Rules:
 
 Use `ENVELOPE_HTTP_V1` only when the external step host needs a strict TPF control envelope with a loose payload region:
 
-```yaml
-steps:
-  - name: "Chunk Document"
-    cardinality: "ONE_TO_ONE"
-    input: "ParsedDocument"
-    output: "ChunkResult"
-    execution:
-      mode: "REMOTE"
-      operatorId: "chunker"
-      protocol: "ENVELOPE_HTTP_V1"
-      timeoutMs: 3000
-      target:
-        urlConfigKey: "tpf.remote-operators.chunker.url"
+```tpl
+pipeline of ChunkResult: main
+  chunk ParsedDocument (
+    execution = (
+      mode       = REMOTE,
+      operatorId = "chunker",
+      protocol   = ENVELOPE_HTTP_V1,
+      timeoutMs  = 3000,
+      target     = (urlConfigKey = "tpf.remote-operators.chunker.url")
+    )
+  ) as "Chunk Document"
 ```
 
 Envelope mode sends and receives `application/vnd.tpf.envelope.v1+json`. TPF owns the control metadata (`step`, `operatorId`, correlation, execution, idempotency, retry, deadline, and parent item metadata); only the payload region is loose JSON, bytes, or a payload reference. Prefer `PROTOBUF_HTTP_V1` when the external host can compile generated protobuf contracts.
@@ -119,20 +112,14 @@ If a remote system returns `accepted` now and the final business result arrives 
 
 ## Working Example
 
-```yaml
-steps:
-  - name: "Chunk Document"
-    operator: "com.example.ai.sdk.service.DocumentChunkingUnaryService::process"
-  - name: "Embed Chunk"
-    operator: "com.example.ai.sdk.service.ChunkEmbeddingService::process"
-  - name: "Store Vector"
-    operator: "com.example.ai.sdk.service.VectorStoreService::process"
-  - name: "Search Similar"
-    operator: "com.example.ai.sdk.service.SimilaritySearchUnaryService::process"
-  - name: "Build Prompt"
-    operator: "com.example.ai.sdk.service.ScoredChunkPromptService::process"
-  - name: "LLM Complete"
-    operator: "com.example.ai.sdk.service.LLMCompletionService::process"
+```tpl
+pipeline of Completion: main
+  chunk Document (operator = "com.example.ai.sdk.service.DocumentChunkingUnaryService::process") as "Chunk Document"
+  embed Chunk (operator = "com.example.ai.sdk.service.ChunkEmbeddingService::process") as "Embed Chunk"
+  store Vector (sideEffect = true, operator = "com.example.ai.sdk.service.VectorStoreService::process") as "Store Vector"
+  search Vector (operator = "com.example.ai.sdk.service.SimilaritySearchUnaryService::process") as "Search Similar"
+  prompt ScoredChunk (operator = "com.example.ai.sdk.service.ScoredChunkPromptService::process") as "Build Prompt"
+  complete Prompt (operator = "com.example.ai.sdk.service.LLMCompletionService::process") as "LLM Complete"
 ```
 
 This exact chain is available in [`pipelineframework-examples/ai-sdk/config/pipeline.yaml`](https://github.com/The-Pipeline-Framework/pipelineframework-examples/blob/main/ai-sdk/config/pipeline.yaml).

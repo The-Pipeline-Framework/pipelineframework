@@ -21,32 +21,32 @@ stateDiagram-v2
 ### Generate contracts and stubs offline
 
 ```sh
-tpf generate --pipeline pipeline.yaml --lang typescript --out ./generated
+tpf generate --pipeline pipeline.tpl --lang typescript --out ./generated
 ```
 
 Or for Python:
 
 ```sh
-tpf generate --pipeline pipeline.yaml --lang python --out ./generated
+tpf generate --pipeline pipeline.tpl --lang python --out ./generated
 ```
 
 Or for PHP:
 
 ```sh
-tpf generate --pipeline pipeline.yaml --lang php --out ./generated
+tpf generate --pipeline pipeline.tpl --lang php --out ./generated
 ```
 
-`tpf generate` validates your canonical v3 schema, emits `META-INF/pipeline/pipeline-contract.json` and `polyglot-manifest.json`, and writes only the thin typed interfaces and host helper for your chosen language.
+`tpf generate` validates your canonical contract, emits `META-INF/pipeline/pipeline-contract.json` and `polyglot-manifest.json`, and writes only the thin typed interfaces and host helper for your chosen language.
 
 ### Start the local execution engine (`tpf dev`)
 
-Start your TypeScript, Python, or PHP host(s) with a shared HMAC secret, then launch `tpf dev` pointing at `pipeline.yaml`, your durable state directory, and foreign host URL(s):
+Start your TypeScript, Python, or PHP host(s) with a shared HMAC secret, then launch `tpf dev` pointing at `pipeline.tpl`, your durable state directory, and foreign host URL(s):
 
 ```sh
 export TPF_DEV_SECRET="local-dev-secret"
 
 tpf dev \
-  --pipeline pipeline.yaml \
+  --pipeline pipeline.tpl \
   --data-dir .tpf/dev-state \
   --function-host http://127.0.0.1:4100 \
   --connector-host http://127.0.0.1:4101 \

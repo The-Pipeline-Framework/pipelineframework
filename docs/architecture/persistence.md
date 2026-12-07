@@ -151,19 +151,18 @@ The persistence plugin is split into two parts:
 1. **Plugin library:** the released `org.pipelineframework:persistence-plugin` artefact owned by `pipelineframework-runtime`.
 2. **Service host module:** for example, `persistence-svc` (in modular/HA layouts) or `monolith-svc` (in monolith layouts), which depends on your `common` module (domain types and mappers), `persistence-plugin`, and the Quarkus PostgreSQL datasource extension(s).
 
-Enable the persistence aspect in `pipeline.yaml` and point it at `PersistenceService`:
+Declare the persistence plugin in `pipeline.tpl` and attach it where records should be persisted with `and persist`:
 
-```yaml
-aspects:
-  persistence:
-    enabled: true
-    scope: STEPS
-    position: AFTER_STEP
-    config:
-      targetSteps: [ProcessCsvPaymentsInput, FinalizePaymentOutput]
-      pluginImplementationClass: org.pipelineframework.plugin.persistence.PersistenceService
+```tpl
+plugin persist = org.pipelineframework.plugin.persistence.PersistenceService
+
+pipeline of PricedOrder: main and persist
+  validate RawOrder and persist
+  price ValidatedOrder and persist
 ```
 
-`AFTER_STEP` observes the output of a step (equivalently the next step's `BEFORE_STEP`). A single position therefore captures every interior boundary except one cap: `AFTER_STEP` misses the initial input boundary, and `BEFORE_STEP` misses the final output boundary unless attached to the terminal step.
+The framework expands this into side-effect steps that observe the stream. Attaching `and persist` on a step runs `AFTER_STEP` (observing that step's output); attaching `and persist` on the `pipeline of ...` header runs `BEFORE_STEP` on pipeline ingress (capturing the first input boundary).
+
+`AFTER_STEP` observes the output of a step (equivalently the next step's `BEFORE_STEP`). A single position therefore captures every interior boundary except one cap: `AFTER_STEP` misses the initial input boundary, and `BEFORE_STEP` misses the final output boundary. Attach `and persist` to both the pipeline header and the steps when you need both caps.
 
 See [Using plugins](/develop/using-plugins) for step-by-step setup, [Persistence Configuration](/develop/configuration/all-settings#persistence-configuration) for every runtime property, and [Await Boundary Operations](/operate/await-boundaries#persistence-batching-around-await-boundaries) for operational recovery guidance.

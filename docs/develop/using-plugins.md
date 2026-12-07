@@ -43,8 +43,8 @@ It then inserts them at the configured aspect position.
 
 ## Build-time requirements
 
-- A pipeline YAML config must be discoverable so that output types can be resolved for side-effect adapters.
-  The loader checks module root and `config/` for `pipeline.yaml`, `pipeline-config.yaml`, or `*-canvas-config.yaml`.
+- A pipeline contract (`pipeline.tpl` or `pipeline.yaml`) must be discoverable so that output types can be resolved for side-effect adapters.
+  The loader checks module root, `config/`, and `src/main/resources/` for `pipeline.tpl` or `pipeline.yaml`.
 - For gRPC transport, protobuf/descriptor content must include the required `Observe<T>SideEffectService` definitions.
 
 ## Plugin host modules
@@ -99,39 +99,22 @@ For the architectural trade-offs and Await boundary interactions, see [Persisten
 
 ## Example
 
-Without aspect:
+Without a plugin:
 
-```json
-{
-  "steps": [
-    {
-      "name": "ProcessOrder",
-      "cardinality": "ONE_TO_ONE",
-      "input": "Order",
-      "output": "ProcessedOrder"
-    }
-  ]
-}
+```tpl
+pipeline of ProcessedOrder: main
+  process Order
+    as "ProcessOrder"
 ```
 
-With persistence aspect:
+With the persistence plugin attached after the step (`AFTER_STEP`):
 
-```json
-{
-  "steps": [
-    {
-      "name": "ProcessOrder",
-      "cardinality": "ONE_TO_ONE",
-      "input": "Order",
-      "output": "ProcessedOrder"
-    }
-  ],
-  "aspects": {
-    "persistence": {
-      "enabled": true,
-      "scope": "GLOBAL",
-      "position": "AFTER_STEP"
-    }
-  }
-}
+```tpl
+plugin persist = org.pipelineframework.plugin.persistence.PersistenceService
+
+pipeline of ProcessedOrder: main
+  process Order and persist
+    as "ProcessOrder"
 ```
+
+To attach a plugin at pipeline ingress (`BEFORE_STEP`), place `and <plugin>` on the `pipeline of ...` header instead (for example, `pipeline of ProcessedOrder: main and persist`).

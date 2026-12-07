@@ -24,33 +24,31 @@ Use the blocking family in two explicit modes:
 | Blocking library with a cursor, iterator, reader, or JDBC-style incremental API | `BlockingIteratorService` |
 | Async or naturally non-blocking library | Reactive service interfaces |
 
-## 2) Define the Step Contract in YAML
+## 2) Define the Step Contract in TPL
 
-For internal `service:` steps, declare the contract in `pipeline.yaml`:
+For internal steps, declare the contract in `pipeline.tpl`:
 
-```yaml
-types:
-  PaymentRecord:
-    fields:
-      - [id, uuid]
-  PaymentStatus:
-    fields:
-      - [status, string]
+```tpl
+module com.app
+app "Payments" via grpc on compute
 
-steps:
-  - name: process-payment
-    service: com.app.payment.ProcessPaymentService
-    cardinality: ONE_TO_ONE
-    input: PaymentRecord
-    output: PaymentStatus
-    java:
-      input: com.app.domain.PaymentRecord
-      output: com.app.domain.PaymentStatus
-    inboundMapper: com.app.payment.PaymentRecordMapper
-    outboundMapper: com.app.payment.PaymentStatusMapper
+bind ProcessPaymentService = java com.app.payment.ProcessPaymentService
+bind PaymentRecordMapper = java com.app.payment.PaymentRecordMapper
+bind PaymentStatusMapper = java com.app.payment.PaymentStatusMapper
+
+java com.app.domain
+  record PaymentRecord
+    id: uuid
+  record PaymentStatus
+    status: string
+
+pipeline of PaymentStatus: main
+  process PaymentRecord using ProcessPaymentService via PaymentRecordMapper (
+    outboundMapper = PaymentStatusMapper
+  ) as "process-payment"
 ```
 
-The `input` and `output` fields name logical pipeline contracts. For a locally inspectable service or operator, the optional `java` block asserts inferred types or resolves an ambiguity; for remote or cross-module steps it supplies the coordinator-side domain binding. An unexpected local inference failure remains a compile-time error. The `inboundMapper` and `outboundMapper` fields reference mappers that translate between Domain ↔ External (for example, `Mapper<Domain, External>`). Mappers are paired at a step boundary because the inbound and outbound external types can differ.
+The step input and enclosing pipeline output name logical pipeline contracts. Explicit `java <package>` blocks or `bind <Name> = java <FQCN>` declarations bind those contracts to Java types, while an optional `java = (input = ..., output = ...)` parameter asserts inferred types or supplies the coordinator-side domain binding for remote or cross-module steps. An unexpected local inference failure remains a compile-time error. `via <Mapper>` (or `inboundMapper = ...`) and `outboundMapper = ...` reference mappers that translate between Domain ↔ External (for example, `Mapper<Domain, External>`). Mappers are paired at a step boundary because the inbound and outbound external types can differ.
 
 When a step can produce several closed business outcomes, keep the single-output shape and declare the output as a typed union.
 
@@ -89,28 +87,24 @@ public class ProcessCsvService implements BlockingIteratorService<CsvFile, Payme
 
 The framework keeps transport adapters reactive in both cases. Blocking service interfaces expose synchronous methods such as `processBlocking(...)`, and the framework supplies the reactive `process(...)` adapter. Blocking services are wrapped in a generated reactive bridge and offloaded to worker threads by default.
 
-Virtual-thread offload is configured in YAML, not on `@PipelineStep`.
-For Quarkus, YAML-declared internal blocking services that implement the existing blocking service interfaces can opt in; the generated reactive bridge passes `true` to `BlockingExecutionSupport`.
-For Spring, YAML-only `REST` or `LOCAL` + `COMPUTE` unary blocking internal steps can set the same YAML flag when authored as `processBlocking(In): Out`.
+Virtual-thread offload is configured in `pipeline.tpl` (or `pipeline.yaml`), not on `@PipelineStep`.
+For Quarkus, contract-declared internal blocking services that implement the existing blocking service interfaces can opt in; the generated reactive bridge passes `true` to `BlockingExecutionSupport`.
+For Spring, contract-declared `REST` or `LOCAL` + `COMPUTE` unary blocking internal steps can set the same `runOnVirtualThreads = true` parameter when authored as `processBlocking(In): Out`.
 
-```yaml
-types:
-  CsvFile:
-    fields:
-      - [path, string]
-  PaymentRecord:
-    fields:
-      - [id, uuid]
+```tpl
+module com.example
+app "CSV Processor" via rest on compute
 
-steps:
-  - name: "process csv"
-    service: "com.example.ProcessCsvService"
-    input: CsvFile
-    output: PaymentRecord
-    java:
-      input: "com.example.CsvFile"
-      output: "com.example.PaymentRecord"
-    runOnVirtualThreads: true
+bind ProcessCsvService = java com.example.ProcessCsvService
+
+java com.example
+  record CsvFile
+    path: string
+  record PaymentRecord
+    id: uuid
+
+pipeline of PaymentRecord*: main
+  process CsvFile using ProcessCsvService (runOnVirtualThreads = true) as "process csv"
 ```
 
 Quarkus generated REST/gRPC entrypoints for virtual-thread steps also receive `@RunOnVirtualThread`.
@@ -123,7 +117,7 @@ Spring generated unary steps adapt `processBlocking(In): Out` through `RuntimeAd
 Create pair-based MapStruct mappers using TPF's `Mapper<Domain, External>` interface.
 Use one mapper per boundary.
 
-The logical type names in pipeline YAML drive the generated contract. Java bindings and application-owned mappers connect that contract to DTO and domain types. See [Canonical Types](/develop/pipeline-template/types) for the model and defaults.
+The logical type names in `pipeline.tpl` drive the generated contract. Java bindings and application-owned mappers connect that contract to DTO and domain types. See [Canonical Types](/develop/pipeline-template/types) for the model and defaults.
 
 ```java
 @Mapper(

@@ -38,28 +38,20 @@ The step's top-level `input` and `output` remain its pipeline-visible contract. 
 authored service returns `await.operationOutput`, which becomes trusted context for
 the completion lifecycle.
 
-```yaml
-steps:
-  - name: Create pending approval
-    service: com.example.CreatePendingApprovalService
-    cardinality: ONE_TO_ONE
-    input: ValidatedOrder
-    output: RestaurantDecision
+```tpl
+bind PendingRestaurantApproval = java com.example.PendingRestaurantApproval
+bind CreatePendingApprovalService = java com.example.CreatePendingApprovalService
+bind RestaurantDecisionProjector = java com.example.RestaurantDecisionProjector
 
-    await:
-      operationOutput:
-        type: PendingRestaurantApproval
-        java: com.example.PendingRestaurantApproval
-      timeout: PT30M
-      idempotency:
-        fields: [orderId]
-      correlation:
-        strategy: interactionId
-      transport:
-        type: interaction-api
-      completion:
-        type: RestaurantDecisionSubmission
-        projector: com.example.RestaurantDecisionProjector
+pipeline of RestaurantDecision: main
+  create ValidatedOrder using CreatePendingApprovalService as "Create pending approval"
+    await PendingRestaurantApproval (
+      timeout     = 30m,
+      idempotency = [orderId],
+      correlation = interactionId,
+      transport   = interaction-api,
+      completion  = RestaurantDecisionSubmission via RestaurantDecisionProjector
+    )
 ```
 
 The service has the ordinary authored signature:

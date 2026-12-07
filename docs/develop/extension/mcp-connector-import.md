@@ -389,15 +389,10 @@ The standard provider manifest uses the ordinary type contract:
 
 Use that contributed output directly in your Query step:
 
-```yaml
-- name: Read QuickBooks customer data
-  kind: query
-  cardinality: ONE_TO_ONE
-  input: QuickBooksCustomerSearchRequest
-  output: <tpf.connector.JsonPayload>
-  using: quickbooks
-  operation: quickbooks.customer.search
-  operationVersion: 1
+```tpl
+pipeline of <tpf.connector.JsonPayload>: read-quickbooks-customer
+  query QuickBooksCustomerSearchRequest using quickbooks.quickbooks.customer.search@1
+    as "Read QuickBooks customer data"
 ```
 
 The canonical payload has exactly three string fields:
@@ -456,15 +451,12 @@ bridge in front of it. Do not silently discard schema semantics or weaken the ca
 
 ## Configure the runtime binding
 
-Add a named binding in `pipeline.yaml`:
+Add a named binding in `pipeline.tpl`:
 
-```yaml
-connectors:
-  quickbooks:
-    provider: mcp.client
-    version: 1
-    config:
-      connection: quickbooks-sandbox
+```tpl
+connector quickbooks = mcp.client@1 (
+  connection = "quickbooks-sandbox"
+)
 ```
 
 `quickbooks-sandbox` is a deployment-owned connection reference. The host's `ConnectionResolver`
@@ -576,15 +568,10 @@ boundary without changing imported operation contracts.
 
 For deterministic pipeline use, declare a normal Query step:
 
-```yaml
-- name: Find QuickBooks customer
-  kind: query
-  cardinality: ONE_TO_ONE
-  input: QuickBooksCustomerSearchRequest
-  output: QuickBooksCustomerSearchResult
-  using: quickbooks
-  operation: quickbooks.customer.search
-  operationVersion: 1
+```tpl
+pipeline of QuickBooksCustomerSearchResult: find-quickbooks-customer
+  query QuickBooksCustomerSearchRequest using quickbooks/quickbooks.customer.search@1
+    as "Find QuickBooks customer"
 ```
 
 MCP Queries are conservatively imported as `LIVE_ONLY`. This prevents them from becoming a general
@@ -596,14 +583,19 @@ binding activation, connection resolution, or server invocation.
 To let an LLM Query propose the operation, list it in that step's release-pinned callable
 catalogue:
 
-```yaml
-callables:
-  findQuickBooksCustomer:
-    using: quickbooks
-    operation: quickbooks.customer.search
-    operationVersion: 1
-    kind: query
-    input: QuickBooksCustomerSearchRequest
+```tpl
+pipeline of QuickBooksDecision: decide-quickbooks
+  query QuickBooksState using model.decide@1 (
+    callables = (
+      findQuickBooksCustomer = (
+        using            = quickbooks,
+        operation        = "quickbooks.customer.search",
+        operationVersion = 1,
+        kind             = query,
+        input            = QuickBooksCustomerSearchRequest
+      )
+    )
+  )
 ```
 
 An imported operation absent from `callables` is not model-callable. The dynamic operation adapter
@@ -630,16 +622,21 @@ imported deliberately:
 
 If an LLM may select it, expose it with ordinary Command authority and identity:
 
-```yaml
-callables:
-  createQuickBooksInvoice:
-    using: quickbooks
-    operation: quickbooks.invoice.create
-    operationVersion: 1
-    kind: command
-    input: CreateQuickBooksInvoice
-    commandIdGenerator: com.acme.quickbooks.InvoiceCommandIdGenerator
-    duplicatePolicy: RETURN_RECORDED
+```tpl
+pipeline of QuickBooksDecision: decide-quickbooks-write
+  query QuickBooksState using model.decide@1 (
+    callables = (
+      createQuickBooksInvoice = (
+        using              = quickbooks,
+        operation          = "quickbooks.invoice.create",
+        operationVersion   = 1,
+        kind               = command,
+        input              = CreateQuickBooksInvoice,
+        commandIdGenerator = "com.acme.quickbooks.InvoiceCommandIdGenerator",
+        duplicatePolicy    = RETURN_RECORDED
+      )
+    )
+  )
 ```
 
 MCP descriptions, prompts, and server-side approval wording are not TPF authority. Command effect

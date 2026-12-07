@@ -17,10 +17,68 @@ retries, durable effects, waits, replay, telemetry, and deployment integration.
 **Keep the core pure. Connect to reality.**
 
 [Documentation](https://pipelineframework.org) ·
+[The Pipeline Language (`.tpl`)](https://pipelineframework.org/develop/pipeline-language/) ·
 [TypeScript, Python, PHP & Spring](https://pipelineframework.org/develop/polyglot/) ·
 [AI and agentic applications](https://pipelineframework.org/value/ai-and-agentic-applications) ·
 [SaaS integration](https://pipelineframework.org/value/saas-integration) ·
 [Examples](https://pipelineframework.org/develop/examples/)
+
+## The Pipeline Language (`.tpl`)
+
+Author your application flow in **The Pipeline Language (`.tpl`)**—an austere, indentation-based
+language where every step is a simple **verb + noun**, streaming cardinality disappears behind `*`,
+pure inline expressions replace boilerplate glue services, and `parallel` / `join` expresses
+concurrent lookups declaratively:
+
+```tpl
+module com.acme.orders
+app "Order Approval" via rest on compute
+
+record RawOrder
+  orderId: uuid
+  customerId: string
+  subtotal: decimal
+
+record ValidatedOrder
+  orderId: uuid
+  subtotal: decimal
+
+record PendingApproval
+  orderId: uuid
+  requestedAt: timestamp
+
+record ApprovalDecision
+  orderId: uuid
+  approved: bool
+
+record OrderOutcome
+  orderId: uuid
+  status: string
+
+pipeline of OrderOutcome: main
+  guard RawOrder (
+    when   = input.subtotal > 0.0,
+    code   = "INVALID_TOTAL",
+    reason = "Order subtotal must be positive"
+  )
+  validate RawOrder
+  submit ValidatedOrder
+    await PendingApproval (
+      timeout     = 30m,
+      correlation = interactionId,
+      transport   = interaction-api,
+      completion  = ApprovalDecision using OrderOutcome (
+        orderId = pending.orderId,
+        status  = when (answer.approved: "APPROVED", otherwise: "DECLINED")
+      )
+    )
+```
+
+`.tpl` lowers directly to TPF’s canonical v3 model and shares the exact same `pipeline.idl.json`
+compatibility lockfile, compiler checks, and generated adapters across **Quarkus Java**, **Spring
+Boot**, **TypeScript**, **Python**, and **PHP**. Explore the
+[TPL Guide](https://pipelineframework.org/develop/pipeline-language/) (YAML v3 `pipeline.yaml`
+remains fully supported as the canonical interchange format).
 
 ## Write in Your Language
 
@@ -28,14 +86,14 @@ Each team writes ordinary, idiomatic business logic in the language and test run
 know—even mixing languages in the same pipeline—while TPF supplies the same retries, streaming,
 durable waits, replay, and crash recovery underneath:
 
-- **[Quarkus Java](https://pipelineframework.org/develop/pipeline-template/)** — write native
+- **[Quarkus Java](https://pipelineframework.org/develop/pipeline-language/)** — write native
   in-process reactive or blocking Java services with build-time validation, generated adapters, and
   standard JUnit testing.
 - **[Spring Boot](https://pipelineframework.org/develop/spring-support)** — keep your existing
   `@Service` beans, Spring DI, and Spring tests; mark step methods with `@TpfFunction` without
   pulling in Quarkus, Vert.x, or Mutiny.
 - **[TypeScript (Node 22+)](https://pipelineframework.org/develop/polyglot/typescript)** — generate
-  typed interfaces from `pipeline.yaml`, write plain `async` functions and async generators with
+  typed interfaces from `pipeline.tpl`, write plain `async` functions and async generators with
   exact `bigint` and decimal precision, unit-test with `node --test` or Vitest, and run full
   pipelines locally with `tpf dev`—no JDK, Maven, or Docker needed.
 - **[Python 3.11+](https://pipelineframework.org/develop/polyglot/python)** — generate frozen
@@ -70,7 +128,7 @@ later completion.
 
 ```mermaid
 flowchart TB
-    Y["Pipeline YAML (v3) and typed steps"] --> C["Build-time compiler / tpf CLI"]
+    Y["The Pipeline Language (.tpl) and typed steps"] --> C["Build-time compiler / tpf CLI"]
     C --> P["Validated application Pipeline"]
     MCP["MCP catalogues"] --> K["Pinned capabilities"]
     GQL["GraphQL Expansion"] --> K
@@ -180,11 +238,13 @@ standalone examples and application repositories.
 
 ## Choose a Documentation Path
 
+- [The Pipeline Language (TPL) Guide](https://pipelineframework.org/develop/pipeline-language/)
+- [Pure Inline Expressions & Parallel Fork-Join](https://pipelineframework.org/develop/pipeline-language/expressions-and-parallel)
 - [Polyglot Development (Node/TypeScript, Python & PHP)](https://pipelineframework.org/develop/polyglot/)
 - [Spring Boot Integration](https://pipelineframework.org/develop/spring-support)
 - [Deploying Polyglot Applications](https://pipelineframework.org/deploy/polyglot)
 - [Functional Core / Imperative Shell](https://pipelineframework.org/architecture/fcis)
-- [Pipeline Template Guide](https://pipelineframework.org/develop/pipeline-template/)
+- [Pipeline Template Guide (YAML v3)](https://pipelineframework.org/develop/pipeline-template/)
 - [One-turn LLM Query and callable composition](https://pipelineframework.org/develop/extension/llm-query)
 - [MCP Connector Import](https://pipelineframework.org/develop/extension/mcp-connector-import)
 - [GraphQL Connector, Blocks, and packaged agent](https://pipelineframework.org/develop/extension/graphql-connector)
