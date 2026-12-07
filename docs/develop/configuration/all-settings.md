@@ -225,12 +225,18 @@ See [Field Materialization](/architecture/materialization) for the YAML surface.
 
 ### Persistence Configuration
 
-Prefix: `pipeline.persistence`
+Prefix: `persistence`
 
-| Property                              | Type   | Default | Description                                                                   |
-|---------------------------------------|--------|---------|-------------------------------------------------------------------------------|
-| `pipeline.persistence.duplicate-key`  | string | `fail`  | Duplicate key policy for persistence (`fail`, `ignore`, `upsert`).            |
-| `persistence.provider.class` | string | none    | Fully-qualified persistence provider class name to lock selection at runtime. This key intentionally stays outside the `pipeline.persistence` prefix for provider SPI compatibility. |
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `persistence.provider.class` | string | none (`StatelessReactivePersistenceProvider` default) | Fully-qualified (or simple) persistence provider class name to override the default `StatelessReactivePersistenceProvider` (for example `org.pipelineframework.plugin.persistence.provider.ReactivePanachePersistenceProvider` for managed JPA graphs or `VThreadPersistenceProvider` for blocking JDBC). Align with build-time `-Apersistence.provider.class=<fqcn>` to keep compile-time validation aligned. |
+| `persistence.duplicate-key` | string | `fail` | Duplicate-key policy (`fail`, `ignore`, `upsert`). Under batched execution, `upsert` retries the batch via `persistOrUpdateBatch`; `ignore` and `fail` fall back per item on the failing chunk so valid sibling rows still persist. |
+| `persistence.batch.enabled` | boolean | `true` | Enables demand-driven intra-execution batching on `Multi` streams whenever the active provider reports `supportsBatch() == true` (`StatelessReactivePersistenceProvider`, `VThreadPersistenceProvider`). Has no effect on single-item providers such as `ReactivePanachePersistenceProvider`. |
+| `persistence.batch.max-size` | integer | `64` | Maximum number of items coalesced into one intra-execution persistence transaction. Bounded at runtime by downstream Reactive Streams demand (for example `AwaitAdmissionCoordinator`). Set to `1` to disable batching. |
+| `persistence.ordering` | string | none | Optional runtime ordering override (`RELAXED`, `STRICT_ADVISED`, `STRICT_REQUIRED`). Overrides the active provider's `@ParallelismHint` ordering without changing providers. |
+| `persistence.vertx-context-timeout-seconds` | integer | `30` | Timeout in seconds for reactive persistence operations executed on a duplicated Vert.x context. |
+
+See [Persistence Plugin](/architecture/persistence) and [ADR-0099](/decisions/0099-demand-driven-intra-execution-persistence-batching) for the full batching and backpressure semantics.
 
 ### Pipeline Execution
 

@@ -16,7 +16,7 @@ flowchart LR
     R --> Verify[tpf release verify]
     Verify --> Deploy[tpf deploy environment]
     Deploy --> Local[Local process target]
-    Deploy --> Cloud[Documented Cloud service API]
+    Deploy --> Remote[Remote HTTP Deployment Protocol]
 ```
 
 ## Maven publication and the CLI hand-off
@@ -33,7 +33,7 @@ describe the final bytes:
 
 `mvn deploy` publishes Maven artefacts; it does not deploy the application. It also traverses `verify`, so supply the
 same Release version again and preserve the resulting descriptor. The plugin is the Release producer, not an
-alternative Cloud deployment client; there is no `tpf:deploy` Maven goal or Maven deployment-target selection. Preserve
+alternative remote deployment client; there is no `tpf:deploy` Maven goal or Maven deployment-target selection. Preserve
 the unchanged `target/pipeline-release.json` as a separate CI artefact and pass it to later verification and deployment jobs.
 
 ## Verify from the descriptor
@@ -79,13 +79,13 @@ environments:
   staging:
     resolverProfile: default
     target:
-      type: tpf-cloud
-      endpoint: https://api.example.tpf.cloud
+      type: remote-http
+      endpoint: https://deploy.example.com
       organization: example
       application: payments
       environment: staging
-      mode: CUSTOMER_MANAGED
-      credential: oauth-session:cloud
+      mode: SELF_MANAGED
+      credential: oauth-session:remote
 ```
 
 Replace the example Maven paths with absolute paths on your host. Container installations use the
@@ -115,21 +115,29 @@ The initial `local-process` target supports verified `jar` and `native-binary` u
 `artifactId`. JARs use the configured Java executable and native units execute directly. All artefacts and Compiled
 Truth verify before any process starts. Readiness failure stops processes started by that attempt; success ends in
 `ACTIVE`. The container wrapper stops when the CLI exits and cannot preserve child application processes beyond
-that lifetime; it is suitable for verification and Cloud registration, not a persistent local runtime.
+that lifetime; it is suitable for verification and remote registration, not a persistent local runtime.
 
 Local containers, Kubernetes, LocalStack, and Lambda emulation are separate future Deployment Target providers. A
 local target is not defined as “run one JVM”.
 
-## Human Cloud deployment
+## Human remote deployment
 
-Configure the existing Application and Environment in `tpf-deploy.yaml`, using `credential: oauth-session:cloud`.
-Obtain the public CLI client ID and HTTPS issuer from your Cloud operator, then sign in explicitly:
+Configure the existing Application and Environment in `tpf-deploy.yaml`, using `type: remote-http` and
+`credential: oauth-session:remote`. Obtain the public CLI client ID and HTTPS issuer from your control-plane operator,
+then sign in explicitly:
 
 ```sh
 tpf auth login --issuer https://auth.example.com --client-id client_public
 tpf auth status
 tpf release verify --release pipeline-release.json
 tpf deploy staging --release pipeline-release.json
+```
+
+For a `MANAGED` remote environment that supports presigned worker intake, you can also validate, upload, and deploy a
+compiled worker ZIP directly:
+
+```sh
+tpf deploy staging --worker target/function.zip
 ```
 
 Login prints a verification URL and user code. Open that URL, approve access to your organisation and enter the code.
@@ -145,7 +153,7 @@ but does not revoke tokens already issued by the provider:
 tpf auth logout
 ```
 
-The default profile is `cloud`. To keep another profile, use `--profile <name>` with auth commands and select
+The default profile is `remote`. To keep another profile, use `--profile <name>` with auth commands and select
 `credential: oauth-session:<name>` in the target. Use `TPF_CREDENTIAL_DIRECTORY` to select a different credential
 directory consistently across auth and deploy commands; auth commands also accept `--credential-dir`. The directory
 requires a POSIX filesystem with owner-only permissions (directory `0700`, files `0600`) and no symlinked path
@@ -157,41 +165,41 @@ Container users must [mount it persistently and forward its container path](./cl
 A permission denial can mean missing deploy permission or organisation authority; signing in again cannot grant that
 access. Do not put access tokens, refresh tokens, API keys or client secrets in YAML or the Release Descriptor.
 
-The OSS CLI sends the exact descriptor bytes, bearer or workload credentials, and an idempotency key to the documented
-TPF Cloud API. The first Cloud target registers an immutable Release and creates a `CUSTOMER_MANAGED` Deployment for
-an existing Application and Environment. Its successful terminal status is `REGISTERED`; physical infrastructure,
-runtime verification, and activation are reported as `NOT_REQUESTED`.
+The OSS CLI sends the exact descriptor bytes, bearer or workload credentials, and an idempotency key to any control
+plane implementing the open [TPF Remote Deployment Protocol](https://github.com/The-Pipeline-Framework/pipelineframework-cli/blob/main/api/remote-deployment-v1.openapi.yaml).
+In `SELF_MANAGED` mode, the target registers an immutable Release and creates a Deployment whose terminal status is
+`REGISTERED`; physical infrastructure, runtime verification, and activation are reported as `NOT_REQUESTED`. In
+`MANAGED` mode, the control plane handles provisioning and routing while the CLI polls until `ACTIVATED` and prints any
+returned execution URLs.
 
-Cloud deployment, onboarding and related external services are private and are not shipped with the OSS CLI.
-Their APIs must be deployed and reachable before a Cloud command can work. An example URL is not an available
-service. The caller must already have organisation authority and the target Application and Environment.
+Remote deployment control planes, onboarding, and identity services are external to the OSS CLI and are not shipped
+with it. Any self-hosted control plane, third-party hosting provider, or managed service implementing the open protocol
+can serve as a `remote-http` endpoint. The public module is a thin protocol client and contains no provider-specific
+backend implementation.
 
-TPF Cloud itself is not part of the OSS repository. Organisation authority, Cloud domain records, provisioning, and
-Coordinator association remain in that private service. The public module is a thin API client and contains none of
-that private implementation.
-
-## CI Cloud deployment
+## CI remote deployment
 
 Start in a fresh directory with only the preserved descriptor plus external resolver and deployment configuration.
-Install a pinned native release and verify its checksum. Use `credential: oauth-client:ci` in the Cloud target and
-inject `TPF_OAUTH_CI_ISSUER`, `TPF_OAUTH_CI_CLIENT_ID`, and `TPF_OAUTH_CI_CLIENT_SECRET` through the CI secret store.
-Never put the secret in YAML, the descriptor or a build cache. The issuer and Cloud APIs must be reachable.
+Install a pinned native release and verify its checksum. Use `credential: oauth-client:ci` in the `remote-http` target
+and inject `TPF_OAUTH_CI_ISSUER`, `TPF_OAUTH_CI_CLIENT_ID`, and `TPF_OAUTH_CI_CLIENT_SECRET` through the CI secret
+store. Never put the secret in YAML, the descriptor or a build cache. The issuer and remote deployment APIs must be
+reachable.
 
 ```sh
 tpf release verify --release pipeline-release.json --output json
 tpf deploy staging --release pipeline-release.json --output json
 ```
 
-Provision a separate organisation-scoped OAuth service application with `tpf:deploy` access through your Cloud
-operator. The private identity API validates its credentials and organisation authority. A credential source with a
-different name uses `TPF_OAUTH_<UPPERCASE_NAME>_ISSUER`, `_CLIENT_ID` and `_CLIENT_SECRET`; hyphens become underscores.
+Provision a separate organisation-scoped OAuth service application with `tpf:deploy` access through your control-plane
+operator. The identity API validates its credentials and organisation authority. A credential source with a different
+name uses `TPF_OAUTH_<UPPERCASE_NAME>_ISSUER`, `_CLIENT_ID` and `_CLIENT_SECRET`; hyphens become underscores.
 
 CI acquires a short-lived token through client credentials at deployment time, without reading human credential files
 or prompting. Do not supply a developer's credential directory to a CI job.
-It needs neither a source checkout nor Maven. Successful Cloud registration reports `REGISTERED`; physical deployment,
-runtime verification and activation remain `NOT_REQUESTED`. Container CI can still pin the published image digest and
-use the [container mounts](./cli-installation#container-alternative) instead. The container wrapper forwards one
-selected `TPF_CREDENTIAL_*` variable; for `oauth-client:ci`, explicitly forward all three OAuth variables:
+It needs neither a source checkout nor Maven. Successful `SELF_MANAGED` registration reports `REGISTERED`; physical
+deployment, runtime verification and activation remain `NOT_REQUESTED`. Container CI can still pin the published image
+digest and use the [container mounts](./cli-installation#container-alternative) instead. The container wrapper forwards
+one selected `TPF_CREDENTIAL_*` variable; for `oauth-client:ci`, explicitly forward all three OAuth variables:
 
 ```sh
 # TPF_IMAGE is a pinned digest; OAuth values are already injected by the CI secret store.
