@@ -400,8 +400,8 @@ kbd {
   --vp-c-brand-2: #93c5fd;
   --vp-c-brand-3: #93c5fd;
   --vp-button-brand-bg: #2563eb;
-  --vp-button-brand-hover-bg: #3b82f6;
-  --vp-button-brand-active-bg: #1d4ed8;
+  --vp-button-brand-hover-bg: #1d4ed8;
+  --vp-button-brand-active-bg: #1e40af;
   --vp-button-brand-text: #ffffff;
   --vp-button-brand-hover-text: #ffffff;
   --vp-button-brand-active-text: #ffffff;
@@ -1622,23 +1622,20 @@ kbd {
   color: inherit;
   text-align: left;
   cursor: pointer;
-  opacity: 0.52;
-  transition: opacity 0.28s ease, border-color 0.28s ease, background-color 0.28s ease;
+  transition: border-color 0.28s ease, background-color 0.28s ease;
 }
 
 .tpf-story__step-trigger:hover {
-  opacity: 0.85;
+  border-color: rgb(148 163 184 / 24%);
   background: rgb(255 255 255 / 5%);
 }
 
 .tpf-story__step-trigger:focus-visible {
   outline: 3px solid #60a5fa;
   outline-offset: 2px;
-  opacity: 1;
 }
 
 .tpf-story__step.is-active .tpf-story__step-trigger {
-  opacity: 1;
   border-color: rgb(96 165 250 / 28%);
   border-left-color: #60a5fa;
   background: rgb(15 23 42 / 78%);

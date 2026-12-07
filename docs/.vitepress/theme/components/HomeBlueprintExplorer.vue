@@ -233,8 +233,9 @@ function onKeydown(event, idx) {
         <p class="tpf-eyebrow">PRODUCTION BLUEPRINTS</p>
         <h2 id="tpf-blueprints-heading" class="tpf-display-h2">Real systems, reduced to their contract</h2>
         <p class="tpf-lead">
-          Each excerpt comes from a live, tested open-source repository—showing how one <code>.tpl</code> model handles
-          streaming, human approvals, governed SaaS agents, and concurrent lookups. Open any repository for the complete runnable system.
+          These excerpts pair live, tested open-source repositories with worked language guides—showing how one
+          <code>.tpl</code> model handles streaming, human approvals, governed SaaS agents, and concurrent lookups.
+          Open any repository for the complete runnable system, or open the guide for full syntax.
         </p>
       </header>
 
@@ -247,6 +248,7 @@ function onKeydown(event, idx) {
           type="button"
           role="tab"
           class="tpf-bp-tab"
+          aria-controls="bp-tabpanel"
           :aria-selected="selectedId === bp.id ? 'true' : 'false'"
           :tabindex="selectedId === bp.id ? 0 : -1"
           @click="selectTab(bp.id, idx)"
@@ -257,6 +259,7 @@ function onKeydown(event, idx) {
       </div>
 
       <div
+        id="bp-tabpanel"
         :key="current.id"
         class="tpf-bp-panel tpf-swap-in"
         role="tabpanel"

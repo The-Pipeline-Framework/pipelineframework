@@ -284,6 +284,13 @@ function linesForChapter(ch) {
 function selectChapter(index) {
   activeIndex.value = index
   copied.value = false
+  clearTimeout(copyTimer)
+}
+
+function selectLang(lang) {
+  selectedLang.value = lang
+  copied.value = false
+  clearTimeout(copyTimer)
 }
 
 async function copyCode() {
@@ -310,6 +317,7 @@ onMounted(() => {
           if (!Number.isNaN(idx)) {
             activeIndex.value = idx
             copied.value = false
+            clearTimeout(copyTimer)
           }
         }
       }
@@ -379,7 +387,7 @@ onBeforeUnmount(() => {
                   type="button"
                   class="tpf-lang-pill"
                   :aria-pressed="selectedLang === key ? 'true' : 'false'"
-                  @click="selectedLang = key"
+                  @click="selectLang(key)"
                 >
                   {{ variant.label }}
                 </button>
@@ -429,7 +437,7 @@ onBeforeUnmount(() => {
                   type="button"
                   class="tpf-lang-pill"
                   :aria-pressed="selectedLang === key ? 'true' : 'false'"
-                  @click="selectedLang = key"
+                  @click="selectLang(key)"
                 >
                   {{ variant.label }}
                 </button>

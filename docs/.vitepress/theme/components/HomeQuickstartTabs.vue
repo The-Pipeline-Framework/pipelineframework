@@ -15,7 +15,7 @@
 -->
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 
 const props = defineProps({
   agentCommand: {
@@ -37,15 +37,20 @@ const languages = [
   { id: 'php', label: 'PHP' }
 ]
 
+const activeLanguage = computed(
+  () => languages.find((lang) => lang.id === activeLang.value) ?? languages[0]
+)
+
 const cliCommand = computed(() => {
+  const lang = activeLanguage.value
   return [
     '# 1. Install the standalone native tpf CLI (no JDK or Docker required)',
     'brew install The-Pipeline-Framework/tap/tpf',
     '',
-    `# 2. Generate typed ${activeLang.value} stubs and contract lockfile from .tpl`,
-    `tpf generate --pipeline pipeline.tpl --lang ${activeLang.value} --out ./generated`,
+    `# 2. From a directory containing pipeline.tpl, generate typed ${lang.label} stubs and contract lockfile`,
+    `tpf generate --pipeline pipeline.tpl --lang ${lang.id} --out ./generated`,
     '',
-    '# 3. Run locally with crash-safe state, durable Await, and replay capture',
+    `# 3. Start your ${lang.label} function host on 127.0.0.1:4100 first, then run locally with durable state`,
     'tpf dev --pipeline pipeline.tpl --data-dir .tpf/dev-state --function-host http://127.0.0.1:4100'
   ].join('\n')
 })
@@ -55,7 +60,18 @@ const activeCopyText = computed(() => (activeTab.value === 'cli' ? cliCommand.va
 function selectTab(id) {
   activeTab.value = id
   copied.value = false
+  clearTimeout(copyTimer)
 }
+
+function selectLang(id) {
+  activeLang.value = id
+  copied.value = false
+  clearTimeout(copyTimer)
+}
+
+onBeforeUnmount(() => {
+  clearTimeout(copyTimer)
+})
 
 function onTabKeydown(event, index) {
   const tabs = ['cli', 'agent']
@@ -107,6 +123,7 @@ async function copySnippet() {
           type="button"
           role="tab"
           class="tpf-tab-btn"
+          aria-controls="qs-panel-cli"
           :aria-selected="activeTab === 'cli' ? 'true' : 'false'"
           :tabindex="activeTab === 'cli' ? 0 : -1"
           @click="selectTab('cli')"
@@ -120,6 +137,7 @@ async function copySnippet() {
           type="button"
           role="tab"
           class="tpf-tab-btn"
+          aria-controls="qs-panel-agent"
           :aria-selected="activeTab === 'agent' ? 'true' : 'false'"
           :tabindex="activeTab === 'agent' ? 0 : -1"
           @click="selectTab('agent')"
@@ -132,6 +150,7 @@ async function copySnippet() {
 
     <div class="tpf-quickstart__body">
       <div
+        id="qs-panel-cli"
         role="tabpanel"
         aria-labelledby="qs-tab-cli"
         :hidden="activeTab !== 'cli'"
@@ -147,7 +166,7 @@ async function copySnippet() {
                 type="button"
                 class="tpf-pill-toggle"
                 :aria-pressed="activeLang === lang.id ? 'true' : 'false'"
-                @click="activeLang = lang.id"
+                @click="selectLang(lang.id)"
               >
                 {{ lang.label }}
               </button>
@@ -166,6 +185,7 @@ async function copySnippet() {
       </div>
 
       <div
+        id="qs-panel-agent"
         role="tabpanel"
         aria-labelledby="qs-tab-agent"
         :hidden="activeTab !== 'agent'"
