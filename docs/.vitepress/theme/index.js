@@ -79,12 +79,6 @@ export default {
   Layout() {
     return h('div', [
       h(DefaultTheme.Layout, null, {
-        'home-hero-info-before': () =>
-          h('div', { class: 'tpf-hero-eyebrow' }, [
-            h('span', { class: 'tpf-hero-eyebrow__badge' }, 'Open Source · Apache-2.0'),
-            h('span', { class: 'tpf-hero-eyebrow__sep', 'aria-hidden': 'true' }, '·'),
-            h('span', { class: 'tpf-hero-eyebrow__text' }, 'Durable Pipelines & AI Applications')
-          ]),
         'home-hero-image': () => h(HomeHeroCodeCard),
         'doc-before': () => h(VersionBadge),
         'doc-after': () => h(CoffeeFaqFooter),

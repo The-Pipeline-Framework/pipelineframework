@@ -651,7 +651,7 @@ export default defineConfig({
         },
 
         nav: [
-            {text: 'Get Started', link: '/develop/pipeline-language/'},
+            {text: 'Get Started', link: '/#start'},
             ...topNavSections,
             {text: 'Versions', link: '/versions/', activeMatch: '^/versions(?:/|$)'}
         ],

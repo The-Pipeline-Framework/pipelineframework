@@ -19,20 +19,17 @@ import { computed, nextTick, ref } from 'vue'
 
 const blueprints = [
   {
-    id: 'payments',
-    tab: 'Streaming Payments',
-    domain: 'FinTech · Kafka Durable Await',
-    title: 'High-throughput payment clearing with durable waits',
-    description: 'Admit CSV files, stream thousands of payment records through an asynchronous Kafka provider with signed resume tokens, branch exhaustively over approved/unapproved unions, and publish reconciled output.',
-    repoName: 'csv-kafka-payments',
-    repoUrl: 'https://github.com/The-Pipeline-Framework/csv-kafka-payments',
-    guideName: 'Await Boundaries',
-    guideUrl: '/architecture/await-boundaries',
-    filename: 'csv-payments · pipeline.tpl (excerpt)',
+    id: 'await-branching',
+    tab: 'Await & Branching',
+    title: 'Durable waits and exhaustive branching',
+    description: 'Stream rows through Kafka with signed resume tokens, attach persistence as an aspect, and branch exhaustively over typed unions.',
+    linkLabel: 'csv-kafka-payments',
+    linkUrl: 'https://github.com/The-Pipeline-Framework/csv-kafka-payments',
+    filename: 'csv-payments · pipeline.tpl',
     guarantees: [
       'Streaming cardinality (*) verified at compile time',
-      'Idempotent Kafka await survives broker and worker restarts',
-      'Exhaustive union match handles every approval outcome'
+      'and persistence attaches storage outside business logic',
+      'Exhaustive match handles every approval outcome'
     ],
     code: `app "csv-payments" via grpc
 
@@ -59,55 +56,82 @@ pipeline of PaymentOutput*: main
   to csv-payment-output-files`
   },
   {
-    id: 'approvals',
-    tab: 'Human-in-the-Loop',
-    domain: 'Operations · Interaction API Await',
-    title: 'Suspend safely for human decisions—without polling tables',
-    description: 'Validate an incoming order, persist a pending approval, and suspend durably for up to 30 minutes waiting for an operator decision via the Interaction API. Duplicate callbacks reconcile cleanly.',
-    repoName: 'restaurant-approval',
-    repoUrl: 'https://github.com/The-Pipeline-Framework/pipelineframework-examples/tree/main/restaurant-approval',
-    guideName: 'Await & Interactions',
-    guideUrl: '/architecture/await-boundaries',
-    filename: 'restaurant-approval · pipeline.tpl (excerpt)',
+    id: 'aspects-cache',
+    tab: 'Persistence & Cache',
+    title: 'Automatic persistence and cache-backed replay',
+    description: 'Side-effect plugins run persistence and caching around pure steps—storing business records and capturing outputs for deterministic replay.',
+    linkLabel: 'Caching & replay',
+    linkUrl: '/architecture/caching/',
+    filename: 'order-approval · pipeline.tpl',
     guarantees: [
-      'Process restarts never drop in-flight operator waits',
-      'Idempotency key deduplicates repeated approval clicks',
-      'Typed Accepted / Declined union drives finalisation'
+      'Side-effect aspects never transform or pollute business code',
+      'Automatic persistence records stage outputs declaratively',
+      'Caching stores step outputs so runs replay cleanly'
     ],
-    code: `app "Restaurant Approval" via rest on compute
+    code: `plugin persist = org.pipelineframework.plugin.persistence.PersistenceService
+plugin cache   = org.pipelineframework.plugin.cache.CacheService
 
-union RestaurantDecision
-  accepted: RestaurantOrderAccepted
-  declined: RestaurantOrderDeclined
-
-pipeline of TerminalOrderState: main
-  validateOrderRequest  PlaceRestaurantOrderRequest
-  createPendingApproval ValidatedRestaurantOrderRequest
-    await PendingRestaurantApproval (
+pipeline of FinalDecision: main and persist
+  validate OrderDraft and cache and persist
+  request  ValidatedOrder and persist
+    await PendingApproval (
       timeout     = 30m,
-      idempotency = [orderId],
       correlation = interactionId,
-      transport   = interaction-api
-    )
-  finalize RestaurantDecision terminal`
+      transport   = interaction-api,
+      completion  = ApprovalAnswer using FinalDecision (
+        orderId  = pending.orderId,
+        approved = answer.approved,
+        reviewer = answer.reviewer ?? "auto"
+      )
+    )`
   },
   {
-    id: 'saas-agent',
-    tab: 'Governed SaaS Agent',
-    domain: 'AI & SaaS · Reusable Blocks & Policy',
-    title: 'Reuse a bounded agent loop while keeping write authority',
-    description: 'Import a packaged GraphQL agent Block as a compile-time dependency. Only SHA-256 pinned GraphQL queries and mutations are reachable by the model, and writes enforce idempotency and provider confirmation.',
-    repoName: 'graphql-block-proof',
-    repoUrl: 'https://github.com/The-Pipeline-Framework/pipelineframework-examples/tree/main/graphql-block-proof',
-    guideName: 'Blocks & Connectors',
-    guideUrl: '/develop/pipeline-language/blocks-and-connectors',
-    filename: 'customer-ops · pipeline.tpl (excerpt)',
+    id: 'guards-parallel',
+    tab: 'Guards & Parallel',
+    title: 'Inline guards, concurrent lookups, and routing',
+    description: 'Reject invalid inputs inline, fan out independent queries in parallel, and route into typed unions with zero glue classes.',
+    linkLabel: 'Expressions & parallel guide',
+    linkUrl: '/develop/pipeline-language/expressions-and-parallel',
+    filename: 'order-pricing · pipeline.tpl',
     guarantees: [
-      'Models never invent arbitrary GraphQL strings at runtime',
-      'Duplicate mutations return recorded provider outcomes',
-      'Consuming app retains credentials, documents, and policy'
+      'Pure inline guard and route expressions checked at compile time',
+      'Concurrent parallel / join arms captured for deterministic replay',
+      'No boilerplate services for simple domain glue'
     ],
-    code: `connector primary-graphql = graphql.smallrye@1 (
+    code: `app "Order Pricing" via rest on compute
+
+pipeline of Decision: main
+  guard RawOrder (
+    when   = input.subtotal > 0.0,
+    code   = "INVALID_SUBTOTAL",
+    reason = "Order subtotal must be positive"
+  )
+  parallel RawOrder
+    pricing:   query using pricing-api.quote@1 (capture = [sku, qty])
+    inventory: query using stock-api.check@1 (capture = [sku])
+  join EnrichedOrder
+  route EnrichedOrder to OrderRoute
+    when input.pricing.total <= 500.0: autoApproved (id = input.pricing.id)
+    otherwise: needsReview (id = input.pricing.id)
+  match OrderRoute
+    autoApproved: confirm AutoApproved
+    needsReview:  review ReviewRequest`
+  },
+  {
+    id: 'blocks-recursion',
+    tab: 'Blocks & Recursion',
+    title: 'Reusable Blocks and bounded agent recursion',
+    description: 'Import packaged agent loops (pipeline ... using self) as compile-time Blocks while your app keeps connector credentials and command policy.',
+    linkLabel: 'graphql-block-proof',
+    linkUrl: 'https://github.com/The-Pipeline-Framework/pipelineframework-examples/tree/main/graphql-block-proof',
+    filename: 'customer-ops · pipeline.tpl',
+    guarantees: [
+      'Blocks package typed routing, reduction, and bounded recursion',
+      'Commands enforce idempotency and provider confirmation',
+      'App keeps credentials and write authority'
+    ],
+    code: `connector decision-model  = llm.openai@1 (connection = "primary-llm")
+connector primary-graphql = graphql.smallrye@1 (
   connection = "primary-graphql",
   operations = (
     "customer.lookup" = (kind = QUERY,    sha256 = "bce03f64..."),
@@ -128,39 +152,6 @@ use block org.pipelineframework.graphql/graphql-agent
 
 pipeline of GraphQlAgentCompletion: main
   pipeline GraphQlAgentState using graphql-agent terminal`
-  },
-  {
-    id: 'parallel',
-    tab: 'Parallel Fork-Join',
-    domain: 'Commerce · Inline Guards & Concurrency',
-    title: 'Guard invariants and fan out lookups with zero glue code',
-    description: 'Reject invalid orders inline before spending external calls, fan out concurrent pricing and inventory Queries via structured parallel / join, and project the final typed result right in .tpl.',
-    repoName: 'Expressions & Parallel Guide',
-    repoUrl: '/develop/pipeline-language/expressions-and-parallel',
-    guideName: 'TPL Language Reference',
-    guideUrl: '/develop/pipeline-language/reference',
-    filename: 'order-pricing · pipeline.tpl',
-    guarantees: [
-      'Pure inline expressions are statically checked and total',
-      'Concurrent arms capture observations for deterministic replay',
-      'Zero boilerplate microservice classes for trivial glue'
-    ],
-    code: `app "Order Pricing" via rest on compute
-
-pipeline of PricedOrder: main
-  guard RawOrder (
-    when   = input.subtotal > 0.0,
-    code   = "INVALID_SUBTOTAL",
-    reason = "Order subtotal must be positive"
-  )
-  parallel RawOrder
-    quote: query using pricing.quote@1 (capture = [orderId])
-    stock: query using inventory.check@1 (capture = [orderId])
-  join EnrichedOrder
-  finalize EnrichedOrder: PricedOrder (
-    orderId = input.quote.orderId,
-    total   = input.quote.amount
-  )`
   }
 ]
 
@@ -172,9 +163,9 @@ const current = computed(() =>
 )
 
 const TPL_KEYWORDS = new Set([
-  'app', 'connector', 'union', 'use', 'block', 'bind', 'pipeline', 'of',
-  'from', 'to', 'and', 'await', 'match', 'terminal', 'using', 'via', 'on',
-  'guard', 'parallel', 'join', 'query', 'command', 'process', 'finalize'
+  'app', 'connector', 'plugin', 'union', 'use', 'block', 'bind', 'pipeline', 'of',
+  'from', 'to', 'and', 'await', 'match', 'route', 'when', 'otherwise', 'terminal',
+  'using', 'via', 'on', 'guard', 'parallel', 'join', 'query', 'command', 'process', 'finalize', 'self'
 ])
 
 const PRIMITIVES = new Set(['grpc', 'rest', 'local', 'compute', 'kafka', 'QUERY', 'MUTATION', 'AUTOMATED', 'PROVIDER_ACKNOWLEDGED'])
@@ -230,16 +221,10 @@ function onKeydown(event, idx) {
   <section class="tpf-band tpf-band--light tpf-blueprints" aria-labelledby="tpf-blueprints-heading">
     <div class="tpf-band__inner">
       <header class="tpf-section-header tpf-reveal">
-        <p class="tpf-eyebrow">PRODUCTION BLUEPRINTS</p>
-        <h2 id="tpf-blueprints-heading" class="tpf-display-h2">Real systems, reduced to their contract</h2>
-        <p class="tpf-lead">
-          These excerpts pair live, tested open-source repositories with worked language guides—showing how one
-          <code>.tpl</code> model handles streaming, human approvals, governed SaaS agents, and concurrent lookups.
-          Open any repository for the complete runnable system, or open the guide for full syntax.
-        </p>
+        <h2 id="tpf-blueprints-heading" class="tpf-display-h2">More TPL in action</h2>
       </header>
 
-      <div class="tpf-bp-tabs" role="tablist" aria-label="Production architecture blueprints">
+      <div class="tpf-bp-tabs" role="tablist" aria-label="TPL examples">
         <button
           v-for="(bp, idx) in blueprints"
           :key="bp.id"
@@ -279,7 +264,6 @@ function onKeydown(event, idx) {
           </div>
 
           <aside class="tpf-bp-meta">
-            <p class="tpf-bp-meta__domain">{{ current.domain }}</p>
             <h3 class="tpf-bp-meta__title">{{ current.title }}</h3>
             <p class="tpf-bp-meta__desc">{{ current.description }}</p>
 
@@ -289,25 +273,16 @@ function onKeydown(event, idx) {
 
             <div class="tpf-bp-meta__actions">
               <a
-                class="tpf-btn-primary"
-                :href="current.repoUrl"
-                :target="current.repoUrl.startsWith('http') ? '_blank' : undefined"
-                :rel="current.repoUrl.startsWith('http') ? 'noopener noreferrer' : undefined"
+                class="tpf-bp-meta__link"
+                :href="current.linkUrl"
+                :target="current.linkUrl.startsWith('http') ? '_blank' : undefined"
+                :rel="current.linkUrl.startsWith('http') ? 'noopener noreferrer' : undefined"
               >
-                Explore {{ current.repoName }} {{ current.repoUrl.startsWith('http') ? '↗' : '→' }}
-              </a>
-              <a class="tpf-btn-ghost" :href="current.guideUrl">
-                {{ current.guideName }} →
+                {{ current.linkLabel }} {{ current.linkUrl.startsWith('http') ? '↗' : '→' }}
               </a>
             </div>
           </aside>
         </div>
-
-      <p class="tpf-bp-footer-note">
-        Looking for more runnable systems—including the <strong>QuickBooks MCP Collections Briefing</strong>,
-        <strong>Polyglot Cross-Language Proof</strong>, and <strong>Spring Foreign Host Proof</strong>?
-        <a href="/develop/examples/">Browse the complete Examples Guide →</a>
-      </p>
     </div>
   </section>
 </template>

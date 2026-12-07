@@ -21,12 +21,11 @@ const chapters = [
   {
     id: 'flow',
     step: '01',
-    kicker: 'THE FLOW',
-    title: 'Read the whole system in twelve lines',
-    body: 'Every stage is a verb and a typed noun. Reads (query), external side effects (command), and pure business checks stay unmistakably distinct—so retries, recovery, and replay follow semantics instead of guessing.',
+    title: 'The flow',
+    body: 'Reads (query), external effects (command), and pure business steps stay unmistakably distinct.',
     filename: 'pipeline.tpl · Application Flow',
     lang: 'tpl',
-    highlightNote: 'One file declares the entire execution graph, checked at compile time.',
+    highlightNote: 'One compile-checked execution graph.',
     code: `module demo.video
 app "ProductVideo" via local on compute
 
@@ -42,12 +41,11 @@ pipeline of VideoResult: main
   {
     id: 'types',
     step: '02',
-    kicker: 'CANONICAL TYPES',
-    title: 'Declare data once, keep exact precision everywhere',
-    body: 'Canonical records and unions compile into thin language bindings (types.ts, types.py, types.php, Java records) plus a versioned lockfile. Exact int64 and decimal values cross languages without floating-point drift.',
+    title: 'Canonical types',
+    body: 'Declared once; compiled to TS, Python, PHP, and Java with exact precision.',
     filename: 'pipeline.tpl · Canonical Records',
     lang: 'tpl',
-    highlightNote: 'Compiled into types.ts, types.py, types.php, Java records, and pipeline.idl.json.',
+    highlightNote: 'Generates types.ts, types.py, types.php, Java records, and lockfile.',
     code: `record ProductDetails
   jobId:        string
   title:        string
@@ -67,12 +65,11 @@ record ScriptedProduct
   {
     id: 'boundaries',
     step: '03',
-    kicker: 'HOST AUTHORITY',
-    title: 'Keep models, secrets, and SaaS boundaries outside your core',
-    body: 'LLM prompts, timeouts, MCP catalogues, GraphQL digests, and API credentials are pinned at the Connector boundary. Pure business steps never touch tokens, HTTP clients, or retry loops.',
-    filename: 'pipeline.tpl · Pinned Connectors',
+    title: 'Connectors & purity',
+    body: 'Models, APIs, timeouts, and secrets stay on connectors—keeping business logic pure and testable.',
+    filename: 'pipeline.tpl · Connectors',
     lang: 'tpl',
-    highlightNote: 'Credentials resolve behind the host boundary—zero secrets ever enter pipeline values.',
+    highlightNote: 'Business functions never touch HTTP clients or credentials.',
     code: `connector script-llm = llm.query@1 (
   protocol     = "ollama",
   model        = "gemma4:12b-it-qat",
@@ -92,11 +89,10 @@ connector video-io = polyglot.connector@1 (
   {
     id: 'business',
     step: '04',
-    kicker: 'PLAIN BUSINESS CODE',
-    title: 'Author pure functions in whatever language your team uses',
-    body: 'Unlike workflow SDKs that lock orchestration inside each language with determinism rules and replay pitfalls, TPL owns the flow once. Your business steps stay ordinary, unit-testable functions in TypeScript, Python, PHP, Spring Boot, or Quarkus Java.',
+    title: 'Plain functions',
+    body: 'Ordinary, unit-testable functions in your language. Zero workflow SDK imports.',
     hasLanguages: true,
-    highlightNote: 'Real validateShortScript step from MokapotLabs/product-video-genai — zero workflow SDK imports.',
+    highlightNote: 'validateShortScript from MokapotLabs/product-video-genai.',
     variants: {
       typescript: {
         label: 'TypeScript',
@@ -199,8 +195,8 @@ public class ProductFunctions {
 const activeIndex = ref(0)
 const selectedLang = ref('typescript')
 const copied = ref(false)
-const stepRefs = ref([])
-let observer = null
+const triggerRefs = ref([])
+let rafId = 0
 let copyTimer = null
 
 const activeChapter = computed(() => chapters[activeIndex.value] ?? chapters[0])
@@ -307,33 +303,59 @@ async function copyCode() {
   }
 }
 
-onMounted(() => {
-  if (typeof IntersectionObserver === 'undefined') return
-  observer = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          const idx = Number(entry.target.dataset.chapterIndex)
-          if (!Number.isNaN(idx)) {
-            activeIndex.value = idx
-            copied.value = false
-            clearTimeout(copyTimer)
-          }
-        }
-      }
-    },
-    {
-      rootMargin: '-34% 0px -46% 0px',
-      threshold: 0
+function syncActiveChapterFromScroll() {
+  if (typeof window === 'undefined') return
+  const triggers = triggerRefs.value
+  if (!triggers.length) return
+
+  // Keep the focal line fixed relative to the viewport (matching the sticky .tpf-stage
+  // upper-middle band) rather than reading stage.getBoundingClientRect(), because stage
+  // height varies by chapter and would oscillate when unpinned at the section bottom.
+  const focalY = Math.min(window.innerHeight * 0.33, 290)
+
+  let bestIdx = 0
+  let bestDistance = Number.POSITIVE_INFINITY
+
+  for (let i = 0; i < triggers.length; i += 1) {
+    const el = triggers[i]
+    if (!el) continue
+    const rect = el.getBoundingClientRect()
+    const cardCenter = rect.top + rect.height * 0.5
+    const distance = Math.abs(cardCenter - focalY)
+    if (distance < bestDistance) {
+      bestDistance = distance
+      bestIdx = i
     }
-  )
-  stepRefs.value.forEach((el) => {
-    if (el) observer.observe(el)
+  }
+
+  if (activeIndex.value !== bestIdx) {
+    activeIndex.value = bestIdx
+    copied.value = false
+    clearTimeout(copyTimer)
+  }
+}
+
+function scheduleSync() {
+  if (rafId || typeof window === 'undefined') return
+  rafId = window.requestAnimationFrame(() => {
+    rafId = 0
+    syncActiveChapterFromScroll()
   })
+}
+
+onMounted(() => {
+  if (typeof window === 'undefined') return
+  syncActiveChapterFromScroll()
+  window.addEventListener('scroll', scheduleSync, { passive: true })
+  window.addEventListener('resize', scheduleSync, { passive: true })
 })
 
 onBeforeUnmount(() => {
-  observer?.disconnect()
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('scroll', scheduleSync)
+    window.removeEventListener('resize', scheduleSync)
+    if (rafId) window.cancelAnimationFrame(rafId)
+  }
   clearTimeout(copyTimer)
 })
 </script>
@@ -342,15 +364,9 @@ onBeforeUnmount(() => {
   <section class="tpf-band tpf-band--obsidian tpf-story" aria-labelledby="tpf-story-heading">
     <div class="tpf-band__inner">
       <header class="tpf-story__intro tpf-reveal">
-        <p class="tpf-eyebrow tpf-eyebrow--dark">THE PIPELINE LANGUAGE (.tpl)</p>
         <h2 id="tpf-story-heading" class="tpf-display-h2 tpf-display-h2--dark">
           One architecture language.<br />Every runtime language.
         </h2>
-        <p class="tpf-lead tpf-lead--dark">
-          Unlike workflow SDKs such as Temporal—where orchestration is embedded in each language with
-          language-specific determinism rules—TPF separates flow from code. Walk through one real
-          application (<strong>ProductVideo</strong>) to see all four layers in place.
-        </p>
       </header>
 
       <div class="tpf-story__grid">
@@ -359,12 +375,12 @@ onBeforeUnmount(() => {
           <article
             v-for="(ch, idx) in chapters"
             :key="ch.id"
-            :ref="(el) => { if (el) stepRefs[idx] = el }"
             :data-chapter-index="idx"
             class="tpf-story__step"
             :class="{ 'is-active': activeIndex === idx }"
           >
             <button
+              :ref="(el) => { if (el) triggerRefs[idx] = el }"
               type="button"
               class="tpf-story__step-trigger"
               :aria-current="activeIndex === idx ? 'step' : undefined"
@@ -372,7 +388,6 @@ onBeforeUnmount(() => {
             >
               <span class="tpf-story__step-meta">
                 <span class="tpf-story__step-num">{{ ch.step }}</span>
-                <span class="tpf-story__step-kicker">{{ ch.kicker }}</span>
               </span>
               <h3 class="tpf-story__step-title">{{ ch.title }}</h3>
               <p class="tpf-story__step-body">{{ ch.body }}</p>
@@ -412,7 +427,7 @@ onBeforeUnmount(() => {
                   type="button"
                   class="tpf-stage__dot"
                   :class="{ 'is-active': activeIndex === idx }"
-                  :aria-label="`Jump to step ${ch.step}: ${ch.kicker}`"
+                  :aria-label="`Jump to step ${ch.step}: ${ch.title}`"
                   @click="selectChapter(idx)"
                 >
                   {{ ch.step }}
@@ -464,12 +479,6 @@ onBeforeUnmount(() => {
             </div>
           </div>
         </div>
-      </div>
-
-      <div class="tpf-story__links">
-        <a href="/develop/pipeline-language/">Read the TPL Guide →</a>
-        <a href="/develop/pipeline-language/expressions-and-parallel">Inline Expressions &amp; Parallel Fork-Join →</a>
-        <a href="/develop/pipeline-language/migrating-from-yaml">Migrating from <code>pipeline.yaml</code> →</a>
       </div>
     </div>
     <span class="visually-hidden" aria-live="polite">{{ copied ? 'Code copied to clipboard.' : '' }}</span>

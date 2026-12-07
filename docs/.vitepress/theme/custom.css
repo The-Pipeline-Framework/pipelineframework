@@ -1158,8 +1158,8 @@ kbd {
 
 .VPHome .VPHero {
   position: relative;
-  padding-top: calc(var(--vp-nav-height) + clamp(3rem, 5vw, 4.75rem)) !important;
-  padding-bottom: clamp(3rem, 5vw, 4.5rem) !important;
+  padding-top: calc(var(--vp-nav-height) + clamp(2.5rem, 4.5vw, 4rem)) !important;
+  padding-bottom: clamp(2rem, 3.5vw, 3rem) !important;
   background-color: var(--vp-c-bg);
   background-image:
     radial-gradient(ellipse 65% 55% at 78% 18%, rgb(37 99 235 / 9%), transparent 68%),
@@ -1393,13 +1393,14 @@ kbd {
   padding-block: clamp(4.5rem, 7.5vw, 7rem);
 }
 
-.tpf-band--strip {
-  padding-block: 1.35rem;
-  border-block: 1px solid var(--vp-c-divider);
+.tpf-band--start {
+  scroll-margin-top: calc(var(--vp-nav-height) + 16px);
+  padding-block: clamp(1.5rem, 2.8vw, 2.25rem);
+  border-top: 1px solid var(--vp-c-divider);
   background: var(--tpf-light-surface);
 }
 
-.dark .tpf-band--strip {
+.dark .tpf-band--start {
   background: #0f1422;
   border-color: rgb(148 163 184 / 14%);
 }
@@ -1858,6 +1859,12 @@ kbd {
   color: #93c5fd !important;
 }
 
+@media (min-width: 960px) {
+  .tpf-story__steps {
+    padding-bottom: clamp(4rem, 16vh, 9rem);
+  }
+}
+
 @media (max-width: 959px) {
   .tpf-story__grid {
     grid-template-columns: 1fr;
@@ -2063,6 +2070,18 @@ kbd {
   margin-top: auto;
 }
 
+.tpf-bp-meta__link {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--vp-c-brand-1) !important;
+  text-decoration: none;
+}
+
+.tpf-bp-meta__link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
 .tpf-bp-footer-note {
   margin: 2rem 0 0 !important;
   font-size: 0.98rem;
@@ -2226,10 +2245,10 @@ kbd {
   margin-bottom: 0.7rem;
 }
 
-.tpf-card-head h3 {
-  margin: 0 !important;
+.tpf-lang-card h3 {
+  margin: 0 0 0.6rem !important;
   font-family: var(--vp-font-family-display);
-  font-size: 1.22rem;
+  font-size: 1.2rem;
   font-weight: 700;
   color: var(--vp-c-text-1) !important;
 }
@@ -2273,69 +2292,52 @@ kbd {
   .tpf-lang-grid > * { grid-column: span 1 !important; }
 }
 
-/* Quickstart Strip (Spacious) */
-.tpf-quickstart-spacer {
-  margin-top: clamp(3.5rem, 6vw, 5rem);
-}
-
+/* Compact Install Bar (.tpf-quickstart) */
 .tpf-quickstart {
-  padding: clamp(1.5rem, 3vw, 2.25rem);
-  border: 1px solid var(--vp-c-border);
-  border-radius: 18px;
-  background: var(--tpf-light-surface);
+  border: 1px solid rgb(148 163 184 / 22%);
+  border-radius: 14px;
+  background: #090e1a;
+  color: #e2e8f0;
+  overflow: hidden;
+  box-shadow: 0 12px 32px rgb(2 6 23 / 12%);
 }
 
 .dark .tpf-quickstart {
-  background: #111624;
-  border-color: rgb(148 163 184 / 16%);
+  border-color: rgb(148 163 184 / 18%);
+  box-shadow: 0 14px 36px rgb(0 0 0 / 32%);
 }
 
 .tpf-quickstart__header {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 1.25rem;
-  margin-bottom: 1.35rem;
-}
-
-.tpf-quickstart .tpf-section-eyebrow {
-  margin: 0 0 0.5rem !important;
-  color: var(--vp-c-brand-1);
-  font-family: var(--vp-font-family-display);
-  font-size: 0.82rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.tpf-quickstart .tpf-section-title {
-  margin: 0 !important;
-  max-width: 34ch;
-  font-size: clamp(1.45rem, 1.2rem + 1vw, 2rem) !important;
-  line-height: 1.15;
+  gap: 0.85rem;
+  padding: 0.65rem 1rem;
+  border-bottom: 1px solid rgb(148 163 184 / 14%);
+  background: #0f172a;
 }
 
 .tpf-quickstart__tabs {
   display: inline-flex;
-  border: 1px solid var(--vp-c-border);
-  border-radius: 10px;
-  background: var(--vp-c-bg);
-  padding: 0.25rem;
-  gap: 0.25rem;
+  gap: 0.3rem;
 }
 
 .tpf-tab-btn {
-  min-block-size: 40px;
-  padding: 0.4rem 1rem;
-  border: 0;
+  min-block-size: 36px;
+  padding: 0.3rem 0.85rem;
+  border: 1px solid transparent;
   border-radius: 7px;
   background: transparent;
-  color: var(--vp-c-text-2);
+  color: #94a3b8;
   font-family: var(--vp-font-family-base);
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
+}
+
+.tpf-tab-btn:hover {
+  color: #f8fafc;
 }
 
 .tpf-tab-btn[aria-selected="true"] {
@@ -2343,23 +2345,20 @@ kbd {
   color: var(--vp-button-brand-text);
 }
 
-.tpf-tab-btn[aria-selected="true"] code {
+.tpf-tab-btn code {
   background: transparent !important;
   border: 0 !important;
   color: inherit !important;
 }
 
 .tpf-tab-btn:focus-visible {
-  outline: 3px solid var(--vp-c-brand-1);
+  outline: 2px solid #93c5fd;
   outline-offset: 2px;
 }
 
 .tpf-quickstart__panel-inner {
-  border: 1px solid rgb(148 163 184 / 20%);
-  border-radius: 14px;
   background: #090e1a;
   color: #e2e8f0;
-  overflow: hidden;
 }
 
 .tpf-quickstart__toolbar {
@@ -2367,10 +2366,8 @@ kbd {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.85rem;
-  padding: 0.85rem 1.2rem;
-  border-bottom: 1px solid rgb(148 163 184 / 14%);
-  background: #0f172a;
+  gap: 0.65rem;
+  padding: 0.7rem 1.2rem 0;
 }
 
 .tpf-quickstart__lang-group {

@@ -93,12 +93,19 @@ test('homepage interactive tabs connect controls to panels', () => {
     new URL('../.vitepress/theme/components/HomeQuickstartTabs.vue', import.meta.url),
     'utf8'
   )
+  const scrollStory = readFileSync(
+    new URL('../.vitepress/theme/components/HomeScrollStory.vue', import.meta.url),
+    'utf8'
+  )
   assert.match(blueprintExplorer, /aria-controls="bp-tabpanel"/)
   assert.match(blueprintExplorer, /id="bp-tabpanel"/)
   assert.match(quickstartTabs, /aria-controls="qs-panel-cli"/)
   assert.match(quickstartTabs, /id="qs-panel-cli"/)
   assert.match(quickstartTabs, /aria-controls="qs-panel-agent"/)
   assert.match(quickstartTabs, /id="qs-panel-agent"/)
+  assert.match(scrollStory, /Math\.min\(window\.innerHeight \* 0\.33, 290\)/)
+  assert.match(scrollStory, /triggerRefs\[idx\]/)
+  assert.doesNotMatch(scrollStory, /rootMargin:\s*'-34% 0px -46% 0px'/)
 })
 
 test('site emits canonical, Open Graph image, Twitter card, and hydration-safe Mermaid markup', () => {
