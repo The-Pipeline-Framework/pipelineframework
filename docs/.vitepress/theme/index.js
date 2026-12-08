@@ -32,6 +32,7 @@ import HomeScrollStory from './components/HomeScrollStory.vue'
 import VersionBadge from './components/VersionBadge.vue'
 import LatestReleases from './components/LatestReleases.vue'
 import MermaidDiagramEnhancer from './components/MermaidDiagramEnhancer.vue'
+import ScarfPixel from './components/ScarfPixel.vue'
 import SiteFooter from './components/SiteFooter.vue'
 import TpfGlossaryTooltip from './components/TpfGlossaryTooltip.vue'
 import TpfMermaid from './components/TpfMermaid.vue'
@@ -84,6 +85,7 @@ export default {
         'doc-after': () => h(CoffeeFaqFooter),
         'layout-bottom': () => h(SiteFooter)
       }),
+      h(ScarfPixel),
       h(SidebarAccordion),
       h(MermaidDiagramEnhancer)
     ])

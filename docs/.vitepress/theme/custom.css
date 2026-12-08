@@ -2627,6 +2627,19 @@ kbd {
   }
 }
 
+.tpf-analytics-pixel {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* Forced Colors Mode Accessibility Safeguards */
 @media (forced-colors: active) {
   .tpf-bp-tab[aria-selected="true"]::after,
