@@ -15,19 +15,28 @@
 -->
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vitepress'
 import { normalizeRoutePath, resolveScarfPixelUrl } from '../scarf.js'
 
 const route = useRoute()
 const normalizedPath = computed(() => normalizeRoutePath(route.path))
-const pixelSrc = computed(() => resolveScarfPixelUrl(route.path))
+const navigationSequence = ref(0)
+
+watch(normalizedPath, (nextPath, prevPath) => {
+  if (nextPath !== prevPath) {
+    navigationSequence.value += 1
+  }
+})
+
+const pixelKey = computed(() => `${normalizedPath.value}#${navigationSequence.value}`)
+const pixelSrc = computed(() => resolveScarfPixelUrl(route.path, navigationSequence.value))
 </script>
 
 <template>
   <img
     v-if="pixelSrc"
-    :key="normalizedPath"
+    :key="pixelKey"
     class="tpf-analytics-pixel"
     :src="pixelSrc"
     referrerpolicy="no-referrer-when-downgrade"

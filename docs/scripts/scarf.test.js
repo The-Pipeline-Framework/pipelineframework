@@ -10,11 +10,23 @@ import {
   resolveScarfPixelUrl
 } from '../.vitepress/theme/scarf.js'
 
-test('Scarf pixel endpoint uses the custom CNAME domain', () => {
+test('Scarf pixel endpoint uses the custom CNAME domain and appends nav sequence only on SPA transitions', () => {
   assert.equal(SCARF_PIXEL_ENDPOINT, 'https://scarf.pipelineframework.org/a.png')
   assert.equal(
     buildScarfPixelUrl(SCARF_PIXELS.frontPage),
     'https://scarf.pipelineframework.org/a.png?x-pxid=e72e00c4-7cba-46a9-8dff-8c077c4edfef'
+  )
+  assert.equal(
+    resolveScarfPixelUrl('/architecture/await-boundaries', 0),
+    'https://scarf.pipelineframework.org/a.png?x-pxid=18b5072c-b20a-4e49-bb0a-59b49381e51e'
+  )
+  assert.equal(
+    resolveScarfPixelUrl('/architecture/execution-safety', 1),
+    'https://scarf.pipelineframework.org/a.png?x-pxid=18b5072c-b20a-4e49-bb0a-59b49381e51e&nav=1'
+  )
+  assert.equal(
+    resolveScarfPixelUrl('/architecture/await-boundaries', 2),
+    'https://scarf.pipelineframework.org/a.png?x-pxid=18b5072c-b20a-4e49-bb0a-59b49381e51e&nav=2'
   )
 })
 

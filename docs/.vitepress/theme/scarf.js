@@ -118,11 +118,12 @@ export function resolveScarfPixelId(rawPath) {
   return null
 }
 
-export function buildScarfPixelUrl(pixelId) {
-  return `${SCARF_PIXEL_ENDPOINT}?x-pxid=${pixelId}`
+export function buildScarfPixelUrl(pixelId, navigationSequence = 0) {
+  const base = `${SCARF_PIXEL_ENDPOINT}?x-pxid=${pixelId}`
+  return navigationSequence > 0 ? `${base}&nav=${navigationSequence}` : base
 }
 
-export function resolveScarfPixelUrl(rawPath) {
+export function resolveScarfPixelUrl(rawPath, navigationSequence = 0) {
   const pixelId = resolveScarfPixelId(rawPath)
-  return pixelId ? buildScarfPixelUrl(pixelId) : null
+  return pixelId ? buildScarfPixelUrl(pixelId, navigationSequence) : null
 }
