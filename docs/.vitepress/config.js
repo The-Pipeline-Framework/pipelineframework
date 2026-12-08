@@ -15,16 +15,28 @@
  */
 
 import {defineConfig} from 'vitepress'
-import {withMermaid} from "vitepress-plugin-mermaid"
 import {markdownGlossaryPlugin} from 'vitepress-plugin-glossary'
 import glossary from './glossary.json'
 import tplGrammar from './tpl.tmLanguage.json'
 import {emitPublicUsage} from '../scripts/public-usage.js'
 import {isCoffeeMachinePage, stripAuthorOnlyFrontmatter} from './coffee-machine/visibility-policy.js'
 
-// Use withMermaid to wrap the entire configuration - this enables GitHub-style mermaid code blocks
-// Note: This adds significant size to the bundle due to Mermaid's dependencies
+const SITE_ORIGIN = 'https://pipelineframework.org'
+const SITE_OG_IMAGE = `${SITE_ORIGIN}/og-image.png`
 const ADDITIONAL_RESOURCES_LABEL = 'Additional Resources'
+const TOP_NAV_EXCLUDED_SECTIONS = new Set([ADDITIONAL_RESOURCES_LABEL, 'Evolve'])
+
+function mermaidFencePlugin(md) {
+  const defaultFence = md.renderer.rules.fence?.bind(md.renderer.rules)
+  md.renderer.rules.fence = (tokens, idx, options, env, self) => {
+    const token = tokens[idx]
+    const info = token.info.trim()
+    if (info === 'mermaid' || info === 'mmd') {
+      return `<ClientOnly><TpfMermaid graph="${encodeURIComponent(token.content)}" /></ClientOnly>`
+    }
+    return defaultFence ? defaultFence(tokens, idx, options, env, self) : self.renderToken(tokens, idx, options)
+  }
+}
 
 const mainSidebar = [
     {
@@ -119,8 +131,40 @@ const mainSidebar = [
         collapsed: true,
         items: [
             {text: 'Overview', link: '/develop/'},
-            {text: 'Upgrade to 26.9.4', link: '/develop/upgrade-26.9.4'},
+            {
+                text: 'The Pipeline Language (TPL)',
+                link: '/develop/pipeline-language/',
+                collapsed: false,
+                items: [
+                    {text: 'Overview & Quickstart', link: '/develop/pipeline-language/'},
+                    {text: 'Complete Language Reference', link: '/develop/pipeline-language/reference'},
+                    {text: 'Expressions & Parallel Fork-Join', link: '/develop/pipeline-language/expressions-and-parallel'},
+                    {text: 'Blocks & Connectors in TPL', link: '/develop/pipeline-language/blocks-and-connectors'},
+                    {text: 'Migrating from pipeline.yaml', link: '/develop/pipeline-language/migrating-from-yaml'}
+                ]
+            },
+            {
+                text: 'Polyglot (Node/TS, Python & PHP)',
+                link: '/develop/polyglot/',
+                collapsed: true,
+                items: [
+                    {text: 'Overview', link: '/develop/polyglot/'},
+                    {text: 'Node and TypeScript', link: '/develop/polyglot/typescript'},
+                    {text: 'Python', link: '/develop/polyglot/python'},
+                    {text: 'PHP', link: '/develop/polyglot/php'},
+                    {text: 'Local Dev and Testing', link: '/develop/polyglot/testing-and-local-dev'}
+                ]
+            },
             {text: 'Spring Support Status', link: '/develop/spring-support'},
+            {
+                text: 'Examples',
+                link: '/develop/examples/',
+                collapsed: true,
+                items: [
+                    {text: 'Overview', link: '/develop/examples/'},
+                    {text: 'Catalogue', link: '/develop/examples/catalogue'}
+                ]
+            },
             {
                 text: 'Pipeline Compilation',
                 link: '/develop/pipeline-compilation/',
@@ -151,18 +195,6 @@ const mainSidebar = [
                 ]
             },
             {
-                text: 'The Pipeline Language (TPL)',
-                link: '/develop/pipeline-language/',
-                collapsed: false,
-                items: [
-                    {text: 'Overview & Quickstart', link: '/develop/pipeline-language/'},
-                    {text: 'Complete Language Reference', link: '/develop/pipeline-language/reference'},
-                    {text: 'Expressions & Parallel Fork-Join', link: '/develop/pipeline-language/expressions-and-parallel'},
-                    {text: 'Blocks & Connectors in TPL', link: '/develop/pipeline-language/blocks-and-connectors'},
-                    {text: 'Migrating from pipeline.yaml', link: '/develop/pipeline-language/migrating-from-yaml'}
-                ]
-            },
-            {
                 text: 'Pipeline Template (YAML v3)',
                 link: '/develop/pipeline-template/',
                 collapsed: true,
@@ -176,27 +208,7 @@ const mainSidebar = [
                 ]
             },
             {text: 'Public OpenAPI Contract', link: '/develop/openapi-contract'},
-            {
-                text: 'Polyglot (Node/TS, Python & PHP)',
-                link: '/develop/polyglot/',
-                collapsed: true,
-                items: [
-                    {text: 'Overview', link: '/develop/polyglot/'},
-                    {text: 'Node and TypeScript', link: '/develop/polyglot/typescript'},
-                    {text: 'Python', link: '/develop/polyglot/python'},
-                    {text: 'PHP', link: '/develop/polyglot/php'},
-                    {text: 'Local Dev and Testing', link: '/develop/polyglot/testing-and-local-dev'}
-                ]
-            },
-            {
-                text: 'Examples',
-                link: '/develop/examples/',
-                collapsed: true,
-                items: [
-                    {text: 'Overview', link: '/develop/examples/'},
-                    {text: 'Catalogue', link: '/develop/examples/catalogue'}
-                ]
-            },
+            {text: 'Upgrade to 26.9.4', link: '/develop/upgrade-26.9.4'},
             {
                 text: 'Connectors',
                 link: '/develop/connectors/',
@@ -605,64 +617,42 @@ const flattenTopNavItems = (items = []) =>
     })
 
 const topNavSections = guideSidebar
-    .filter((section) => section.text !== ADDITIONAL_RESOURCES_LABEL)
+    .filter((section) => !TOP_NAV_EXCLUDED_SECTIONS.has(section.text))
     .map((section) => ({
         text: section.text,
         items: flattenTopNavItems(section.items ?? []),
     }))
 
-export default withMermaid(
-  defineConfig({
+export default defineConfig({
     title: 'The Pipeline Framework',
-    description: 'A framework for building reactive pipeline processing systems',
+    description: 'Open-source framework for typed AI and distributed applications. Author architecture once in The Pipeline Language (.tpl) and write pure business logic in Java, Spring Boot, TypeScript, Python, or PHP.',
     lang: 'en-GB',
-    mermaid: {
-      fontFamily: 'Red Hat Text, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif',
-      fontSize: 16,
-      flowchart: {
-        useMaxWidth: false,
-        htmlLabels: true
-      },
-      class: {
-        useMaxWidth: false,
-        htmlLabels: true
-      },
-      sequence: {
-        useMaxWidth: false,
-        actorFontSize: 17,
-        messageFontSize: 16,
-        noteFontSize: 16,
-        actorFontFamily: 'Red Hat Text, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif',
-        messageFontFamily: 'Red Hat Text, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif',
-        noteFontFamily: 'Red Hat Text, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif'
-      },
-      themeVariables: {
-        fontFamily: 'Red Hat Text, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif',
-        fontSize: '16px',
-        primaryTextColor: '#1f2937',
-        secondaryTextColor: '#374151',
-        lineColor: '#64748b'
-      }
-    },
-    
+
     // Base URL for the site (can be changed for different deployments)
     base: '/',
 
     markdown: {
       languages: [tplGrammar],
       config: (md) => {
+        mermaidFencePlugin(md)
         md.use(markdownGlossaryPlugin, {
           glossary,
           firstOccurrenceOnly: true
         })
       }
     },
-    
+
     // Register custom theme
     themeConfig: {
+        logo: {
+            light: '/logo-mark-light.svg',
+            dark: '/logo-mark-dark.svg',
+            alt: 'The Pipeline Framework'
+        },
+
         nav: [
+            {text: 'Get Started', link: '/#start'},
             ...topNavSections,
-            {text: 'Glossary', link: '/glossary'},
             {text: 'Versions', link: '/versions/', activeMatch: '^/versions(?:/|$)'}
         ],
 
@@ -702,40 +692,33 @@ export default withMermaid(
         // Initialize the `head` frontmatter if it doesn't exist.
         pageData.frontmatter.head ??= []
 
-        // Add basic meta tags to the frontmatter.
+        const pageTitle = pageData.frontmatter.title || pageData.title || siteConfig.site.title
+        const pageDescription =
+            pageData.frontmatter.description || pageData.description || siteConfig.site.description
+        const normalizedPath = pageData.relativePath
+            .replace(/(?:^|\/)index\.md$/, '/')
+            .replace(/\.md$/, '')
+        const canonicalPath = normalizedPath === '/'
+            ? '/'
+            : `/${normalizedPath.replace(/^\/+/, '')}`
+        const canonicalUrl = `${SITE_ORIGIN}${canonicalPath}`
+
+        // Add social & SEO metadata to the frontmatter.
         pageData.frontmatter.head.push(
-            [
-                'meta',
-                {
-                    property: 'og:title',
-                    content:
-                        pageData.frontmatter.title || pageData.title || siteConfig.site.title,
-                },
-            ],
-            [
-                'meta',
-                {
-                    name: 'twitter:title',
-                    content:
-                        pageData.frontmatter.title || pageData.title || siteConfig.site.title,
-                },
-            ],
-            [
-                'meta',
-                {
-                    property: 'og:description',
-                    content:
-                        pageData.frontmatter.description || pageData.description || siteConfig.site.description,
-                },
-            ],
-            [
-                'meta',
-                {
-                    name: 'twitter:description',
-                    content:
-                        pageData.frontmatter.description || pageData.description || siteConfig.site.description,
-                },
-            ],
+            ['link', { rel: 'canonical', href: canonicalUrl }],
+            ['meta', { property: 'og:type', content: 'website' }],
+            ['meta', { property: 'og:site_name', content: siteConfig.site.title }],
+            ['meta', { property: 'og:url', content: canonicalUrl }],
+            ['meta', { property: 'og:title', content: pageTitle }],
+            ['meta', { property: 'og:description', content: pageDescription }],
+            ['meta', { property: 'og:image', content: SITE_OG_IMAGE }],
+            ['meta', { property: 'og:image:width', content: '1200' }],
+            ['meta', { property: 'og:image:height', content: '630' }],
+            ['meta', { property: 'og:image:alt', content: 'The Pipeline Framework — Build with AI. Run with guarantees.' }],
+            ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
+            ['meta', { name: 'twitter:title', content: pageTitle }],
+            ['meta', { name: 'twitter:description', content: pageDescription }],
+            ['meta', { name: 'twitter:image', content: SITE_OG_IMAGE }],
         )
     },
 
@@ -750,12 +733,16 @@ export default withMermaid(
     ],
 
     vite: {
-      optimizeDeps: { 
-        include: ['@braintree/sanitize-url'] 
+      optimizeDeps: {
+        include: ['@braintree/sanitize-url', 'dayjs', 'debug', 'cytoscape-cose-bilkent', 'cytoscape']
       },
       resolve: {
         alias: {
           dayjs: 'dayjs/',
+          'dayjs/plugin/advancedFormat.js': 'dayjs/esm/plugin/advancedFormat',
+          'dayjs/plugin/customParseFormat.js': 'dayjs/esm/plugin/customParseFormat',
+          'dayjs/plugin/isoWeek.js': 'dayjs/esm/plugin/isoWeek',
+          'cytoscape/dist/cytoscape.umd.js': 'cytoscape/dist/cytoscape.esm.js',
         },
       },
       server: {
@@ -822,9 +809,8 @@ export default withMermaid(
         'link',
         {
           rel: 'stylesheet',
-          href: 'https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;500;700;900&family=Red+Hat+Text:wght@400;500&display=swap'
+          href: 'https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;900&family=Red+Hat+Mono:wght@400;500;600&family=Red+Hat+Text:wght@400;500;600&display=swap'
         }
       ]
     ]
   })
-)
