@@ -344,3 +344,5 @@ discussion. Read [CONTRIBUTING.md](CONTRIBUTING.md) to get started and [AGENTS.m
 repository-specific engineering guidance.
 
 Report vulnerabilities through the [security policy](SECURITY.md).
+
+<img referrerpolicy="no-referrer-when-downgrade" src="https://scarf.pipelineframework.org/a.png?x-pxid=326ecf70-e79a-4230-b566-1a2aa2531c28" alt="" />
