@@ -52,7 +52,6 @@ Supporting repo surfaces:
   Search, and QuickBooks Collections Briefing systems over released artifacts.
 - The standalone `csv-kafka-payments` and `rag-turnkey` repositories own the real applications formerly built here.
 - `docs`: VitePress documentation site
-- `web-ui`: SvelteKit Canvas/web UI (unmaintained)
 
 For planning, PR slicing, architecture tradeoffs, roadmap shaping, or docs IA strategy, read `AGENTS.planning.md`. For ordinary implementation work, use this file plus the smallest relevant local context.
 
@@ -283,7 +282,6 @@ TPF-specific scoping rules:
   - Quarkus work: `core + quarkus`, not Spring unless parity is claimed.
 - Examples are compatibility surfaces, not disposable demos.
 - Docs should be updated with semantic changes, but do not scan all docs unless the affected concept is unclear.
-- Replay/web-ui is relevant when execution semantics, telemetry, step lifecycle, or visual replay state changes.
 - When changing Await/replay lifecycle semantics or refreshing the CSV Payments built-in replay, update the canonical dataset, its docs copy and analysis sidecar, the canonical replay docs, and homepage replay-video assets together. Read `tools/replay-viewer/README.md` before regenerating; validate the live-path event invariants and regenerate `tools/homepage-replay-video` outputs.
 - `app-generator` is separate; only involve it when template generation, schema export, scaffold generation, or
   generated project behavior changes.
