@@ -11,7 +11,7 @@ on:
   workflow_call:
     inputs:
       targets:
-        description: JSON matrix entries with a CodeQL language and build-mode.
+        description: CodeQL matrix entries with language, build-mode, and optional java-version and maven-root.
         required: true
         type: string
 
@@ -35,7 +35,7 @@ jobs:
       matrix:
         include: >-
           ${{ fromJSON(inputs.targets ||
-          '[{"language":"java-kotlin","build-mode":"manual"},{"language":"javascript-typescript","build-mode":"none"},{"language":"actions","build-mode":"none"}]') }}
+          '[{"language":"java-kotlin","build-mode":"manual"},{"language":"javascript-typescript","build-mode":"none"},{"language":"python","build-mode":"none"},{"language":"actions","build-mode":"none"}]') }}
 
     steps:
       - name: Checkout
@@ -43,12 +43,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up JDK 21
+      - name: Set up JDK
         if: matrix.language == 'java-kotlin'
         uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
         with:
           distribution: temurin
-          java-version: 21
+          java-version: ${{ matrix.java-version || 21 }}
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
@@ -57,14 +57,15 @@ jobs:
           build-mode: ${{ matrix.build-mode }}
 
       - name: Compile the Maven reactor for Java extraction
-        if: matrix.language == 'java-kotlin'
+        if: matrix.language == 'java-kotlin' && matrix.build-mode == 'manual'
+        working-directory: ${{ matrix.maven-root || '.' }}
         # test-compile includes Java sources under src/test without running tests.
         run: |
           maven=mvn
           if [[ -x ./mvnw ]]; then
             maven=./mvnw
           fi
-          "$maven" -B -ntp clean test-compile -Dmaven.repo.local="$PWD/.m2/repository"
+          "$maven" -B -ntp clean test-compile -Dmaven.repo.local="$GITHUB_WORKSPACE/.m2/repository"
 
       - name: Analyze with CodeQL
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
