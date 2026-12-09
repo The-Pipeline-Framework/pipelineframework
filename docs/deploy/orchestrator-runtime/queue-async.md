@@ -280,7 +280,7 @@ The durable `WAITING_EXTERNAL` path still exists. It is the recovery and fallbac
 
 ## HA Baseline
 
-Use this as a minimum production baseline for crash-surviving background execution:
+Use this as a minimum production baseline for crash-surviving background execution. Add `org.pipelineframework:pipelineframework-runtime-aws` (managed by `pipelineframework-bom`; see [Optional runtime modules](/deploy/dependency-management#optional-runtime-modules)) to any orchestrator or worker service that selects `dynamo` or `sqs` providers:
 
 ```properties
 pipeline.orchestrator.mode=QUEUE_ASYNC
