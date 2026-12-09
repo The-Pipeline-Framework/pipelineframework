@@ -141,6 +141,24 @@
       "note": "Published from the standalone pipelineframework-runtime repository"
     },
     {
+      "artifactId": "pipelineframework-runtime-aws",
+      "packaging": "jar",
+      "ownership": "external",
+      "note": "Published from the standalone pipelineframework-runtime repository"
+    },
+    {
+      "artifactId": "pipelineframework-runtime-aws-deployment",
+      "packaging": "jar",
+      "ownership": "external",
+      "note": "Published from the standalone pipelineframework-runtime repository"
+    },
+    {
+      "artifactId": "pipelineframework-runtime-kafka",
+      "packaging": "jar",
+      "ownership": "external",
+      "note": "Published from the standalone pipelineframework-runtime repository"
+    },
+    {
       "artifactId": "pipelineframework-spring-host-starter",
       "packaging": "jar",
       "ownership": "external",

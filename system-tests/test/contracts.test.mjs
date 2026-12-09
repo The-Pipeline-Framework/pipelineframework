@@ -195,6 +195,9 @@ test('configuration covers exactly the eleven extracted repositories', () => {
     'org.pipelineframework:pipelineframework-release-maven-plugin:jar',
     'org.pipelineframework:pipelineframework-release-producer:jar',
     'org.pipelineframework:pipelineframework-release-resolver:jar',
+    'org.pipelineframework:pipelineframework-runtime-aws-deployment:jar',
+    'org.pipelineframework:pipelineframework-runtime-aws:jar',
+    'org.pipelineframework:pipelineframework-runtime-kafka:jar',
     'org.pipelineframework:pipelineframework-runtime-parent:pom',
     'org.pipelineframework:pipelineframework-spring-host-starter:jar',
     'org.pipelineframework:pipelineframework:jar',
@@ -290,7 +293,7 @@ test('runtime candidates require the complete AWS Durable closure', () => {
   });
   runtime.provenance.build.repository = runtime.repository;
   runtime.provenance.publication.repository = runtime.repository;
-  assert.equal(validateCandidateManifest(runtime, config).mavenArtifacts.length, 14);
+  assert.equal(validateCandidateManifest(runtime, config).mavenArtifacts.length, 17);
   const previousRuntimeSpring = structuredClone(runtime);
   previousRuntimeSpring.mavenArtifacts.push({
     groupId: 'org.pipelineframework',
