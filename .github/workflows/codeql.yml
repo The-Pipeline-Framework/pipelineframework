@@ -30,6 +30,8 @@ jobs:
     permissions:
       contents: read
       security-events: write
+    env:
+      SCAN_LANGUAGE: ${{ contains(fromJSON('["java","kotlin","java-kotlin"]'), matrix.language) && 'java-kotlin' || matrix.language }}
     strategy:
       fail-fast: false
       matrix:
@@ -44,7 +46,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up JDK
-        if: matrix.language == 'java-kotlin'
+        if: env.SCAN_LANGUAGE == 'java-kotlin'
         uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
         with:
           distribution: temurin
@@ -53,11 +55,11 @@ jobs:
       - name: Initialize CodeQL
         uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
-          languages: ${{ matrix.language }}
+          languages: ${{ env.SCAN_LANGUAGE }}
           build-mode: ${{ matrix.build-mode }}
 
       - name: Compile the Maven reactor for Java extraction
-        if: matrix.language == 'java-kotlin' && matrix.build-mode == 'manual'
+        if: env.SCAN_LANGUAGE == 'java-kotlin' && matrix.build-mode == 'manual'
         working-directory: ${{ matrix.maven-root || '.' }}
         # test-compile includes Java sources under src/test without running tests.
         run: |
@@ -70,4 +72,4 @@ jobs:
       - name: Analyze with CodeQL
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
-          category: /language:${{ matrix.language }}
+          category: /language:${{ matrix.language }}${{ matrix.maven-root && format('/{0}', matrix.maven-root) || '' }}
