@@ -1,0 +1,72 @@
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '23 4 * * 2'
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      targets:
+        description: JSON matrix entries with a CodeQL language and build-mode.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze ${{ matrix.language }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include: >-
+          ${{ fromJSON(inputs.targets ||
+          '[{"language":"java-kotlin","build-mode":"manual"},{"language":"javascript-typescript","build-mode":"none"},{"language":"actions","build-mode":"none"}]') }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 21
+        if: matrix.language == 'java-kotlin'
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+
+      - name: Compile the Maven reactor for Java extraction
+        if: matrix.language == 'java-kotlin'
+        # test-compile includes Java sources under src/test without running tests.
+        run: |
+          maven=mvn
+          if [[ -x ./mvnw ]]; then
+            maven=./mvnw
+          fi
+          "$maven" -B -ntp clean test-compile -Dmaven.repo.local="$PWD/.m2/repository"
+
+      - name: Analyze with CodeQL
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: /language:${{ matrix.language }}
