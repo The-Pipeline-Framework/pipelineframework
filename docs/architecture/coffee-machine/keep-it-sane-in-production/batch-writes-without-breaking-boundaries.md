@@ -58,14 +58,14 @@ flowchart LR
     BAD["Global / Timer Buffer"] -->|"over-prefetches past admission"| BP["Broken Backpressure"]
     BAD -->|"mixes independent ExecutionRecords"| LEASE["Coupled Leases & Failures"]
     GOOD["Demand-Driven Intra-Execution Batcher"] -->|"request <= min(max-size, downstream demand)"| SAFE["Honours AwaitAdmissionCoordinator"]
-    GOOD -->|"1 stateless tx, commit before emit,\nper-item fallback on conflict"| DUR["Isolated Durability & Rejection"]
+    GOOD -->|"1 SQL batch tx, commit before emit,\nper-item fallback on unhandled conflict"| DUR["Isolated Durability & Rejection"]
 ```
 
-TPF’s answer ([ADR-0099](/decisions/0099-demand-driven-intra-execution-persistence-batching), [ADR-0100](/decisions/0100-compile-time-sql-snapshot-persistence)) keeps the three boundaries distinct:
+TPF’s answer keeps the three boundaries distinct:
 
 1. **Pages (`paging.maxRecords`)** own coarse durable execution chunking.
 2. **Await units (`AwaitUnitRecord`)** own external correlation, admission budgets, and timeouts.
-3. **Persistence batches (`DemandDrivenBatchOperator`)** own non-durable intra-execution commit coalescing on `Multi` streams — requesting no more than `min(persistence.batch.max-size, downstreamDemand)`, starting immediately when idle with zero timer delay, coalescing items that arrive while a SQL batch transaction is in flight, committing before emitting downstream, using native `ON CONFLICT` for `ignore`/`upsert` where supported, and falling back per item only when a chunk hits an unhandled conflict (`fail`) or non-transient constraint error.
+3. **Persistence batches (`DemandDrivenBatchOperator`)** own non-durable intra-execution commit coalescing on `Multi` streams — requesting no more than `min(persistence.batch.max-size, downstreamDemand)`, starting immediately when idle with zero timer delay, coalescing items that arrive while a SQL batch transaction is in flight, committing before emitting downstream, using native primary-key conflict handling where the database dialect supports it, and falling back per item whenever a chunk hits an unhandled conflict (including `fail`, non-transient constraint errors, or dialects without native primary-key ignore).
 
 Scalar post-await continuations stay unary (`StepOneToOne`) so they never create a hidden cross-execution queue; if distributed HA continuations ever need batching, that belongs to chunked continuation dispatch in `ItemizedAwaitContinuationFlow`, not inside `persistence-plugin`.
 
