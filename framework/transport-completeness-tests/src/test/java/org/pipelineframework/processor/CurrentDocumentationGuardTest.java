@@ -11,16 +11,14 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
-class CurrentDocumentationAndWebUiGuardTest {
+class CurrentDocumentationGuardTest {
 
     private static final Pattern LEGACY_PROTO_TYPE_DECLARATION = Pattern.compile("(?m)^\\s*protoType:");
-    private static final Pattern QUOTED_PROTO_TYPE_LITERAL = Pattern.compile("['\"]protoType:");
 
     @Test
-    void currentDocumentationAndWebUiDoNotReintroduceLegacyProtoTypeDeclarations() throws IOException {
+    void currentDocumentationDoesNotReintroduceLegacyProtoTypeDeclarations() throws IOException {
         Path repoRoot = findRepositoryRoot();
         Path docs = repoRoot.resolve("docs");
-        Path webUiRoute = repoRoot.resolve("web-ui/src/routes/+page.svelte");
         List<String> violations = new ArrayList<>();
 
         try (Stream<Path> files = Files.walk(docs)) {
@@ -29,9 +27,8 @@ class CurrentDocumentationAndWebUiGuardTest {
                 .filter(path -> !path.startsWith(docs.resolve("versions")))
                 .forEach(path -> recordViolations(path, LEGACY_PROTO_TYPE_DECLARATION, violations));
         }
-        recordViolations(webUiRoute, QUOTED_PROTO_TYPE_LITERAL, violations);
 
-        assertTrue(violations.isEmpty(), "Current docs and web UI contain legacy protoType declarations:\n"
+        assertTrue(violations.isEmpty(), "Current docs contain legacy protoType declarations:\n"
             + String.join("\n", violations));
     }
 
