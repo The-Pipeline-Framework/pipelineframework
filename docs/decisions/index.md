@@ -109,6 +109,7 @@ publication and the distinction from immutable test and release inputs.
 | [0097](./0097-total-pure-inline-expressions.md) | Add total, side-effect-free inline expressions (projections, `route`, `guard`, inline `await` projectors) compiled to Java steps or executed in-engine for polyglot apps. |
 | [0098](./0098-structured-parallel-fork-join.md) | Add structured single-engine parallel fork-join (`parallel` / `join`) for independent pure and `Query` observations with isolated per-arm capture replay. |
 | [0099](./0099-demand-driven-intra-execution-persistence-batching.md) | Make `StatelessReactivePersistenceProvider` the default reactive provider with demand-driven intra-execution batching, `ReactiveStreamSideEffectService`, relaxed parallelism defaults, and default-on compile-time stateless entity validation while keeping pages, Await units, and persistence batches strictly separate. |
+| [0100](./0100-compile-time-sql-snapshot-persistence.md) | Draft: replace Hibernate/JPA in `persistence-plugin` with compile-time-generated SQL snapshot persistence (`SnapshotSqlAdapter`, `ReactiveSqlPersistenceProvider`, `JdbcSqlPersistenceProvider`, native `ON CONFLICT` batching) directly over canonical immutable `record`s. |
 
 | [0088](./0088-build-census-is-compiler-owned.md) | Observe compiled applications through a compiler-owned, minimal build census. |
 
