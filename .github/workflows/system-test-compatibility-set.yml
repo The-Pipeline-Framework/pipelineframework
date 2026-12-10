@@ -260,8 +260,8 @@ jobs:
           incomplete_args=()
           while IFS= read -r component; do incomplete_args+=(--allowMissingCoordinatesFor "$component"); done < <(
             jq -r --slurpfile config system-tests/components.yml \
-              '.targets[] | select($config[0].components[.component].kind == "maven") | .component' \
-              baseline/bootstrap-targets.json
+              '.components | keys[] | select($config[0].components[.].kind == "maven")' \
+              baseline/raw/baseline.json
           )
           node system-tests/scripts/materialization-plan.mjs \
             --components system-tests/components.yml \

@@ -169,8 +169,8 @@ test('compatibility baseline is portable and cached by immutable digest before b
   assert.doesNotMatch(workflow, /tpf-system-test-baseline-v[123]-/);
   assert.match(workflow, /Hydrate baseline Maven repository[\s\S]*?PACKAGE_TOKEN: \$\{\{ github\.token \}\}[\s\S]*?hydrate-maven-inputs\.mjs/);
   assert.match(workflow, /augment-compatibility-targets\.mjs[\s\S]*?--output baseline\/bootstrap-targets\.json/);
-  assert.match(workflow, /incomplete_args[\s\S]*?--allowMissingCoordinatesFor[\s\S]*?baseline\/bootstrap-targets\.json/);
-  assert.match(workflow, /select\(\$config\[0\]\.components\[\.component\]\.kind == "maven"\)/);
+  assert.match(workflow, /incomplete_args[\s\S]*?--allowMissingCoordinatesFor[\s\S]*?baseline\/raw\/baseline\.json/);
+  assert.match(workflow, /select\(\$config\[0\]\.components\[\.\]\.kind == "maven"\)/);
   assert.match(workflow, /bootstrap-compatibility-set\.mjs[\s\S]*?--targets baseline\/bootstrap-targets\.json/);
 });
 

@@ -95,6 +95,21 @@
             </dependency>
             <dependency>
                 <groupId>org.pipelineframework</groupId>
+                <artifactId>pipelineframework-runtime-aws</artifactId>
+                <version>${pipelineframework.runtime.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.pipelineframework</groupId>
+                <artifactId>pipelineframework-runtime-aws-deployment</artifactId>
+                <version>${pipelineframework.runtime.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.pipelineframework</groupId>
+                <artifactId>pipelineframework-runtime-kafka</artifactId>
+                <version>${pipelineframework.runtime.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.pipelineframework</groupId>
                 <artifactId>pipelineframework-spring-host-starter</artifactId>
                 <version>${pipelineframework.runtime.version}</version>
             </dependency>

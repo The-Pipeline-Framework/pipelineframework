@@ -41,6 +41,8 @@ output:
 
 ## Kafka Handoff Targets
 
+Kafka checkpoint publication and consumption require `org.pipelineframework:pipelineframework-runtime-kafka` (managed by `pipelineframework-bom`) alongside `io.quarkus:quarkus-messaging-kafka` on the participating orchestrator services. See [Optional runtime modules](/deploy/dependency-management#optional-runtime-modules).
+
 Configure a Kafka checkpoint publication target with the same logical publication binding shape:
 
 ```properties

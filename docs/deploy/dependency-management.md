@@ -42,7 +42,7 @@ modules should inherit those versions.
 </dependencyManagement>
 ```
 
-Include the Amazon Services BOM when using the DynamoDB, SQS, or S3 extensions.
+Include the Amazon Services BOM when using `pipelineframework-runtime-aws` or the DynamoDB, SQS, or S3 extensions directly.
 Use the platform-aligned BOM rather than an independently versioned Quarkiverse
 Amazon Services BOM. Leave gRPC, protobuf, OpenTelemetry, JUnit, and Testcontainers
 dependency versions to the platform BOM; generation tools and runtime libraries
@@ -177,7 +177,7 @@ The `${tpf.version}` property selects one tested product set. The imported TPF B
 
 ## Service POMs
 
-Services declare dependencies on the common module and framework. Both runtime and deployment components are bundled in a single dependency:
+Services declare dependencies on the common module and framework. The core Quarkus runtime and deployment components are bundled through `org.pipelineframework:pipelineframework`:
 
 ```xml
 <!-- step-one-svc/pom.xml -->
@@ -201,6 +201,40 @@ Services declare dependencies on the common module and framework. Both runtime a
         </dependency>
     </dependencies>
 </project>
+```
+
+## Optional runtime modules
+
+Core `org.pipelineframework:pipelineframework` intentionally excludes AWS SDK and Kafka client dependencies so default services and Lambda packages stay slim. Add optional runtime modules only to services that enable those providers; all of them are version-managed by `pipelineframework-bom`:
+
+| Artifact (`org.pipelineframework`) | When to include | Notes |
+| --- | --- | --- |
+| `pipelineframework` | Always (for Quarkus pipeline services) | Core runtime, REST/gRPC wiring, in-memory/local providers, and orchestration SPIs. |
+| `pipelineframework-runtime-aws` | Any service using `dynamo`, `sqs`, or `s3` runtime providers (`state-provider=dynamo`, `dispatcher-provider=sqs`, `dlq-provider=sqs`, `await-admission.store=dynamo`, SQS await or transition workers, S3/Dynamo release stores, or Dynamo shared circuit state) | Quarkus extension; also import `quarkus-amazon-services-bom` in the parent POM. Pulled transitively by `pipelineframework-aws-durable-coordination-host`. |
+| `pipelineframework-runtime-kafka` | Orchestrator services enabling Kafka await (`tpf.await.kafka.reactive-messaging.enabled=true`) or Kafka checkpoint handoff (`tpf.checkpoint.kafka.*`) | Pair with `io.quarkus:quarkus-messaging-kafka` for the SmallRye Kafka connector. |
+| `pipelineframework-aws-durable-coordination-host` | Applications compiling with `-Apipeline.coordination.host=AWS_DURABLE` | AWS Lambda Durable coordination host runtime; includes `pipelineframework-runtime-aws` transitively. See [AWS Durable Coordination](/deploy/orchestrator-runtime/aws-durable). |
+
+Example orchestrator module enabling AWS durable stores and Kafka await:
+
+```xml
+<dependencies>
+    <dependency>
+        <groupId>org.pipelineframework</groupId>
+        <artifactId>pipelineframework</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.pipelineframework</groupId>
+        <artifactId>pipelineframework-runtime-aws</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.pipelineframework</groupId>
+        <artifactId>pipelineframework-runtime-kafka</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>io.quarkus</groupId>
+        <artifactId>quarkus-messaging-kafka</artifactId>
+    </dependency>
+</dependencies>
 ```
 
 ## Build Warning Note

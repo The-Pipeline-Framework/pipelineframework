@@ -267,9 +267,16 @@ jobs:
           done < <(jq -r '.components | to_entries[] | select(.value.manifestDigest != null) | [.key, .value.manifestDigest] | @tsv' resolved/resolved-set.json)
           manifest_args=()
           while IFS= read -r manifest; do manifest_args+=(--manifests "$manifest"); done < <(find component-manifests -name candidate-manifest.json -type f | sort)
+          incomplete_args=()
+          while IFS= read -r component; do incomplete_args+=(--allowMissingCoordinatesFor "$component"); done < <(
+            jq -r --slurpfile config system-tests/components.yml \
+              '((.candidates // []) | map(.component)) as $active | .components | to_entries[] | select(.value.manifestDigest != null and $config[0].components[.key].kind == "maven" and ((.key as $c | $active | index($c)) == null)) | .key' \
+              resolved/resolved-set.json
+          )
           node system-tests/scripts/materialization-plan.mjs \
             --components system-tests/components.yml \
             "${manifest_args[@]}" \
+            "${incomplete_args[@]}" \
             --output materialization-plan.json
 
       - name: Use attested stable release coordinates
