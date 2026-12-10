@@ -43,8 +43,9 @@ flowchart LR
 1. **Create `pipeline.tpl` next to `pipeline.yaml`** (or in the same `src/main/resources/` or
    `config/` directory).
 2. **Keep companion files as YAML or JSON**:
-   - `pipeline.runtime.yaml` and `runtime-mapping/*.yaml` stay YAML (deployment layout, not
-     application flow).
+   - Use `runtime (layout = monolith)` or `runtime (layout = modular)` for a simple inline
+     layout. Keep external runtime mapping YAML for deployment overrides and named runtime or
+     module assignments.
    - `pipeline-composition.yaml`, `openapi.yaml`, `compose.yaml`, and `META-INF/pipeline/blocks.json`
      stay YAML/JSON.
    - `pipeline.idl.json` stays untouched—both `pipeline.yaml` and `pipeline.tpl` resolve to the

@@ -14,7 +14,9 @@ These terms sound similar, but they answer different questions:
 
 ### Runtime layout (logical)
 
-Defined in `pipeline.runtime.yaml`.
+Use an inline layout in `pipeline.tpl` for compact application defaults and an external
+`pipeline.runtime.yaml` for deployment overrides and placement across modules.
+See [Using Runtime Mapping](./using-runtime-mapping.md).
 
 - Decides where the generated orchestrator namespace, regular steps, and plugin side effects logically run.
 - Values include `modular`, `pipeline-runtime`, and `monolith`.
