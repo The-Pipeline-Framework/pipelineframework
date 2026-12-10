@@ -290,7 +290,7 @@ completion.
 
 ## Persistence Batching Around Await Boundaries
 
-When a persistence aspect runs beside an `await:` boundary with a batch-capable provider (`StatelessReactivePersistenceProvider` or `VThreadPersistenceProvider`), persistence batching remains strictly intra-execution and never merges unrelated executions or Await units ([ADR-0099](/decisions/0099-demand-driven-intra-execution-persistence-batching)).
+When a persistence aspect runs beside an `await:` boundary with a batch-capable SQL provider (`ReactiveSqlPersistenceProvider` or `JdbcSqlPersistenceProvider`), persistence batching remains strictly intra-execution and never merges unrelated executions or Await units ([ADR-0099](/decisions/0099-demand-driven-intra-execution-persistence-batching), [ADR-0100](/decisions/0100-compile-time-sql-snapshot-persistence)).
 
 ```mermaid
 flowchart LR
@@ -305,7 +305,7 @@ Operational behaviour to expect on each side of the boundary:
 1. **Pre-await backpressure:** `DemandDrivenBatchOperator` requests no more than `min(persistence.batch.max-size, outstandingDownstreamDemand)` from upstream. For endpoint-capable `ONE_TO_ONE` awaits in `QUEUE_ASYNC` with `pipeline.await-admission.enabled=true`, `AwaitAdmissionCoordinator` slot reservations bound downstream demand so pre-await persistence stops pulling new page rows automatically when a provider slows down and cannot burst unbudgeted records into admission. For durable-only await adapters (which do not acquire admission-coordinator slot reservations), downstream Reactive Streams demand still bounds pre-await batching directly.
 2. **Crash and replay recovery:**
    - **Crash before batch commit:** The database transaction rolls back before any item in the chunk reaches `AwaitStreamOneToOneStep`. Lease recovery redrives the page cleanly.
-   - **Crash after batch commit but mid-await-dispatch:** Already-persisted rows hit `persistence.duplicate-key` on redrive (`ignore` isolates only duplicates via per-item fallback; `upsert` retries the batch via `upsertMultiple`), while already-dispatched external requests deduplicate via `await.idempotency.fields`.
+   - **Crash after batch commit but mid-await-dispatch:** Already-persisted rows hit `persistence.duplicate-key` on redrive (`ignore` uses native `ON CONFLICT ("<pk>") DO NOTHING` on PostgreSQL/MySQL or per-item fallback on non-native dialects; `upsert` runs native batch upsert), while already-dispatched external requests deduplicate via `await.idempotency.fields`.
 3. **Post-await HA continuations vs live handoff:** In single-process live handoff (`monolith-svc`), post-await persistence runs over a live `Multi` and coalesces completions that arrive while a write is in flight. In distributed `QUEUE_ASYNC` HA recovery, `ItemizedAwaitContinuationFlow` dispatches one scalar child `ExecutionRecord` (`Uni`) per completed `AwaitInteractionRecord`, so post-await persistence executes unary `StepOneToOne` per child lease — never sharing a cross-execution buffer across pods or leases.
 4. **Tuning knobs:**
    - Lower `persistence.batch.max-size` (or set `persistence.batch.enabled=false`) if a database has strict single-statement lock or payload budgets; concurrent `RELAXED`/`SAFE` stateless writes still benefit from PostgreSQL WAL group commit.

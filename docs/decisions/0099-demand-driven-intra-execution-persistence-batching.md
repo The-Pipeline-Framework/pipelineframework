@@ -5,6 +5,17 @@ status: accepted
 
 # ADR-0099: Default stateless persistence, demand-driven intra-execution batching, and stream side-effect contracts
 
+> [!NOTE]
+> **Partially superseded by [ADR-0100](./0100-compile-time-sql-snapshot-persistence.md):**
+> The core execution architecture in this record — strict separation of Pages, Await units, and
+> persistence write batches, `ReactiveStreamSideEffectService<T>`, `DemandDrivenBatchOperator`,
+> relaxed parallelism defaults, and startup configuration guardrails — remains active doctrine.
+> Its Hibernate-backed persistence providers (`StatelessReactivePersistenceProvider`,
+> `ReactivePanachePersistenceProvider`, `VThreadPersistenceProvider`) and JPA entity validator
+> (`StatelessPersistenceEntityValidator`) are superseded by [ADR-0100](./0100-compile-time-sql-snapshot-persistence.md),
+> which replaces ORM persistence with compile-time-generated SQL snapshot persistence
+> (`ReactiveSqlPersistenceProvider` and `JdbcSqlPersistenceProvider`).
+
 ## Context
 
 [ADR-0095](./0095-quarkus-data-stateless-persistence-driver.md) introduced
