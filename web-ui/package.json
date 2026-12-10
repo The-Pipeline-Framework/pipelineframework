@@ -29,7 +29,7 @@
   "type": "module",
   "dependencies": {
     "file-saver": "^2.0.5",
-    "handlebars": "^4.7.9",
+    "handlebars": "^4.7.10",
     "js-yaml": "^4.1.0",
     "jszip": "^3.10.1"
   }
