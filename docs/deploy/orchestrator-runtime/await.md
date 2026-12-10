@@ -237,7 +237,7 @@ Set either value to `0` only when the application has its own upstream size cont
 
 ### Durable admission budget
 
-Durable provider admission is enabled by default for endpoint-capable `ONE_TO_ONE` awaits in `QUEUE_ASYNC`. Use Dynamo for a multi-replica deployment:
+Durable provider admission is enabled by default for endpoint-capable `ONE_TO_ONE` awaits in `QUEUE_ASYNC`. Use Dynamo for a multi-replica deployment (requires `org.pipelineframework:pipelineframework-runtime-aws`; see [Optional runtime modules](/deploy/dependency-management#optional-runtime-modules)):
 
 ```properties
 pipeline.await-admission.store=dynamo
@@ -323,7 +323,7 @@ pipeline of PaymentStatus: main
     )
 ```
 
-Add the Quarkus Kafka messaging extension to the application that hosts the orchestrator, enable the default Kafka bridge with `tpf.await.kafka.reactive-messaging.enabled=true`, then configure the SmallRye channels:
+Add `org.pipelineframework:pipelineframework-runtime-kafka` (managed by `pipelineframework-bom`) and `io.quarkus:quarkus-messaging-kafka` to the application that hosts the orchestrator, enable the default Kafka bridge with `tpf.await.kafka.reactive-messaging.enabled=true`, then configure the SmallRye channels:
 
 ```properties
 tpf.await.kafka.reactive-messaging.enabled=true
@@ -355,7 +355,7 @@ pipeline of FraudCheckDecision: main
     )
 ```
 
-SQS dispatch sends a framework-owned JSON envelope with the same interaction identity and resume token fields as Kafka. The coordinator-side SQS completion poller consumes the response queue and admits completions through the await coordinator. SQS await v1 supports standard queues, not FIFO queue URLs. This is separate from SQS work dispatch, SQS DLQ publication, and the SQS transition-worker request/reply protocol.
+SQS dispatch sends a framework-owned JSON envelope with the same interaction identity and resume token fields as Kafka. The coordinator-side SQS completion poller consumes the response queue and admits completions through the await coordinator. SQS await requires `org.pipelineframework:pipelineframework-runtime-aws` on the hosting service (see [Optional runtime modules](/deploy/dependency-management#optional-runtime-modules)). SQS await v1 supports standard queues, not FIFO queue URLs. This is separate from SQS work dispatch, SQS DLQ publication, and the SQS transition-worker request/reply protocol.
 
 ```properties
 tpf.await.sqs.poller.enabled=true

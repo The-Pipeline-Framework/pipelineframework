@@ -333,7 +333,7 @@ Background execution notes:
 12. The local control-plane REST surface is internal groundwork. It requires an explicit tenant path and bearer token, but it is not a managed service API.
 13. When `pipeline.orchestrator.dynamo.await-interaction-table` is used, provision ALL-projected GSIs named `await-interaction-by-unit`, `await-interaction-pending-by-tenant`, `await-interaction-pending-by-assignee`, `await-interaction-pending-by-group`, `await-interaction-pending-by-step`, and `await-interaction-pending-by-deadline`. These indexes back await unit lookup, pending interaction listing, and timeout selection without full-table scans.
 
-Example crash-recovery provider configuration:
+Example crash-recovery provider configuration (requires `org.pipelineframework:pipelineframework-runtime-aws`; see [Optional runtime modules](/deploy/dependency-management#optional-runtime-modules)):
 
 ```properties
 pipeline.orchestrator.mode=QUEUE_ASYNC
@@ -357,7 +357,7 @@ Prefix: `tpf.await.kafka`
 |---|---|---|---|
 | `tpf.await.kafka.reactive-messaging.enabled` | boolean | `false` | Enables the Quarkus Reactive Messaging Kafka await publisher and completion consumer. |
 
-Kafka await also requires SmallRye channel configuration for the framework-owned `tpf-await-kafka-requests` outgoing channel and `tpf-await-kafka-responses` incoming channel. See [Await Boundaries](/deploy/orchestrator-runtime/await).
+Kafka await requires `org.pipelineframework:pipelineframework-runtime-kafka`, `io.quarkus:quarkus-messaging-kafka`, and SmallRye channel configuration for the framework-owned `tpf-await-kafka-requests` outgoing channel and `tpf-await-kafka-responses` incoming channel. See [Await Boundaries](/deploy/orchestrator-runtime/await) and [Optional runtime modules](/deploy/dependency-management#optional-runtime-modules).
 
 #### SQS Await
 

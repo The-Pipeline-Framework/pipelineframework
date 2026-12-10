@@ -535,11 +535,19 @@ export function reconcileMainCandidates(baseline, baselineDigest, candidates, ca
   const current = [];
   const digests = [];
   candidates.forEach((candidate, index) => {
-    validateCandidateManifest(candidate, config);
+    object(candidate, `main candidate[${index}]`);
+    const component = candidate.component;
+    const pin = typeof component === 'string' && config.components[component] !== undefined
+      ? baselinePin(baseline, component, config)
+      : undefined;
+    const matchesPinnedBaseline = pin !== undefined
+      && pin.sha === candidate.sourceSha
+      && (pin.mavenVersion === undefined || pin.mavenVersion === candidate.candidateVersion)
+      && pin.manifestDigest === candidateDigests[index];
+    validateCandidateManifest(candidate, config, {requireAllOwnedCoordinates: !matchesPinnedBaseline});
     if (candidate.pullRequestNumber !== null) fail(`latest-main candidate for ${candidate.component} must not belong to a pull request`);
     requireSha(currentHeads[candidate.component], `current main head for ${candidate.component}`);
     if (candidate.sourceSha !== currentHeads[candidate.component]) return;
-    const pin = baselinePin(baseline, candidate.component, config);
     if (pin?.sha === candidate.sourceSha && (pin.mavenVersion === undefined || pin.mavenVersion === candidate.candidateVersion)) return;
     current.push(candidate);
     digests.push(candidateDigests[index]);

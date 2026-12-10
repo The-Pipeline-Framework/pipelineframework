@@ -215,7 +215,7 @@ Use a published BOM version that manages the runtime, model, host, deployment an
 </dependencies>
 ```
 
-Pass `-Apipeline.coordination.host=AWS_DURABLE` to compilation. The compiler requires `pipeline.platform=FUNCTION` and generates the application-specific input decoder consumed by the generic host handlers. The default is `NATIVE`.
+Pass `-Apipeline.coordination.host=AWS_DURABLE` to compilation. The compiler requires `pipeline.platform=FUNCTION` and generates the application-specific input decoder consumed by the generic host handlers. The default is `NATIVE`. `pipelineframework-aws-durable-coordination-host` brings `pipelineframework-runtime-aws` transitively; non-Durable services that configure `dynamo`, `sqs`, or `s3` runtime providers directly should declare `pipelineframework-runtime-aws` (see [Optional runtime modules](/deploy/dependency-management#optional-runtime-modules)).
 
 The deployment artifact `pipelineframework-aws-durable-coordination-deployment` contains the reference SAM contract. It is a template resource, not an application runtime dependency.
 
