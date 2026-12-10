@@ -67,6 +67,10 @@ to its authored service (`ProcessValidateRawOrderService`, `ProcessPriceValidate
 `ProcessPublishPricedOrderService` in Java, or class-free camelCase handlers in TypeScript, Python,
 and PHP), and generates the complete transport and runtime shell.
 
+Put conventional Java services in the declared module package. For example, `parse ByodS3Invocation`
+resolves to `ProcessParseByodS3InvocationService`. Use `bind` when you need to override a type or
+service binding, such as a service that lives in a different package.
+
 ## Real-World Shape: Durable Await and Union Branching
 
 ```tpl

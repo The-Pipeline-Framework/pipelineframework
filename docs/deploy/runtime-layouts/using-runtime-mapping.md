@@ -1,11 +1,29 @@
 # Using Runtime Mapping
 
-Runtime mapping is optional. If you do nothing, scaffold defaults are used.
+Standalone Java applications declared with `via rest on function` in `pipeline.tpl` default to
+monolith placement. You can state the layout explicitly in the root file:
+
+```tpl
+app "Order Intake" via rest on function
+runtime (layout = monolith)
+```
+
+The inline declaration accepts `monolith` or `modular`. The external runtime mapping supplies
+named runtimes, module assignments, synthetic placement, and `pipeline-runtime` layout. When an
+external mapping is discovered, it takes precedence over the complete inline declaration.
+
+```mermaid
+flowchart LR
+    YAML["External runtime mapping"] --> P["Compiler placement"]
+    Inline["Inline layout or standalone FUNCTION default"] --> P
+    P --> Artifacts["Generated calls and placement metadata"]
+```
 
 ## File and scope
 
 - File name: `pipeline.runtime.yaml`
-- Typical location in generated apps: `config/pipeline.runtime.yaml`
+- Search locations: the module directory and its `config/` directory, then the parent Maven
+  project directory and its `config/` directory. Put an override in one of these locations.
 - Scope: whole app (resolved by annotation processing per module, applied globally)
 
 ## Minimal workflow

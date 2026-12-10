@@ -43,11 +43,13 @@ custom polyglot / Spring Connector -> Tier-2 Connector Host (isolated process & 
 
 Do not introduce repositories/services/providers as architectural seams merely because implementation APIs exist. In TPF applications, first express persistence, Queries, Commands, pure inline projections/guards/routing, `parallel`/`join`, nested pipelines and other execution semantics in `pipeline.tpl` (or `pipeline.yaml` when targeting an older pinned release). Application code should implement domain transformations and adapters behind those compiler-owned boundaries.
 
-Prefer **The Pipeline Language (`pipeline.tpl`)** as the default authoring surface for new pipelines and Blocks whenever the pinned TPF release supports it: use `<verb> <InputType>[*]`, parentheses `(key = value)` strictly for parameters, `bind <TypeOrSymbol> = java <FQCN>` (never `import java`), `using <capability>/<operation>@<version>` for dotted Block capabilities, `plugin` + `and <plugin>` (never `before`/`after`), and keep `pipeline.runtime.yaml` and `blocks.json` in their existing formats. `pipeline.yaml` (DSL v3) remains fully supported as the canonical interchange format and shares `pipeline.idl.json`.
+Prefer **The Pipeline Language (`pipeline.tpl`)** as the default authoring surface for new pipelines and Blocks whenever the pinned TPF release supports it: use `<verb> <InputType>[*]`, parentheses `(key = value)` strictly for parameters, conventional Java service discovery, `using <capability>/<operation>@<version>` for dotted Block capabilities, `plugin` + `and <plugin>` (never `before`/`after`). Keep `blocks.json` in its existing format. `pipeline.yaml` (DSL v3) remains fully supported as the canonical interchange format and shares `pipeline.idl.json`.
 
 These are different jobs with different authorities. Do not collapse them into an application registry.
 
 ## Author the functional core
+
+Name a pure Java service `Process<Verb><Noun>Service` in the declared module package. `parse ByodS3Invocation` resolves to `ProcessParseByodS3InvocationService`. Use `bind <TypeOrSymbol> = java <FQCN>` for explicit binding overrides.
 
 The step input should contain what the decision needs. The service transforms it; it does not rediscover known data, open storage, call a model, perform the external effect, update a workflow row, or select a runtime.
 
@@ -112,7 +114,7 @@ dynamic business fact         -> typed pipeline input
 
 Do not inject settings registries into authored steps. Telemetry boundary metadata and available instrumentation are build-produced; enablement, exporters, backends, and operational thresholds are runtime/deployment concerns.
 
-Start with the simplest supported deployment shape. Add runtime/deployment separation only for a real isolation, scaling, security, failure, or ownership need. Runtime layout is logical placement; Maven/build topology decides artifacts; transport decides how calls cross boundaries. `pipeline.runtime.yaml` does not convert values or rewrite Maven modules.
+Start with the simplest supported deployment shape. Add runtime/deployment separation only for a real isolation, scaling, security, failure, or ownership need. Runtime layout describes logical placement. Maven builds the deployable artifacts and transport governs calls across boundaries. On releases supporting inline layout, a standalone `via rest on function` TPL application defaults to monolith placement. Use `runtime (layout = monolith)` to state that default or an external `pipeline.runtime.yaml` for deployment overrides. Require the TPF-generated `PipelineRunFunctionHandler` for the application Lambda entry point.
 
 - Read [execution-and-replay.md](references/execution-and-replay.md) for Query/Command/Await, connectors, aspects, persistence/cache/capture/effects, resilience, retry/DLQ, or checkpoint handoff.
 - Read [connector-development.md](references/connector-development.md) when building a custom Tier-2 foreign/Spring Connector host, packaging a reusable Tier-3 JVM Connector, or contributing a Connector to `pipelineframework-connectors`.
@@ -221,6 +223,9 @@ service injects filesystem/S3/materializer   vs PayloadReference + generated rep
 service calls LLM                            vs Query with typed input/output and capture
 service sends email/payment/archive          vs Command with stable logical effect identity
 mutable workflow registry                    vs typed flow + distinct durability/replay/effect/Await stores
+hand-written Lambda RequestHandler (banned)  vs TPF-generated PipelineRunFunctionHandler
+mutable @ApplicationScoped context or vault  vs immutable typed pipeline records and narrow stateless I/O ports
+record toString() exposes secrets             vs redacted toString() for secret-bearing records
 Java instanceof/switch branching             vs unions + accepts + compiler-known routing
 generic executor/service locator              vs ordinary service, operator, or nested pipeline as intended
 List used to conceal streaming                vs explicit cardinality + matching reactive/blocking contract
