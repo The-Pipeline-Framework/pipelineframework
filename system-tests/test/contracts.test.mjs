@@ -636,6 +636,59 @@ test('nightly reconciliation overlays only current, changed main candidates', ()
   };
   const unchanged = reconcileMainCandidates(current, digest, [candidate], [`sha256:${'c'.repeat(64)}`], {blocks: sha}, config);
   assert.deepEqual(unchanged.candidates, []);
+
+  const baseRuntimeMain = mainManifest();
+  const historicalRuntime = {
+    ...baseRuntimeMain,
+    component: 'runtime',
+    repository: config.components.runtime.repository,
+    provenance: {
+      build: {...baseRuntimeMain.provenance.build, repository: config.components.runtime.repository},
+      publication: {...baseRuntimeMain.provenance.publication, repository: config.components.runtime.repository}
+    },
+    mavenArtifacts: config.components.runtime.allowedCoordinates
+      .filter((coordinate) => !coordinate.includes('pipelineframework-runtime-aws') && !coordinate.includes('pipelineframework-runtime-kafka'))
+      .map((coordinate) => {
+        const [groupId, artifactId, packaging] = coordinate.split(':');
+        const ext = packaging === 'maven-plugin' ? 'jar' : packaging;
+        const primary = `${artifactId}-26.9.4-main.${sha.slice(0, 12)}.${ext}`;
+        const pom = `${artifactId}-26.9.4-main.${sha.slice(0, 12)}.pom`;
+        const files = primary === pom
+          ? [{name: pom, sha256: '1'.repeat(64)}]
+          : [{name: primary, sha256: '1'.repeat(64)}, {name: pom, sha256: '2'.repeat(64)}];
+        return {groupId, artifactId, version: `26.9.4-main.${sha.slice(0, 12)}`, packaging, files};
+      })
+  };
+  const runtimeDigest = `sha256:${'d'.repeat(64)}`;
+  current.components.runtime = {
+    repository: historicalRuntime.repository,
+    sha: historicalRuntime.sourceSha,
+    mavenVersion: historicalRuntime.candidateVersion,
+    manifestDigest: runtimeDigest
+  };
+  const pinnedHistorical = reconcileMainCandidates(current, digest, [historicalRuntime], [runtimeDigest], {runtime: sha}, config);
+  assert.deepEqual(pinnedHistorical.candidates, []);
+  assert.throws(
+    () => reconcileMainCandidates(current, digest, [historicalRuntime], [`sha256:${'e'.repeat(64)}`], {runtime: sha}, config),
+    /omits coordinates required/
+  );
+  const newIncompleteRuntime = {
+    ...historicalRuntime,
+    sourceSha: otherSha,
+    candidateVersion: `26.9.4-main.${otherSha.slice(0, 12)}`,
+    mavenArtifacts: historicalRuntime.mavenArtifacts.map((artifact) => ({
+      ...artifact,
+      version: `26.9.4-main.${otherSha.slice(0, 12)}`,
+      files: artifact.files.map((file) => ({
+        ...file,
+        name: file.name.replace(sha.slice(0, 12), otherSha.slice(0, 12))
+      }))
+    }))
+  };
+  assert.throws(
+    () => reconcileMainCandidates(current, digest, [newIncompleteRuntime], [`sha256:${'e'.repeat(64)}`], {runtime: otherSha}, config),
+    /omits coordinates required/
+  );
 });
 
 test('nightly reconciliation rejects pull-request candidates and stale promotion heads', () => {
