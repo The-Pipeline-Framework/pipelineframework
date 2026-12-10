@@ -49,7 +49,7 @@ These are different jobs with different authorities. Do not collapse them into a
 
 ## Author the functional core
 
-Name a pure Java service `Process<Verb><Noun>Service` in the declared module package. `parse ByodS3Invocation` resolves to `ProcessParseByodS3InvocationService`. Use `bind <TypeOrSymbol> = java <FQCN>` for explicit binding overrides.
+For a step with a Java-bound input or output, name a pure Java service `Process<Verb><Noun>Service` in the declared module package. `parse ByodS3Invocation` resolves to `ProcessParseByodS3InvocationService`. Use `bind <TypeOrSymbol> = java <FQCN>` for explicit binding overrides.
 
 The step input should contain what the decision needs. The service transforms it; it does not rediscover known data, open storage, call a model, perform the external effect, update a workflow row, or select a runtime.
 
