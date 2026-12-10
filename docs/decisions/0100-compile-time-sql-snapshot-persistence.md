@@ -27,7 +27,7 @@ Existing ADR-0099 execution semantics — strict separation of **Pages**, **Awai
 ```mermaid
 flowchart LR
     REC["Canonical Immutable Java Record\n(convention-over-configuration;\ndeterministic ID at construction)"] --> COMP["pipelineframework-compiler\n(Build Time)"]
-    COMP --> ADAPTER["Generated SnapshotSqlAdapter<T>\n- INSERT / ON CONFLICT DO NOTHING / UPSERT SQL\n- Zero-reflection Tuple & PreparedStatement binder"]
+    COMP --> ADAPTER["Generated SnapshotSqlAdapter<T>\n- INSERT / ON CONFLICT (pk) DO NOTHING / UPSERT SQL\n- Zero-reflection Tuple & PreparedStatement binder"]
     COMP --> DDL["Generated SQL DDL\nMETA-INF/pipeline/sql/*.sql\n(Flyway / Liquibase / dev bootstrap)"]
     ADAPTER --> SVC["PersistenceService\n(DemandDrivenBatchOperator +\nPersistenceConfigurationGuard)"]
     SVC --> RX["ReactiveSqlPersistenceProvider\n(Vert.x Mutiny Pool.executeBatch)\nDefault on Quarkus"]
@@ -56,9 +56,9 @@ Persisted snapshots are ordinary immutable Java `record`s (or immutable value cl
 ### 3. Portable SQL snapshot SPI (`pipelineframework-contracts`)
 
 - **`SnapshotSqlAdapter<T>`** (generated per persisted type at build time): supplies table metadata, dialect-specific SQL templates (`insertSql`, `insertIgnoreSql`, `upsertSql`, `createTableDdl`), and zero-reflection parameter binding into a neutral parameter sink (supporting both reactive `Tuple` and JDBC `PreparedStatement`).
-- **`SqlDialect` SPI:** encapsulates minimal SQL generation differences (`INSERT`, `INSERT ... IGNORE`, `UPSERT`, and `CREATE TABLE` column types). `PostgreSqlDialect` is first-class; `MySqlDialect`, `H2Dialect`, and `SqlServerDialect` follow the same compact contract.
+- **`SqlDialect` SPI:** encapsulates minimal SQL generation differences (`INSERT`, primary-key-targeted duplicate ignore, `UPSERT`, and `CREATE TABLE` column types). `PostgreSqlDialect` is first-class (`ON CONFLICT (<pk>) DO NOTHING` and `ON CONFLICT (<pk>) DO UPDATE`); `MySqlDialect` uses a no-op primary-key update (`ON DUPLICATE KEY UPDATE <pk> = <pk>`) rather than `INSERT IGNORE` so non-duplicate data/constraint errors are never silently downgraded to warnings, and `H2Dialect` / `SqlServerDialect` follow the same strict contract (falling back to plain `INSERT` + per-item fallback when a dialect has no safe primary-key-only ignore form).
 - **`ColumnCodec<T, S>` SPI:** replaces JPA `@Convert` with explicit, reflection-free value codecs. Built-in codecs cover `UUID`, `String`, primitives/wrappers, `BigDecimal`, `Instant`, `LocalDate`, `LocalDateTime`, `OffsetDateTime`, `Enum`, `Currency`, `Path`, and `byte[]`; applications register custom codecs cleanly.
-- **`PersistenceProvider<T>` extension:** adds `default Uni<List<T>> persistBatchIgnore(List<T> entities)` (and `persistIgnore(T)`) so SQL-native providers execute `INSERT ... ON CONFLICT DO NOTHING` in a single batch transaction when `persistence.duplicate-key=ignore` is active, avoiding batch rollbacks and per-item fallback altogether on duplicate redrives.
+- **`PersistenceProvider<T>` extension:** adds `default Uni<List<T>> persistBatchIgnore(List<T> entities)` (and `persistIgnore(T)`) so SQL-native providers execute primary-key-targeted duplicate ignore (`INSERT ... ON CONFLICT (<pk>) DO NOTHING` on PostgreSQL) in a single batch transaction when `persistence.duplicate-key=ignore` is active — avoiding batch rollbacks and per-item fallback on duplicate primary keys while still failing and isolating non-primary-key constraint violations (such as `NOT NULL`, `CHECK`, foreign-key, or secondary unique/exclusion constraints).
 - **`PersistenceService` dispatch:** when `persistence.duplicate-key=upsert`, SQL providers execute `persistOrUpdateBatch` (`ON CONFLICT DO UPDATE`) directly on the first round-trip rather than failing `INSERT` and retrying; when `ignore`, they execute `persistBatchIgnore` (`ON CONFLICT DO NOTHING`) directly; when `fail`, they execute plain `persistBatch` (`INSERT`) and preserve ADR-0099's exact per-item rollback/prefix-emission fallback on conflict.
 
 ### 4. Thin, zero-ORM runtime drivers (`pipelineframework-runtime`)
