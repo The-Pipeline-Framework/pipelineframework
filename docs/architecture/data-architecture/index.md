@@ -130,6 +130,8 @@ More importantly, it makes data coupling explicit, preserves the integrity of th
 
 **The pipeline describes the evolution of the application's knowledge.**
 
+For how this separation eliminates most mixed read/write ORM contention — and how concurrent frontend readers interact with batched PostgreSQL writes — see [Reads, writes, and contention](/architecture/data-architecture/read-write-contention).
+
 
 
 
