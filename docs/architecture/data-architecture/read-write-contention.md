@@ -42,7 +42,7 @@ flowchart TD
 Four architectural properties eliminate most ORM-style read/write interference:
 
 1. **Known facts travel with the pipeline.** If an earlier step already knows a customer's address or payment metadata, downstream steps receive it in their typed input rather than querying the database again. See [Data coupling](/architecture/data-architecture/carry-data-computation).
-2. **Persistence records immutable snapshots.** `PersistenceService` persists flat, execution-scoped snapshot records (`INSERT`, or idempotent `UPSERT` on redrive) rather than mutating shared aggregate graphs in place.
+2. **Persistence records immutable snapshots.** `PersistenceService` writes flat, execution-scoped snapshot records with `INSERT` rather than mutating shared aggregate graphs in place (configuring `persistence.duplicate-key=ignore` or `upsert` with deterministic IDs keeps redrives idempotent).
 3. **Fresh reads are explicit `Query` boundaries.** When a step genuinely needs current external or database state, it declares a `Query`. That lookup is decoupled from the write side effect and can be tuned independently with read models, caching, or JPA repositories. See [Query and Command](/architecture/data-architecture/query-command).
 4. **External waits never hold database transactions open.** `await:` boundaries and `Command` effects execute outside persistence transactions, so slow downstream providers never pin database sessions or locks.
 
@@ -54,17 +54,17 @@ What are the odds of readers and writers blocking each other on PostgreSQL?
 
 ```mermaid
 flowchart LR
-    PIPE["Pipeline execution\n(1 stream, stateless batch <= 64)"] -->|"short INSERT tx (~4 ms)\n98% fewer commits"| PG[("PostgreSQL (MVCC)")]
+    PIPE["Pipeline execution\n(1 stream, stateless batch <= 64)"] -->|"short INSERT tx (~4 ms)\nup to 98% fewer commits"| PG[("PostgreSQL (MVCC)")]
     FE["Frontend / API readers\n(concurrent SELECTs)"] -->|"snapshot read\nnever blocked by INSERT"| PG
     PG -->|"lower WAL fsync & CPU\nmore headroom for reads"| HEAD["Predictable read latency"]
 ```
 
 In practice, lock-level blockage between readers and writers is effectively zero — and stateless batching improves concurrency for readers compared with single-row writes:
 
-- **PostgreSQL MVCC isolates readers from writers.** Under Multi-Version Concurrency Control, `SELECT` queries never block `INSERT`s, and `INSERT`s never block `SELECT`s. A reader sees a consistent snapshot without waiting on an in-flight persistence batch.
+- **PostgreSQL MVCC isolates readers from writers.** Under Multi-Version Concurrency Control, ordinary snapshot `SELECT` queries never block `INSERT`s, and `INSERT`s never block them (unlike locking reads such as `SELECT ... FOR UPDATE`). A reader sees a consistent snapshot without waiting on an in-flight persistence batch.
 - **Transactions stay very short.** Coalescing up to `persistence.batch.max-size` rows into a single `StatelessSession.insertMultiple` transaction commits in a few milliseconds (around `4 ms` per 64-row batch in unthrottled PostgreSQL 17 profiling). Short transactions let MVCC snapshot horizons advance promptly and keep autovacuum predictable.
 - **Append-only snapshots avoid hot-row lock queues.** Because each execution persists immutable snapshot rows rather than repeatedly executing in-place `UPDATE`s on the same mutable record, there is no row-lock contention and minimal dead-tuple / vacuum churn.
-- **Fewer commits leave *more* headroom for reads.** Reducing PostgreSQL commits by up to 98% dramatically lowers WAL `fsync` traffic, lock-manager churn, and database CPU — leaving more shared capacity available for concurrent `Query` steps and external readers than one-transaction-per-row persistence ever did.
+- **Fewer commits leave *more* headroom for reads.** On sustained `Multi` streams approaching full 64-row batches, reducing PostgreSQL commits by up to 98% dramatically lowers WAL `fsync` traffic, lock-manager churn, and database CPU — leaving more shared capacity available for concurrent `Query` steps and external readers than one-transaction-per-row persistence ever did (sparse streams and scalar inputs still commit individually without waiting).
 
 ## Where real contention can still happen
 
@@ -72,7 +72,7 @@ Eliminating ORM session contention does not mean physical database resources are
 
 | Contention surface | Why it happens | How to handle it |
 | --- | --- | --- |
-| **Connection pool or I/O saturation** | A large write burst sharing the exact same datasource pool or disk bandwidth with latency-sensitive frontend queries can starve readers of connections or I/O. | Isolate read and write connection pools, or route read-heavy frontends and `Query` projections to a PostgreSQL read replica. |
+| **Connection pool or I/O saturation** | A large write burst sharing the exact same datasource pool or disk bandwidth with latency-sensitive frontend queries can starve readers of connections or I/O. | Isolate read and write connection pools, or route read-heavy frontends and `Query` projections to a PostgreSQL read replica when replica lag is acceptable. |
 | **Concurrent `UPSERT` writers on the same key** | MVCC prevents reader/writer blocking, not *writer/writer* blocking. Two pods executing `UPSERT` against the same primary key concurrently still serialise on PostgreSQL's row lock. | Prefer append-only snapshot keys where possible, partition work by key, or add optimistic versioning if concurrent mutations to one key are expected. See [Rollbacks, conflicts, and race conditions](/architecture/persistence#rollbacks-conflicts-and-race-conditions). |
 | **Over-indexed snapshot tables** | Every secondary index must be maintained on every `INSERT`, increasing write amplification and WAL volume. | Keep snapshot tables lean and index only the lookup patterns your queries and frontends actually execute. |
 
