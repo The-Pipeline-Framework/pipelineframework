@@ -95,11 +95,12 @@ public record PaymentRecord(
   # persistence.ordering=STRICT_ADVISED
   ```
 
-- Switching to blocking JDBC / Virtual Threads (`JdbcSqlPersistenceProvider`):
+- Switching to blocking JDBC / Virtual Threads (`JdbcSqlPersistenceProvider` — explicitly offloaded off Vert.x event-loop threads; requires no `quarkus-reactive-pg-client` dependency):
 
   ```properties
   # application.properties
   persistence.provider.class=org.pipelineframework.plugin.persistence.provider.JdbcSqlPersistenceProvider
+  persistence.sql.dialect=h2
   ```
 
 ```mermaid
@@ -118,7 +119,7 @@ flowchart LR
 - **Parallelism and ordering:** `ReactiveSqlPersistenceProvider` and `JdbcSqlPersistenceProvider` default to `RELAXED` ordering and `SAFE` thread safety so `pipeline.parallelism=AUTO` does not force flat snapshot writes into sequential execution. When batching is active, `DemandDrivenBatchOperator` executes one batch in flight at a time in arrival order. If you disable batching (`persistence.batch.enabled=false` or `max-size=1`) on a `RELAXED` provider and your workload depends on same-key write order, set `pipeline.parallelism=SEQUENTIAL` (`persistence.ordering=STRICT_ADVISED` keeps `AUTO` sequential while allowing `PARALLEL` to override, whereas `STRICT_REQUIRED` requires `pipeline.parallelism=SEQUENTIAL` and fails under `AUTO` or `PARALLEL`).
 - **Startup configuration guardrails:** `PersistenceConfigurationGuard` validates `persistence.duplicate-key`, `persistence.sql.dialect`, `persistence.batch.max-size >= 1`, `persistence.vertx-context-timeout-seconds >= 1`, `persistence.ordering`, and `persistence.provider.class` eagerly at application startup, failing fast on typos and logging startup warnings when batching runs with `duplicate-key=fail` or when batching is disabled on a `RELAXED` provider without an explicit `persistence.ordering` override under `pipeline.parallelism=AUTO` or `PARALLEL` (suppressed under `SEQUENTIAL`).
 
-For the architectural trade-offs and Await boundary interactions, see [Persistence Plugin](/architecture/persistence) and [Persistence Configuration](/develop/configuration/all-settings#persistence-configuration).
+For the full authoring walkthrough, custom `ColumnCodec` setup, and Hibernate/JPA migration checklist, see [Persistence](/develop/persistence). For architectural trade-offs and Await boundary interactions, see [Persistence Plugin](/architecture/persistence); for every runtime property, see [Persistence Configuration](/develop/configuration/all-settings#persistence-configuration); for production monitoring and troubleshooting, see [Persistence Operations](/operate/persistence).
 
 ## Example
 

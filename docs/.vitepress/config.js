@@ -283,6 +283,7 @@ const mainSidebar = [
             {text: 'Testing with Testcontainers', link: '/develop/testing'},
             {text: 'Modularity', link: '/develop/modularity'},
             {text: 'Using Plugins', link: '/develop/using-plugins'},
+            {text: 'Persistence', link: '/develop/persistence'},
             {text: 'Writing a Plugin', link: '/develop/writing-a-plugin'},
             {text: 'TPFGo Example', link: '/develop/tpfgo-example'},
             {text: 'Performance', link: '/develop/performance'},
@@ -352,6 +353,7 @@ const mainSidebar = [
         items: [
             {text: 'Overview', link: '/operate/'},
             {text: 'Await Boundaries', link: '/operate/await-boundaries'},
+            {text: 'Persistence', link: '/operate/persistence'},
             {text: 'Circuit Protection', link: '/operate/circuit-breakers'},
             {text: 'Error Handling & DLQ', link: '/operate/error-handling'},
             {text: 'In-flight Probe', link: '/operate/in-flight-probe'},

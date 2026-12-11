@@ -15,7 +15,7 @@ canonical pipeline value
 ```
 
 Concrete example: `pipeline.tpl` (or `pipeline.yaml`) carries a `SourceDocument` record containing `payload_ref`.
-An authored transform can receive `Path`. Persistence can store a typed JPA entity.
+An authored transform can receive `Path`. Persistence stores either the canonical immutable `record` directly or a flat `@SnapshotTable` snapshot via a compile-time-generated `SnapshotSqlAdapter<T>` (ADR-0100, zero ORM).
 A remote Await can send generated protobuf. Those are four realizations of the same
 semantic flow, and none should be leaked into the others merely to avoid a mapper.
 
@@ -40,11 +40,7 @@ method signature, and do not rely on a generic “close enough” converter.
 
 ## Use the representation consumer, not application glue
 
-`mappings.persistence` adapts the canonical boundary value to the persistence
-provider's typed representation. A JPA entity is table-facing plumbing, not pipeline
-state. Persist the canonical root value observed at the boundary; nested types do not
-automatically deserve independent tables. Inspect the current persistence consumer's
-supported type shapes and required mapper direction before authoring entities.
+Core TPF persistence (ADR-0100) persists canonical immutable Java `record`s directly with zero ORM (`snake_case` table and column names, `id` primary key by default). Add `mappings.persistence` only when you genuinely need a separate flat persistence representation (for example, flattening nested collections into a JSON snapshot column or preserving a legacy table layout), using lightweight `@SnapshotTable`, `@SnapshotId`, `@SnapshotColumn`, and `ColumnCodec<T, S>` from `org.pipelineframework.persistence` rather than JPA `@Entity` or `@Convert`. Compute deterministic IDs at construction or mapping time (never in `@PrePersist` hooks). Persist the canonical root value observed at the boundary; nested types do not automatically deserve independent tables. For read-side queries over persisted snapshots, use plain Vert.x `Pool` or JDBC `DataSource` (reserve `query-jpa` / `query-hibernate-reactive` strictly for reading legacy JPA schemas).
 
 The `file` representation is one representation-provider use case, not the definition
 of mappings. It can generate a facade around an ordinary `Path -> Path` service while

@@ -26,7 +26,7 @@ The foundational `persistence-plugin` ships two zero-ORM SQL providers behind th
 | Provider | Execution model | Default parallelism hints | Native batch & conflict SQL | Best fit |
 | --- | --- | --- | --- | --- |
 | `ReactiveSqlPersistenceProvider` *(default on Quarkus)* | Vert.x Mutiny `Pool` (`quarkus-reactive-pg-client`, `executeBatch`) | `RELAXED`, `SAFE` | `INSERT`, `ON CONFLICT ("<pk>") DO NOTHING`, `ON CONFLICT ("<pk>") DO UPDATE` | Default for Quarkus reactive pipelines persisting immutable snapshots |
-| `JdbcSqlPersistenceProvider` *(portable / Virtual Threads)* | Standard `javax.sql.DataSource` + `PreparedStatement.addBatch()` offloaded from the event loop | `RELAXED`, `SAFE` | Dialect-driven `INSERT`, native PK-targeted ignore (PostgreSQL), native PK-targeted upsert (PostgreSQL/H2); plain `INSERT` + per-item fallback where a dialect lacks PK-only conflict targeting (MySQL, H2 `ignore`) | Virtual-thread Quarkus deployments, Spring foreign hosts, and portable JVM runtimes |
+| `JdbcSqlPersistenceProvider` *(portable / Virtual Threads / H2)* | Standard `javax.sql.DataSource` + `PreparedStatement.addBatch()`, automatically offloaded off Vert.x event-loop threads (`Context.isOnEventLoopThread()`) | `RELAXED`, `SAFE` | Dialect-driven `INSERT`, native PK-targeted ignore (PostgreSQL), native PK-targeted upsert (PostgreSQL/H2); plain `INSERT` + per-item fallback where a dialect lacks PK-only conflict targeting (MySQL, H2 `ignore`) | Embedded H2 apps, virtual-thread Quarkus deployments, and portable JDBC runtimes (no `quarkus-reactive-pg-client` required) |
 
 ```mermaid
 flowchart LR
@@ -172,4 +172,4 @@ The framework expands this into side-effect steps that observe the stream. Attac
 
 `AFTER_STEP` observes the output of a step (equivalently the next step's `BEFORE_STEP`). A single position therefore captures every interior boundary except one cap: `AFTER_STEP` misses the initial input boundary, and `BEFORE_STEP` misses the final output boundary. Attach `and persist` to both the pipeline header and the steps when you need both caps.
 
-See [Using plugins](/develop/using-plugins) for step-by-step setup, [Persistence Configuration](/develop/configuration/all-settings#persistence-configuration) for every runtime property, and [Await Boundary Operations](/operate/await-boundaries#persistence-batching-around-await-boundaries) for operational recovery guidance.
+See [Persistence Development & Migration](/develop/persistence) for authoring, codecs, DDL, and Hibernate/JPA migration, [Using plugins](/develop/using-plugins) for aspect wiring, [Persistence Configuration](/develop/configuration/all-settings#persistence-configuration) for every runtime property, and [Persistence Operations](/operate/persistence) alongside [Await Boundary Operations](/operate/await-boundaries) for monitoring and operational recovery guidance.

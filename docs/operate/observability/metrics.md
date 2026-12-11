@@ -363,6 +363,16 @@ Backlog signal note:
 3. use SQS queue depth/age for durable sinks (`provider=sqs`),
 4. use retained-size logs/metrics for in-memory sink (`provider=memory`).
 
+## Persistence Snapshot Metrics
+
+Zero-ORM persistence side-effect steps participate in `tpf.step.duration`, `tpf.step.inflight`, `tpf.step.buffer.queued`, and `tpf.step.reject.total` (for non-retryable constraint violations). Pair those TPF step signals with database and pool telemetry:
+
+1. **Batch coalescing ratio:** compare database `xact_commit` rate against `tpf.item.consumed` rate on streaming `Multi` loads to confirm demand-driven batching is coalescing transactions as expected.
+2. **Rollback ratio:** track `xact_rollback / (xact_commit + xact_rollback)` to spot non-primary-key constraint violations, `duplicate-key=fail` collisions on redrive, or dialect fallback.
+3. **Connection pool saturation:** monitor Vert.x reactive pool or Agroal JDBC active connections and acquisition wait counts alongside `pg_stat_activity`.
+
+See [Persistence Operations](/operate/persistence#monitoring-and-key-signals) for pool sizing, starter alerts, and rollback triage.
+
 ## Design Tips
 
 1. Prefer low-cardinality labels

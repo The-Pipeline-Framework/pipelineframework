@@ -185,12 +185,16 @@ Coding guardrails:
 
 ## Persistence Plugin Notes
 
-Persistence provider selection is configured via:
+Core persistence (`persistence-plugin`) is **zero-ORM compile-time SQL snapshot persistence** (ADR-0100, preserving ADR-0099's demand-driven intra-execution batching and boundary separation):
 
-- runtime config key: `persistence.provider.class`
-- build-time processor option: `-Apersistence.provider.class=<fqcn>`
-
-Keep both forms aligned in docs and processor behavior.
+- Default reactive provider: `ReactiveSqlPersistenceProvider` (Vert.x Mutiny `Pool`, non-blocking `executeBatch`, PostgreSQL native `ON CONFLICT ("<pk>") DO NOTHING` / `DO UPDATE`).
+- Opt-in JDBC provider: `JdbcSqlPersistenceProvider` (`javax.sql.DataSource` + `PreparedStatement.executeBatch()`, automatically offloaded off Vert.x event-loop threads for embedded H2, virtual threads, and portable JVM hosts; requires no `quarkus-reactive-pg-client` dependency).
+- Persisted types are immutable canonical Java `record`s (convention-over-configuration: `snake_case` + `id` PK) or lightweight `@SnapshotTable` / `@SnapshotId` / `@SnapshotColumn` / `ColumnCodec` types from `pipelineframework-api` — never Hibernate/JPA `@Entity` in `persistence-plugin` (legacy JPA reads belong strictly in optional `query-jpa` / `query-hibernate-reactive` connectors).
+- Build-time compilation emits zero-reflection `SnapshotSqlAdapter<T>` CDI beans and deterministic DDL under `META-INF/pipeline/sql/*.sql`. Keep `persistence.schema.auto-create=false` in production (use Flyway/Liquibase); enable `true` only for dev/test.
+- Provider override is configured via:
+  - runtime config key: `persistence.provider.class`
+  - build-time processor option: `-Apersistence.provider.class=<fqcn>`
+  Keep both forms aligned in docs and processor behaviour.
 
 ## Testing Conventions
 

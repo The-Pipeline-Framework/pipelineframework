@@ -14,6 +14,7 @@ flowchart LR
 ```
 
 Start with [Observability](./observability/) for metrics, traces, logging, health, and replay. Use
+[Persistence](./persistence) for snapshot write monitoring, pool sizing, and schema rollouts,
 [Error Handling and DLQ](./error-handling) for retry/redrive decisions, [Await Boundaries](./await-boundaries)
 for parked interactions, and [Circuit Protection](./circuit-breakers) for dependency admission.
 
