@@ -16,6 +16,8 @@ flowchart TB
 ```
 
 Start with [Runtime Layouts](./runtime-layouts/) for monolith, pipeline-runtime, and modular placement.
+Use [JVM Packaging and Project Leyden AOT](./jvm-aot-packaging) to choose between default `fast-jar`,
+opt-in OpenJDK 25 `aot-jar` with Project Leyden caching, and native packaging.
 Use [Pipeline Release Descriptors](./release-descriptors) to bind every deployable artefact to its exact bytes,
 name one Compiled Truth carrier, and give an independent consumer one immutable deployment input.
 Use the [TPF CLI](./deployment-cli) to verify that input and deploy it to a named local or remote environment without

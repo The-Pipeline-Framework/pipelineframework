@@ -114,7 +114,9 @@ Plugin: `maven-jar-plugin`
 
 Plugin: `quarkus-maven-plugin`
 
-- Produces the Quarkus application artifacts (`target/quarkus-app`).
+- Produces the Quarkus application artefacts (`target/quarkus-app`), using `fast-jar` by default or
+  `aot-jar` when opting into OpenJDK 25 Project Leyden AOT caching (see
+  [JVM Packaging and Project Leyden AOT](/deploy/jvm-aot-packaging)).
 
 ### test / integration-test / verify
 

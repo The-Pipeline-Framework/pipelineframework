@@ -66,17 +66,22 @@ and timestamp columns and collection-set constraints. Quarkus `4.0.1` aligns on
 candidate releases (`hibernate-core:8.0.0.CR2` and `hibernate-reactive-core:5.1.0.CR3`);
 track upcoming Quarkus `4.0.x` patch releases for Hibernate Final alignment.
 
-When packaging on **OpenJDK 25** while preserving `<maven.compiler.release>21</maven.compiler.release>`
-(Java 21 bytecode), you can opt into automated Project Leyden AOT cache generation per build
-without adding Maven profiles by passing
-`-Dquarkus.package.jar.aot.enabled=true -Dquarkus.package.jar.aot.type=aot -Dquarkus.package.jar.aot.phase=build`
-and starting from `target/quarkus-app` with `-XX:AOTCache=app.aot -jar quarkus-run.jar`
-(or passing `-XX:AOTCache=target/quarkus-app/app.aot` when launching from the module root). The JVM
-defaults to `-XX:AOTMode=auto`, falling back cleanly if runtime flags diverge; add `-XX:AOTMode=on`
-only when you want fail-fast cache validation. Using an AOT cache requires the same OpenJDK 25
-runtime version used at build time; Java 21 runtimes cannot load a JDK 25 AOT cache. Explicitly
-setting `aot.type=aot` and `aot.phase=build` ensures Quarkus produces a Leyden `app.aot` cache
-instead of falling back to `app-cds.jsa` when `aot.type=auto` inspects the Java 21 release target.
+When targeting **OpenJDK 25** while preserving `<maven.compiler.release>21</maven.compiler.release>`
+(Java 21 bytecode), you can opt into Project Leyden AOT caching without adding Maven profiles by
+packaging with `-Dquarkus.package.jar.type=aot-jar`, training `app.aot` on the target OpenJDK 25
+runtime (`-XX:AOTCacheOutput=app.aot` or `-Dquarkus.package.jar.aot.enabled=true -Dquarkus.package.jar.aot.type=aot -Dquarkus.package.jar.aot.phase=integration-tests`),
+and booting from `target/quarkus-app` with `-XX:AOTCache=app.aot -jar quarkus-run.jar`
+(or passing `-XX:AOTCache=target/quarkus-app/app.aot` when launching from the module root).
+Passing `-Dquarkus.package.jar.type=aot-jar` is required in Quarkus `4.0.1` so Leyden caches
+Quarkus and application classes on the system classpath rather than falling back to `fast-jar`'s
+`RunnerClassLoader`, and real runtime training is required because `aot.phase=build` exits after
+static init before Vert.x, gRPC, REST, TLS, and TPF runtime classes load. Do **not** set `aot-jar`
+as an unconditional POM default: it is designed for AOT-cached runs and is slower than `fast-jar`
+without an AOT cache. The JVM defaults to `-XX:AOTMode=auto`, falling back cleanly if runtime flags
+diverge; add `-XX:AOTMode=on` when you want fail-fast cache validation. Using an AOT cache requires
+the exact OS, architecture, and OpenJDK 25 runtime version used at training time; Java 21 runtimes
+cannot load a JDK 25 AOT cache. See [JVM Packaging and Project Leyden AOT](/deploy/jvm-aot-packaging)
+for full training recipes, class-loading verification, container parity, and operational caveats.
 
 For the upstream changes, see the Quarkus migration guide for
 [4.0](https://github.com/quarkusio/quarkus/wiki/Migration-Guide-4.0) alongside the
