@@ -95,7 +95,7 @@ canonical pipeline value
 
 A `Path` can be a local representation of canonical `payload_ref`; it should not leak into durable state. `java:` binds the Java execution type. A type's `mappings:` describes a named external representation for a consumer. A representation provider may generate the boundary. Connector mappers adapt admission/publication. None of these declarations automatically defines wire identity.
 
-Inspect representation-provider support before adding glue, changing canonical types to suit a local API, or carrying JPA entities, provider DTOs, `Path`, bytes, or storage locations through the pipeline.
+Inspect representation-provider support before adding glue, changing canonical types to suit a local API, or carrying ORM entities, provider DTOs, `Path`, bytes, or storage locations through the pipeline. Core TPF persistence (`persistence-plugin`, ADR-0100) is zero-ORM: canonical immutable Java `record`s with an `id` component persist directly via compile-time-generated `SnapshotSqlAdapter<T>` beans and `META-INF/pipeline/sql/*.sql` DDL (use lightweight `@SnapshotTable`/`@SnapshotId`/`@SnapshotColumn` + `ColumnCodec<T, S>` only when overriding defaults, never `@Entity` / Hibernate).
 
 Read [representations-and-runtime-mappings.md](references/representations-and-runtime-mappings.md) for Java bindings, mappers, persistence/file representations, object ingest/publish, materialization, or wire/local/durable identity.
 
@@ -139,9 +139,13 @@ transcript store, SQL schema, storage fallback, or automatic model input.
    tenant/owner/conversation scope, provenance, ordering, retention and erasure. Derive scope from a trusted
    host or application value, never from model output.
 2. If durable recall is needed, map the accepted canonical value through a selected TPF persistence aspect
-   to an application-owned store. If a suitable store already exists, reuse it. Choose the provider and any
-   application schema explicitly; offload a blocking provider or choose a reactive one where available.
-3. Implement a finite, authorised application Query over earlier turns. Within that Query, supply eligible
+   to an application-owned store using zero-ORM SQL snapshots (ADR-0100: immutable `record`s or flat `@SnapshotTable`
+   types with deterministic IDs computed at construction/mapping time, persisted via default `ReactiveSqlPersistenceProvider`
+   on PostgreSQL or explicitly offloaded `JdbcSqlPersistenceProvider` on embedded H2 / virtual threads). Manage
+   production schemas with Flyway/Liquibase from `META-INF/pipeline/sql/*.sql` (`persistence.schema.auto-create=true`
+   for dev/test only).
+3. Implement a finite, authorised application Query over earlier turns (plain JDBC `DataSource` or Vert.x `Pool` over
+   the quoted `snake_case` snapshot table, or `query-jpa` only when reading a legacy JPA database). Within that Query, supply eligible
    candidates and explicit window, overhead, output and entry-size budgets to `ContextAssembler`; handle
    cannot-fit and skipped entries. Put selected history in a typed input field for the next one-turn LLM Query.
    The portable `ConversationTurn` and page types are optional contracts, not mandatory JPA entities.
@@ -224,7 +228,8 @@ mutable workflow registry                    vs typed flow + distinct durability
 Java instanceof/switch branching             vs unions + accepts + compiler-known routing
 generic executor/service locator              vs ordinary service, operator, or nested pipeline as intended
 List used to conceal streaming                vs explicit cardinality + matching reactive/blocking contract
-Path/JPA entity/provider DTO in durable state vs canonical value + local/persistence/wire representation
+Path/ORM entity/provider DTO in durable state vs canonical value + flat SQL snapshot / local / wire representation
+mutable @Entity + @PrePersist for persistence vs immutable record (or @SnapshotTable) + deterministic ID + SnapshotSqlAdapter (ADR-0100)
 retry variants in every happy-path type       vs typed failure plus runtime retry or separate redrive entrypoint
 browser/model echoes trusted context          vs framework combines trusted state with untrusted observation
 connector config sequences business logic     vs pipeline.tpl / pipeline.yaml owns flow; connector config selects capability

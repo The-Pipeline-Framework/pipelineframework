@@ -1,17 +1,16 @@
 ---
 title: Opt-in Hibernate Reactive stateless persistence provider for the persistence plugin
-status: accepted
+status: deprecated
+superseded_by: ADR-0100
 ---
 
 # ADR-0095: Opt-in Hibernate Reactive stateless persistence provider for the persistence plugin
 
-> [!NOTE]
-> **Partially superseded by [ADR-0099](./0099-demand-driven-intra-execution-persistence-batching.md):**
-> While this record preserves the original rationale for introducing `StatelessReactivePersistenceProvider`
-> as an opt-in driver, [ADR-0099](./0099-demand-driven-intra-execution-persistence-batching.md) promotes
-> `StatelessReactivePersistenceProvider` to the **default** reactive provider (with demand-driven
-> intra-execution batching, `@PrePersist`/`@PreUpdate` callback execution, and default-on compile-time
-> validation) and makes `ReactivePanachePersistenceProvider` the explicit managed-JPA opt-in.
+::: warning Historical decision
+Superseded by [ADR-0100](./0100-compile-time-sql-snapshot-persistence.md), which removes Hibernate and JPA
+from `persistence-plugin` in favour of compile-time-generated SQL snapshot persistence
+(`ReactiveSqlPersistenceProvider` and `JdbcSqlPersistenceProvider`) directly over immutable records.
+:::
 
 ## Context
 

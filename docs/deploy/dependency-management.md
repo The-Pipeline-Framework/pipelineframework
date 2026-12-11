@@ -56,15 +56,7 @@ application with Java 21. Use Quarkus's supported native builder container with
 validation workflow uses this path. GraalVM for JDK 21 is no longer a supported
 native builder. See the [Quarkus native-builder announcement](https://quarkus.io/blog/mandrel-25-minimum-version/).
 
-Applications using Hibernate ORM or Hibernate Reactive with PostgreSQL require
-PostgreSQL 14 or newer. TPF reference applications use PostgreSQL 17. Review schema
-validation before upgrading an existing database, particularly Hibernate version
-and timestamp columns and collection-set constraints. Quarkus `4.0.1` aligns on
-**Jackson 3** (`tools.jackson.core:jackson-core` / `jackson-databind:3.1.8` with
-`com.fasterxml.jackson.core:jackson-annotations:2.21`), **CDI 5.0**
-(`jakarta.cdi:jakarta.cdi-api:5.0.0`), **Vert.x 5** (`5.2.3`), and pre-Final Hibernate
-candidate releases (`hibernate-core:8.0.0.CR2` and `hibernate-reactive-core:5.1.0.CR3`);
-track upcoming Quarkus `4.0.x` patch releases for Hibernate Final alignment.
+TPF core persistence (`persistence-plugin`) is zero-ORM ([ADR-0100](/decisions/0100-compile-time-sql-snapshot-persistence)): production reactive services pair it with `quarkus-reactive-pg-client` (`ReactiveSqlPersistenceProvider`), while embedded H2 or portable JDBC services pair it with `quarkus-jdbc-h2` or `quarkus-jdbc-postgresql` (`JdbcSqlPersistenceProvider`). TPF reference applications test against PostgreSQL 17. Quarkus `4.0.1` aligns on **Jackson 3** (`tools.jackson.core:jackson-core` / `jackson-databind:3.1.8` with `com.fasterxml.jackson.core:jackson-annotations:2.21`), **CDI 5.0** (`jakarta.cdi:jakarta.cdi-api:5.0.0`), and **Vert.x 5** (`5.2.3`). Applications that additionally use Hibernate ORM or Hibernate Reactive (for example, through the optional `query-jpa` or `query-hibernate-reactive` Query connectors) require PostgreSQL 14 or newer and currently pick up pre-Final Hibernate candidate releases (`hibernate-core:8.0.0.CR2` and `hibernate-reactive-core:5.1.0.CR3`) from Quarkus `4.0.1`.
 
 When packaging on **OpenJDK 25** while preserving `<maven.compiler.release>21</maven.compiler.release>`
 (Java 21 bytecode), you can opt into automated Project Leyden AOT cache generation per build

@@ -137,6 +137,15 @@ A cache hit does not prove a live observation or effect. Persistence does not au
 an effect. Query capture does not replace Command idempotency. Await state does not
 replace execution state or business history.
 
+For persistence aspects (ADR-0099 / ADR-0100), prefer direct persistence of immutable canonical
+`record`s (or flat `@SnapshotTable` snapshots) with deterministic IDs and `persistence.duplicate-key=ignore`
+or `upsert` so intra-execution demand-driven batching (`DemandDrivenBatchOperator`) redrives idempotently
+across in-flight commit crashes. Use default `ReactiveSqlPersistenceProvider` (Vert.x Mutiny `Pool`) for
+production PostgreSQL/MySQL services, and `JdbcSqlPersistenceProvider` (automatically offloaded off Vert.x
+event-loop threads) for embedded H2, virtual threads, or portable JDBC hosts. Keep `persistence.schema.auto-create=false`
+in production and manage schemas via Flyway/Liquibase from the generated `META-INF/pipeline/sql/*.sql` DDL.
+Reserve Hibernate/JPA strictly for optional Tier-3 legacy-read Query connectors (`query-jpa` / `query-hibernate-reactive`).
+
 ## Resilience and recovery
 
 Backpressure limits how much live work flows. Timeout bounds one started invocation.

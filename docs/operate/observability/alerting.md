@@ -43,6 +43,7 @@ Queue-async additions:
 6. Early-held await completions rise without matching resume releases (warning)
 7. Object Publish failures are non-zero for terminal-output pipelines (critical)
 8. Object Ingest failures or duplicate-admission spikes exceed baseline (warning)
+9. Persistence database rollback ratio spikes above 5% or connection pool acquisition waits persist (warning/critical; see [Persistence Operations](/operate/persistence#alerting-and-troubleshooting-playbook))
 
 When using New Relic, derive these from `tpf.pipeline.run` spans, `tpf.step.*` metrics (for example `tpf.step.reject.total`), and provider-native queue-depth metrics for DLQ/reject backlog.
 
