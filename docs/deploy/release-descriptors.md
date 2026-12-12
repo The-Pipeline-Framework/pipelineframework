@@ -306,9 +306,12 @@ The private, default-disabled Coordinator admin API accepts an absolute descript
 Coordinator process; this is not a file-upload endpoint. Enable and protect the admin API through deployment-owned
 configuration, not through Release fields.
 
-For a closure containing canonical `maven:` locations, native admission uses the shared `pipelineframework-release-resolver`
-verifier. It resolves every artefact, verifies every pinned digest and the embedded Pipeline Contract before storing
-the verified closure. It preserves the descriptor unchanged. Existing local file/JAR admission remains available.
+For a closure containing canonical `maven:` locations, add `org.pipelineframework:pipelineframework-runtime-release-resolver`
+(managed by `pipelineframework-bom`; see [Optional runtime modules](/deploy/dependency-management#optional-runtime-modules))
+to the Coordinator service. Native admission then delegates to the shared `pipelineframework-release-resolver`
+verifier: it resolves every artefact, verifies every pinned digest and the embedded Pipeline Contract before storing
+the verified closure, and preserves the descriptor unchanged. Existing local `file:`/JAR admission remains available in
+core `pipelineframework` without adding the Maven Resolver dependency graph.
 Registering identical immutable content is idempotent; conflicting content for an existing Release identity is rejected.
 
 | Coordinator configuration | Default | Purpose |
