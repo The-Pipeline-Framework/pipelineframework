@@ -15,9 +15,11 @@ Provider and plugin configuration selects framework-owned shell behavior around 
 | Repository materialization | payload references and claim-check storage | [Repository Materialization Configuration](/develop/configuration/all-settings#repository-materialization-configuration) |
 | Item reject sink | terminal rejected item handling | [Item Reject Sink](/develop/configuration/all-settings#item-reject-sink) |
 
-## Related Design Guides
+## Related Guides and References
 
-- [Persistence](/architecture/persistence)
+- [Persistence Architecture](/architecture/persistence)
+- [Persistence Development & Migration](/develop/persistence)
+- [Persistence Operations](/operate/persistence)
 - [Caching](/architecture/caching/)
 - [Field Materialization](/architecture/materialization)
 - [State Model](/architecture/state-model)
