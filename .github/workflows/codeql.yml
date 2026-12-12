@@ -14,6 +14,10 @@ on:
         description: CodeQL matrix entries with language, build-mode, and optional java-version and maven-root.
         required: true
         type: string
+      maven-build-script:
+        description: Use the calling repository's .github/scripts/codeql-maven-build.sh for manual Java extraction.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -59,7 +63,7 @@ jobs:
           build-mode: ${{ matrix.build-mode }}
 
       - name: Compile the Maven reactor for Java extraction
-        if: env.SCAN_LANGUAGE == 'java-kotlin' && matrix.build-mode == 'manual'
+        if: env.SCAN_LANGUAGE == 'java-kotlin' && matrix.build-mode == 'manual' && !inputs.maven-build-script
         working-directory: ${{ matrix.maven-root || '.' }}
         # test-compile includes Java sources under src/test without running tests.
         run: |
@@ -68,6 +72,10 @@ jobs:
             maven=./mvnw
           fi
           "$maven" -B -ntp clean test-compile -Dmaven.repo.local="$GITHUB_WORKSPACE/.m2/repository"
+
+      - name: Compile with the repository's CodeQL build script
+        if: env.SCAN_LANGUAGE == 'java-kotlin' && matrix.build-mode == 'manual' && inputs.maven-build-script
+        run: bash .github/scripts/codeql-maven-build.sh
 
       - name: Analyze with CodeQL
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
