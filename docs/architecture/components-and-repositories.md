@@ -22,7 +22,10 @@ flowchart TD
   apps --> blocks[Blocks]
   apps --> connectors[Connectors]
   apps --> runtime[Runtime integrations]
-  cli[TPF CLI and deployment libraries] --> contracts
+  cli[TPF CLI and deployment libraries] --> connectors
+  cli --> runtime
+  cli --> compiler
+  cli --> contracts
   apps --> contracts[Contracts]
 
   expansions --> blocks
@@ -83,14 +86,19 @@ The compiler repository publishes `pipelineframework-compiler`. Its production s
 Jandex adapter may feed the same semantic model, but it must not create a second language or move semantic ownership
 into a Quarkus deployment module.
 
-The runtime repository publishes the Quarkus runtime/deployment artifacts, Spring adapter, and foundational plugin
-artifacts. The paired Quarkus artifacts may evolve atomically inside that repository while their dependencies on
-compiler and contract artifacts remain ordinary released dependencies.
+The runtime repository publishes the Quarkus runtime/deployment artifacts, optional Quarkus runtime extensions
+(`pipelineframework-runtime-aws`, `pipelineframework-runtime-kafka`, and `pipelineframework-runtime-release-resolver`),
+the Spring foreign-host starter, and foundational plugin artifacts. The paired Quarkus artifacts may evolve atomically
+inside that repository while their dependencies on compiler and contract artifacts remain ordinary released
+dependencies.
 
-It also publishes `pipelineframework-release-producer` and `pipelineframework-release-maven-plugin`. The producer
-owns build-tool-neutral Release materialisation; the Mojo only adapts Maven inputs. The CLI repository publishes the
-resolver, deployment API/core, local and Cloud target adapters, and executable `tpf` distribution. Its Cloud adapter
-is a client of a public API, not the private TPF Cloud service implementation.
+It also publishes `pipelineframework-release-producer`, `pipelineframework-release-maven-plugin`, and
+`pipelineframework-release-resolver` (per [ADR-0084](/decisions/0084-runtime-owns-release-production-and-resolution)).
+The producer owns build-tool-neutral Release materialisation and the Mojo adapts Maven inputs, while
+`pipelineframework-release-resolver` owns build-tool-neutral Release verification and closure resolution.
+The CLI repository consumes those Runtime-owned libraries and publishes the deployment API/core, local and remote
+target adapters, and executable `tpf` distribution. Its Cloud adapter is a client of a public API, not the private
+TPF Cloud service implementation.
 
 ## Shared runtime seam
 
