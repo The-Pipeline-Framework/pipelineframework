@@ -44,16 +44,12 @@ docs/.vitepress/cache/
 docs/node_modules/
 
 # Web UI build output
-web-ui/build/
-web-ui/.svelte-kit/
-web-ui/node_modules/
 
 # UI Dashboard build output
 ui-dashboard/dist/
 ui-dashboard/node_modules/
 
 # Vite cache
-web-ui/node_modules/.vite/
 
 # Local notes (kept out of Git)
 .local-notes/
