@@ -108,12 +108,13 @@ Implement `org.pipelineframework.persistence.sql.ColumnCodec<T, S>` (from `org.p
 package com.example.payments.persistence;
 
 import java.math.BigDecimal;
+import java.util.Optional;
 import org.pipelineframework.persistence.sql.ColumnCodec;
 import org.pipelineframework.persistence.sql.SqlColumnType;
 
 public final class MoneyAmountCodec implements ColumnCodec<Money, BigDecimal> {
     @Override
-    public Class<Money> javaType() {
+    public Class<Money> domainType() {
         return Money.class;
     }
 
@@ -123,18 +124,13 @@ public final class MoneyAmountCodec implements ColumnCodec<Money, BigDecimal> {
     }
 
     @Override
-    public BigDecimal toSqlValue(Money value) {
-        return value == null ? null : value.amount();
-    }
-
-    @Override
-    public Money fromSqlValue(BigDecimal value) {
-        return value == null ? null : Money.of(value);
+    public Optional<BigDecimal> encode(Money value) {
+        return value == null ? Optional.empty() : Optional.ofNullable(value.amount());
     }
 }
 ```
 
-The compiler validates the codec's target `sqlValueType()` against the supported SQL types at build time and invokes `toSqlValue` directly in the generated adapter without reflection.
+The compiler validates the codec's encoded wire type `S` against the supported SQL types at build time and invokes `encode(...)` directly in the generated adapter without reflection (binding SQL `NULL` when `Optional.empty()` is returned).
 
 ### When to keep a separate persistence representation
 
@@ -271,7 +267,7 @@ Upgrading an existing TPF application from `StatelessReactivePersistenceProvider
    - Replace mutable `@Entity` classes with immutable Java `record`s where possible (removing boilerplate `Mapper` classes when the canonical record already has the right fields), or replace `jakarta.persistence.*` annotations with `@SnapshotTable` / `@SnapshotId` / `@SnapshotColumn`.
    - **Preserve existing rows:** annotate migrated records with `@SnapshotTable("<existing_table>")` and `@SnapshotColumn("<existing_column>")` to keep writing to existing tables, or write and verify an explicit SQL migration copying historical rows into the new `snake_case` tables before switching read-side queries.
    - Move any `@PrePersist` deterministic ID calculation (such as `UUID.nameUUIDFromBytes`) into the canonical constructor or `Mapper.toExternal(...)`.
-   - Remove `@Lob` (unbounded `String` maps to `TEXT`, `byte[]` maps to `BYTEA`/`BLOB`/`LONGBLOB` automatically) and remove JPA `@Index` annotations (define indexes in your SQL migration scripts instead).
+   - Remove `@Lob` (unbounded `String` maps to `TEXT`, `byte[]` maps to `BYTEA`/`BLOB`/`LONGBLOB` automatically) and remove JPA `@Index` annotations (define indexes in your SQL migration scripts instead). **PostgreSQL `@Lob` data migration:** Hibernate on PostgreSQL may have mapped `@Lob` columns to PostgreSQL `OID` large-object references rather than inline `TEXT` or `BYTEA`. Keeping existing table and column names alone is insufficient for `OID`-backed columns — execute and verify an explicit schema and data migration converting `OID` values (for example via `convert_from(lo_get(col), 'UTF8')` to `TEXT`, or `lo_get(col)` to `BYTEA`) before deploying the new `SnapshotSqlAdapter`.
 3. **Update `application.properties`:**
    - Remove all `quarkus.hibernate-orm.*` properties.
    - Set `persistence.sql.dialect` (`postgresql`, `mysql`, or `h2`) and `persistence.duplicate-key` (`ignore` or `upsert` for idempotent redrive).

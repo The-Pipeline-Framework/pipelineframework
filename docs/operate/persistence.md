@@ -99,7 +99,7 @@ In a backpressured pipeline (for example, an `await:` boundary with a bounded pr
 #### 1. Redrive fails immediately with duplicate-key errors
 
 - **Cause:** `persistence.duplicate-key=fail` is active (the default) and a prior execution committed a batch right before crashing (in-flight commit window) or is being re-driven over already-persisted records.
-- **Action:** Confirm snapshot IDs are deterministic, then switch to `persistence.duplicate-key=ignore` (append-only immutable snapshots) or `upsert` (last-write-wins overwrites) and re-drive the failed execution. Note that `upsert` issues an unconditional primary-key `ON CONFLICT (<pk>) DO UPDATE` without a revision predicate — if a shared primary key can be overwritten by later executions, verify that the execution being re-driven is not older than already-persisted rows (or scope snapshot IDs per revision) before enabling `upsert`.
+- **Action:** Confirm snapshot IDs are deterministic, then switch to `persistence.duplicate-key=ignore` (append-only immutable snapshots) or `upsert` (last-write-wins overwrites) and re-drive the failed execution. Note that `upsert` issues an unconditional primary-key `ON CONFLICT (<pk>) DO UPDATE` without a revision predicate — a pre-redrive check alone is not sufficient if a newer execution commits concurrently while the redrive is running. Before using `upsert` for redrive on shared mutable keys, either prevent concurrent writes to the affected keys for the entire duration of the redrive (for example by pausing/draining newer executions for those keys), or design snapshot IDs to be revision-scoped (or guard overwrites with an explicit revision predicate).
 
 #### 2. High rollback rate and sudden throughput drop during redrive
 
