@@ -11,6 +11,11 @@ const validate = ajv.compile(schema)
 const maxBytes = 128 * 1024
 const input = 'https://raw.githubusercontent.com/The-Pipeline-Framework/pipelineframework-census/usage-public/usage.snapshot.json'
 const prepared = new URL('../.vitepress/cache/usage.snapshot.json', import.meta.url)
+const approvedBranches = new Set(['main', 'release-docs'])
+
+function isApprovedBuild(env) {
+  return approvedBranches.has(env.CF_PAGES_BRANCH) && env.TPF_USAGE_SNAPSHOT === 'approved'
+}
 
 export function latestClosedWeek(now) {
   const date = new Date(now)
@@ -50,9 +55,9 @@ export function parseSnapshot(raw, now = new Date()) {
   return snapshot
 }
 
-/** Only release-docs builds with explicit operator configuration may contact the approved export branch. */
+/** Only production branch builds with explicit operator configuration may contact the approved export branch. */
 export async function approvedSnapshot(env, fetchSnapshot = fetch) {
-  if (env.CF_PAGES_BRANCH !== 'release-docs' || env.TPF_USAGE_SNAPSHOT !== 'approved') return null
+  if (!isApprovedBuild(env)) return null
   const response = await fetchSnapshot(input, { redirect: 'error', signal: AbortSignal.timeout(8000) })
   if (!response.ok || !response.body) throw new Error('Approved usage snapshot is unavailable')
   const parts = []
@@ -77,13 +82,13 @@ export async function readPreparedUsage() {
     raw = await readFile(prepared, 'utf8')
   } catch (error) {
     if (error.code !== 'ENOENT') throw error
-    if (process.env.CF_PAGES_BRANCH === 'release-docs' && process.env.TPF_USAGE_SNAPSHOT === 'approved') {
+    if (isApprovedBuild(process.env)) {
       throw new Error('Run the site build command to prepare approved usage data')
     }
     return { snapshot: null, download: null }
   }
-  // Never serve a cached release build's data from a developer or preview build.
-  if (process.env.CF_PAGES_BRANCH !== 'release-docs' || process.env.TPF_USAGE_SNAPSHOT !== 'approved') {
+  // Never serve a cached production build's data from a developer or preview build.
+  if (!isApprovedBuild(process.env)) {
     return { snapshot: null, download: null }
   }
   const snapshot = parseSnapshot(raw)
