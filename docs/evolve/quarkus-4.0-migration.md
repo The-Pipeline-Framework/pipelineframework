@@ -93,20 +93,52 @@ Resolved directly from Maven Central (`io.quarkus.platform:quarkus-bom:4.0.1` an
 
 ## Slice 1D (`VO-10`) Project Leyden AOT benchmark results
 
-Executed without Maven profiles on **OpenJDK `25.0.4.1`** over **Java 21 compiled bytecode**
+### Initial probe (`fast-jar`, without `quarkus.package.jar.type=aot-jar`)
+
+The initial Wave 6 probe ran on **OpenJDK `25.0.4.1`** over **Java 21 compiled bytecode**
 (`javap -v` confirmed `major version: 65`, `minor version: 0` on both apps) using
 `-Dquarkus.package.jar.aot.enabled=true -Dquarkus.package.jar.aot.type=aot -Dquarkus.package.jar.aot.phase=build`
 and booted with `-XX:AOTMode=on -XX:AOTCache=app.aot`:
 
-| Application | Cache Size | Baseline Cold Start (4-run median) | Leyden AOT Cold Start (4-run median) | Speedup | `-Xlog:aot` Verification |
-| :--- | ---: | ---: | ---: | ---: | :--- |
-| `stdio-object-demo` (Picocli CLI, `--help`) | 44 MB | `1,671.8 ms` | `1,282.6 ms` | **1.30× (-23.3%)** | `Opened AOT cache app.aot.`, `Using AOT-linked classes: true` |
-| `restaurant-approval/monolith-svc` (HTTPS TLS Registry + gRPC) | 44 MB | `1,424.0 ms` Quarkus (`1,529.7 ms` wall) | `1,000.0 ms` Quarkus (`1,082.1 ms` wall) | **1.42× (-29.8% Quarkus / -29.3% wall)** | `Opened AOT cache app.aot.`, `Using AOT-linked classes: true` |
+| Application | Packaging | Cache Size | Baseline Cold Start (4-run median) | Leyden AOT Cold Start (4-run median) | Speedup | `-Xlog:aot` Verification |
+| :--- | :--- | ---: | ---: | ---: | ---: | :--- |
+| `stdio-object-demo` (Picocli CLI, `--help`) | `fast-jar` | 44 MB | `1,671.8 ms` | `1,282.6 ms` | **1.30× (-23.3%)** | `Opened AOT cache app.aot.`, `Using AOT-linked classes: true` |
+| `restaurant-approval/monolith-svc` (HTTPS TLS Registry + gRPC) | `fast-jar` | 44 MB | `1,424.0 ms` Quarkus (`1,529.7 ms` wall) | `1,000.0 ms` Quarkus (`1,082.1 ms` wall) | **1.42× (-29.8% Quarkus / -29.3% wall)** | `Opened AOT cache app.aot.`, `Using AOT-linked classes: true` |
 
-> **Build-toolchain note:** When an application POM configures `--enable-preview` for Java 21,
-> OpenJDK 25 `javac` rejects `--enable-preview` combined with `--release 21`. Compiling with Java 21
-> (`process-classes`) followed by OpenJDK 25 AOT packaging (`package -Dmaven.main.skip=true -Dmaven.test.skip=true -Dquarkus.package.jar.aot.enabled=true -Dquarkus.package.jar.aot.type=aot -Dquarkus.package.jar.aot.phase=build`)
-> preserves genuine Java 21 bytecode (`major version: 65`) while producing a valid OpenJDK 25 `app.aot` cache.
+### Addendum: corrected `aot-jar` packaging and runtime training
+
+Follow-up profiling with Quarkus core maintainer Guillaume Smet, bytecode inspection of
+`quarkus-core-deployment-4.0.1.jar`, and automated verification in `pipelineframework-examples`
+revealed two distinct gaps in the initial `VO-10` recipe:
+
+1. `quarkus.package.jar.aot.enabled=true` does **not** switch `quarkus.package.jar.type` away from
+   its `fast-jar` default in Quarkus `4.0.1`, leaving Quarkus and TPF classes behind
+   `RunnerClassLoader` (`~44 MB` JDK-only cache).
+2. `quarkus.package.jar.aot.phase=build` runs `-Dquarkus.appcds.generate=true`, which exits after
+   `STATIC_INIT` before Vert.x, gRPC, REST, TLS Registry, OpenTelemetry, or `PipelineRunner` load.
+   Even on `aot-jar`, `aot.phase=build` caches only `39.3%` of loaded classes (`41.8 MB` on
+   `stdio-object-demo`, `1,894 ms` startup).
+
+Packaging Java 21 bytecode (`major version: 65`) with `-Dquarkus.package.jar.type=aot-jar` and
+training `app.aot` on OpenJDK 25 against a real runtime invocation (`-XX:AOTCacheOutput=app.aot` or
+`aot.phase=integration-tests`) lets Project Leyden cache 96.5%–98.3% of all loaded classes
+(including `io.quarkus.*` and `org.pipelineframework.*`, verified via `-Xlog:class+load=info`):
+
+| Application (`TPF 26.12.4` / Quarkus `4.0.1`) | Packaging & Training | Cache Size | Shared Classes (`app.aot`) | Uncached `aot-jar` (5-run median) | Leyden `aot-jar` (5-run median) | Speedup vs Uncached |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| `stdio-object-demo` (Picocli CLI) | `aot-jar` + runtime training | 87.1 MB | `12,360 / 12,799` (**96.6%**) | `1,789 ms` | **`430 ms`** | **4.16× (-76.0%)** |
+| `restaurant-approval/monolith-svc` (HTTPS TLS Registry + gRPC) | `aot-jar` + runtime training | 85.2 MB | `11,742 / 11,948` (**98.3%**) | `2,074 ms` | **`550 ms`** (`869 ms` ready) | **3.77× (-73.5%)** |
+
+Independent local verification on Quarkus `main` with `aot-jar` + Leyden corroborated the same
+step-change (`449 ms` on `restaurant-approval/monolith-svc`, `362 ms` on `stdio-object-demo`).
+Because `aot-jar` is slower than `fast-jar` when booted without an AOT cache, `fast-jar` remains the
+unconditional default and `aot-jar` stays a property-driven opt-in; see
+[JVM Packaging and Project Leyden AOT](/deploy/jvm-aot-packaging).
+
+> **Build-toolchain note:** Packaging `-Dquarkus.package.jar.type=aot-jar` on Java 21 preserves
+> genuine Java 21 bytecode (`major version: 65`, including POMs using `--enable-preview`) without
+> triggering OpenJDK 25 `javac`'s `--enable-preview` + `--release 21` restriction, and lets the
+> target OpenJDK 25 runtime train `app.aot` directly via `-XX:AOTCacheOutput=app.aot`.
 
 ## Verification obligations status
 
@@ -121,7 +153,7 @@ and booted with `-XX:AOTMode=on -XX:AOTCache=app.aot`:
 | **VO-07** | Slice 1B Quarkus 4 Graceful Shutdown drain | **Verified** | `PipelineShutdownCoordinator`, `PipelineShutdownListener` (`ShutdownListenerBuildItem`), `PipelineReadinessCheck` `DOWN`/`DRAINING`, poller & admission drain tests (`PipelineShutdownCoordinatorTest`, `PipelineShutdownLifecycleTest`, `PipelineReadinessCheckShutdownTest`, `KafkaAwaitCompletionConsumerTest`), plus live packaged JVM drain observed in `PackagedJobCallbackIT` |
 | **VO-08** | OTel 10% default sampling awareness & recording independence | **Verified** | Documented `quarkus.otel.traces.sampler=always_on` in [Tracing](/operate/observability/tracing); `TelemetryExportIndependenceTest` updated for OTel SDK `1.67.0` `hasNoSpanProcessor()` short-circuit |
 | **VO-09** | Slice 1C Centralized Quarkus 4 TLS Registry | **Verified** | All 5 `restaurant-approval` services migrated to `quarkus.http.tls-configuration-name=pipeline-server` + `quarkus.tls.pipeline-server.*` + `reload-period` (zero legacy `quarkus.http.ssl.certificate.*`); live HTTPS boot verified in `monolith-svc` and all Restaurant Approval tests + 10/10 self-host Python tests pass |
-| **VO-10** | Slice 1D Bounded JDK 25 Project Leyden `aot-jar` probe | **Verified** | `stdio-object-demo` (`1.30×`, `-23.3%`) and `restaurant-approval/monolith-svc` (`1.42×`, `-29.8%` Quarkus / `-29.3%` wall) with `Opened AOT cache app.aot.` & `major version: 65` |
+| **VO-10** | Slice 1D Bounded JDK 25 Project Leyden `aot-jar` probe | **Verified** | Initial `fast-jar` probe (`44 MB`, `1.30×` / `1.42×`) corrected with `-Dquarkus.package.jar.type=aot-jar`: `stdio-object-demo` (`87.1 MB`, `96.6%` shared, `430 ms`, `4.16×`) and `restaurant-approval/monolith-svc` (`85.2 MB`, `98.3%` shared, `550 ms`, `3.77×`) with `Opened AOT cache app.aot.`, `io.quarkus.*`/`org.pipelineframework.*` shared, & `major version: 65` |
 
 ## Compatibility-set readiness
 

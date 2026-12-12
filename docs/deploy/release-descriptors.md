@@ -201,8 +201,11 @@ producer cannot truthfully derive their registry digest. Tags and external endpo
 
 ## Fast-JAR
 
-Point an `application-archive` entry at the complete fast-JAR directory. The plugin creates one deterministic ZIP,
-adds the compiler output under `META-INF/pipeline/`, and hashes that closed unit.
+Point an `application-archive` entry at the complete `target/quarkus-app` directory (`fast-jar`, or
+`aot-jar` when built with an OpenJDK 25 Project Leyden `app.aot` cache). The plugin creates one
+deterministic ZIP, adds the compiler output under `META-INF/pipeline/`, and hashes that closed unit.
+When an archive includes `app.aot`, it is bound to the exact OS, CPU architecture, and OpenJDK 25
+version used during training; see [JVM Packaging and Project Leyden AOT](/deploy/jvm-aot-packaging).
 
 ```xml
 <configuration>

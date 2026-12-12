@@ -148,6 +148,24 @@ canonical TPF execution engine**:
   `-Apipeline.codegen.rendererProfile=spring`, or `--spring-grpc-unary`; all three are
   retired in favour of `pipelineframework-spring-host-starter`.
 
+## JVM packaging and Project Leyden AOT
+
+- Keep Quarkus `fast-jar` as the default POM packaging and keep Java 21 Jib images on `fast-jar`.
+  Never set `quarkus.package.jar.type=aot-jar` unconditionally in a POM: `aot-jar` delegates class
+  loading to the system classloader for AOT caching and is slower than `fast-jar` when booted
+  without an AOT cache.
+- When building an opt-in OpenJDK 25 Project Leyden deployment (without Maven profiles), package
+  with `-Dquarkus.package.jar.type=aot-jar` and train `app.aot` against a real runtime startup or
+  workload (`-XX:AOTCacheOutput=app.aot` on OpenJDK 25, or
+  `-Dquarkus.package.jar.aot.enabled=true -Dquarkus.package.jar.aot.type=aot -Dquarkus.package.jar.aot.phase=integration-tests`).
+  Avoid relying on `aot.enabled=true` without `type=aot-jar` (leaves `fast-jar`'s
+  `RunnerClassLoader`) and avoid `aot.phase=build` (exits after static init and caches <40% of
+  classes).
+- Verify Leyden caching with both `-Xlog:aot` and `-Xlog:class+load=info` to confirm `io.quarkus.*`
+  and `org.pipelineframework.*` load from `source: shared objects file`, and preserve exact OS,
+  architecture, and OpenJDK 25 version parity between training and runtime. See
+  `docs/deploy/jvm-aot-packaging.md`.
+
 ## Validate proportionally
 
 Unit-test authored transformations and mappers. Run a focused compilation of the real

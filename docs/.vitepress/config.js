@@ -339,6 +339,7 @@ const mainSidebar = [
                 ]
             },
             {text: 'Dependency Management', link: '/deploy/dependency-management'},
+            {text: 'JVM Packaging and Project Leyden AOT', link: '/deploy/jvm-aot-packaging'},
             {text: 'Pipeline Parent POM Lifecycle', link: '/deploy/pipeline-parent-pom-lifecycle'},
             {text: 'CSV Payments POM Lifecycle', link: '/deploy/csv-payments-pom-lifecycle'},
             {text: 'Checkpoint Handoff', link: '/deploy/orchestrator-runtime/checkpoint-handoff'},
