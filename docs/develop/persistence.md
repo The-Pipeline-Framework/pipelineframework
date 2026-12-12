@@ -66,7 +66,7 @@ The compiler validates every column type at build time. Built-in codecs cover:
 | `int` / `Integer` | `INTEGER` | `INT` | `INTEGER` |
 | `long` / `Long` | `BIGINT` | `BIGINT` | `BIGINT` |
 | `float` / `double` | `DOUBLE PRECISION` | `DOUBLE` | `DOUBLE PRECISION` |
-| `BigDecimal` | `NUMERIC(38, 6)` | `DECIMAL(38, 6)` | `DECIMAL(38, 6)` |
+| `BigDecimal` | `NUMERIC` | `DECIMAL(38, 6)` | `DECIMAL(38, 6)` |
 | `Instant` / `OffsetDateTime` | `TIMESTAMPTZ` | `TIMESTAMP(6)` | `TIMESTAMP WITH TIME ZONE` |
 | `LocalDateTime` | `TIMESTAMP` | `TIMESTAMP(6)` | `TIMESTAMP` |
 | `LocalDate` | `DATE` | `DATE` | `DATE` |
@@ -74,6 +74,10 @@ The compiler validates every column type at build time. Built-in codecs cover:
 | `Currency` | `TEXT` / `VARCHAR` | `TEXT` / `VARCHAR` | `TEXT` / `VARCHAR` |
 | `Path` | `TEXT` / `VARCHAR` | `TEXT` / `VARCHAR` | `TEXT` / `VARCHAR` |
 | `byte[]` | `BYTEA` | `LONGBLOB` | `BLOB` |
+
+::: warning Decimal precision across dialects
+PostgreSQL emits unconstrained `NUMERIC`, preserving arbitrary `BigDecimal` precision. MySQL and H2 generated DDL default to `DECIMAL(38, 6)`, which rounds values with more than six fractional digits (for example, `0.0000001` rounds to `0.000000`). Validate input precision or override the column definition in your Flyway/Liquibase migration (or via a `String`-backed `ColumnCodec`) whenever more than six fractional digits must be preserved on MySQL or H2.
+:::
 
 ## Customising tables, columns, and codecs
 
@@ -98,13 +102,14 @@ public record PaymentSnapshot(
 
 ### Writing a custom `ColumnCodec`
 
-Implement `org.pipelineframework.persistence.ColumnCodec<T, S>` with a public no-arg constructor when a field uses a custom domain value type:
+Implement `org.pipelineframework.persistence.sql.ColumnCodec<T, S>` (from `org.pipelineframework:pipelineframework-runtime-spi`) with a public no-arg constructor when a field uses a custom domain value type:
 
 ```java
 package com.example.payments.persistence;
 
 import java.math.BigDecimal;
-import org.pipelineframework.persistence.ColumnCodec;
+import org.pipelineframework.persistence.sql.ColumnCodec;
+import org.pipelineframework.persistence.sql.SqlColumnType;
 
 public final class MoneyAmountCodec implements ColumnCodec<Money, BigDecimal> {
     @Override
@@ -113,8 +118,8 @@ public final class MoneyAmountCodec implements ColumnCodec<Money, BigDecimal> {
     }
 
     @Override
-    public Class<BigDecimal> sqlValueType() {
-        return BigDecimal.class;
+    public SqlColumnType sqlType() {
+        return SqlColumnType.DECIMAL;
     }
 
     @Override
@@ -146,7 +151,7 @@ Keep your canonical pipeline type directly persisted unless one of these applies
 ```mermaid
 flowchart TD
     Q1{"Which database and runtime?"}
-    Q1 -->|"PostgreSQL / MySQL on Quarkus\n(production services)"| RX["ReactiveSqlPersistenceProvider (default)\nquarkus-reactive-pg-client\nNon-blocking Vert.x Mutiny Pool"]
+    Q1 -->|"PostgreSQL / MySQL on Quarkus\n(production services)"| RX["ReactiveSqlPersistenceProvider (default)\nquarkus-reactive-pg-client or quarkus-reactive-mysql-client\nNon-blocking Vert.x Mutiny Pool"]
     Q1 -->|"Embedded H2 (local app / demo / test)\nor Virtual Threads / portable JDBC"| JDBC["JdbcSqlPersistenceProvider\nquarkus-jdbc-h2 or quarkus-jdbc-postgresql\nExplicitly offloaded off Vert.x event loop"]
 ```
 
@@ -218,7 +223,7 @@ At compile time, `pipelineframework-compiler` emits one SQL file per persisted t
 CREATE TABLE IF NOT EXISTS "payment_record" (
     "id" UUID NOT NULL,
     "csv_id" TEXT NOT NULL,
-    "amount" NUMERIC(38, 6) NOT NULL,
+    "amount" NUMERIC NOT NULL,
     "currency" TEXT,
     "created_at" TIMESTAMPTZ NOT NULL,
     PRIMARY KEY ("id")
@@ -237,7 +242,7 @@ TPF's persistence plugin owns the **write** side of pipeline snapshots. Read-sid
 - **Legacy JPA schemas:** If your pipeline needs to **read** an existing Hibernate/JPA database as a Pipeline input or enrichment step, keep Hibernate strictly inside the optional `query-jpa` or `query-hibernate-reactive` Query connectors (see [JPA Query Connector](/architecture/jpa-query-connector/)).
 
 ::: tip Numeric scale on `BigDecimal` columns
-Generated DDL uses `NUMERIC(38, 6)` on PostgreSQL and `DECIMAL(38, 6)` on H2/MySQL. JDBC drivers (notably H2) return `BigDecimal` values with scale `6` (for example `12.340000`). Normalise scale explicitly in your read-side row mapper (such as `.setScale(2, RoundingMode.HALF_UP)`) or compare with `BigDecimal.compareTo(...)` when exact display scale matters.
+Generated DDL uses unconstrained `NUMERIC` on PostgreSQL and `DECIMAL(38, 6)` on H2 and MySQL. JDBC drivers (notably H2) return `BigDecimal` values with scale `6` (for example `12.340000`). Normalise display scale explicitly in your read-side row mapper (such as `.setScale(2, RoundingMode.HALF_UP)`) or compare with `BigDecimal.compareTo(...)` when exact display scale matters.
 :::
 
 ## Migrating from Hibernate / JPA (`@Entity`)
@@ -261,11 +266,12 @@ Upgrading an existing TPF application from `StatelessReactivePersistenceProvider
    - Import `quarkus-bom` `4.0.1` and `pipelineframework-bom` `26.12.5` (or newer).
    - Remove `quarkus-hibernate-reactive-panache`, `quarkus-hibernate-orm`, and any Hibernate exclusions from `persistence-plugin`.
    - Ensure `org.pipelineframework:pipelineframework-api` is on the compile classpath if you use `@SnapshotTable`/`@SnapshotId`/`@SnapshotColumn` or `ColumnCodec`.
-   - Ensure the target driver is present: `quarkus-reactive-pg-client` for reactive PostgreSQL/MySQL, or `quarkus-jdbc-h2` / `quarkus-jdbc-postgresql` for JDBC.
-2. **Convert persisted classes:**
+   - Ensure the target driver is present: `quarkus-reactive-pg-client` for reactive PostgreSQL, `quarkus-reactive-mysql-client` for reactive MySQL, or `quarkus-jdbc-h2` / `quarkus-jdbc-postgresql` / `quarkus-jdbc-mysql` for JDBC.
+2. **Convert persisted classes and preserve existing data:**
    - Replace mutable `@Entity` classes with immutable Java `record`s where possible (removing boilerplate `Mapper` classes when the canonical record already has the right fields), or replace `jakarta.persistence.*` annotations with `@SnapshotTable` / `@SnapshotId` / `@SnapshotColumn`.
+   - **Preserve existing rows:** annotate migrated records with `@SnapshotTable("<existing_table>")` and `@SnapshotColumn("<existing_column>")` to keep writing to existing tables, or write and verify an explicit SQL migration copying historical rows into the new `snake_case` tables before switching read-side queries.
    - Move any `@PrePersist` deterministic ID calculation (such as `UUID.nameUUIDFromBytes`) into the canonical constructor or `Mapper.toExternal(...)`.
-   - Remove `@Lob` (unbounded `String` maps to `TEXT`, `byte[]` maps to `BYTEA`/`BLOB` automatically) and remove JPA `@Index` annotations (define indexes in your SQL migration scripts instead).
+   - Remove `@Lob` (unbounded `String` maps to `TEXT`, `byte[]` maps to `BYTEA`/`BLOB`/`LONGBLOB` automatically) and remove JPA `@Index` annotations (define indexes in your SQL migration scripts instead).
 3. **Update `application.properties`:**
    - Remove all `quarkus.hibernate-orm.*` properties.
    - Set `persistence.sql.dialect` (`postgresql`, `mysql`, or `h2`) and `persistence.duplicate-key` (`ignore` or `upsert` for idempotent redrive).
@@ -273,7 +279,7 @@ Upgrading an existing TPF application from `StatelessReactivePersistenceProvider
    - Remove `-Apersistence.provider.class=...` from `maven-compiler-plugin` if it referenced a retired Hibernate provider.
 4. **Migrate read-side queries:**
    - Replace `EntityManager` queries with parameterised SQL over `DataSource` or `Pool`.
-   - Quote `snake_case` identifiers (`"document_id"`, `"observed_at"`) to match the generated DDL, and handle `TIMESTAMP WITH TIME ZONE` (`OffsetDateTime` -> `Instant`) and `BigDecimal` scale cleanly.
+   - Quote `snake_case` identifiers using the dialect's identifier quote character — double quotes (`"document_id"`, `"observed_at"`) for PostgreSQL and H2, or backticks (`` `document_id` ``, `` `observed_at` ``) for MySQL (unless `ANSI_QUOTES` is explicitly enabled on every connection) — and handle `TIMESTAMP WITH TIME ZONE` (`OffsetDateTime` -> `Instant`) and `BigDecimal` scale cleanly.
    - If the application maintained a UI-only table that was never persisted through a TPF persistence aspect (so no `SnapshotSqlAdapter` is generated for it), manage its `CREATE TABLE IF NOT EXISTS` explicitly alongside your migrations or startup initialisation.
 5. **Verify the build and dependency tree:**
    - Compile and confirm `META-INF/pipeline/sql/*.sql` and `*SnapshotSqlAdapter.class` are emitted.

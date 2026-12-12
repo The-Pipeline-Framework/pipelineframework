@@ -38,7 +38,7 @@ Keep `persistence.schema.auto-create=false` (the default) in production:
 3. Run additive schema migrations **before** rolling out pods that write new snapshot columns so mixed-version pods during a rolling deployment never hit `column does not exist` errors.
 
 ::: warning Rolling upgrades with schema changes
-Because `SnapshotSqlAdapter<T>` binds every declared column in positional `INSERT` statements, adding a non-null column without a default breaks older pods still writing the previous record version. Follow expand-and-contract migrations: add nullable or defaulted columns first, roll out the new application pods, then tighten constraints in a later migration.
+Because `SnapshotSqlAdapter<T>` binds every declared column in positional `INSERT` statements, adding a non-null column without a default breaks older pods still writing the previous record version. Follow expand-and-contract migrations: add nullable or defaulted columns first, roll out the new application pods, backfill and verify any historical `NULL` rows, and only then tighten `NOT NULL` constraints in a later migration.
 :::
 
 ## Provider and connection-pool sizing
@@ -48,7 +48,7 @@ Because `SnapshotSqlAdapter<T>` binds every declared column in positional `INSER
 `ReactiveSqlPersistenceProvider` runs non-blocking batches over `io.vertx.mutiny.sqlclient.Pool` (`quarkus-reactive-pg-client`):
 
 - **One in-flight batch per stream:** For each active `Multi` stream, `DemandDrivenBatchOperator` keeps at most one database transaction in flight at a time, coalescing up to `min(persistence.batch.max-size, outstandingDownstreamDemand)` items (default `64`).
-- **Sizing the reactive pool (`quarkus.datasource.reactive.max-size`):** Size the pool to match the number of concurrent pipeline executions (or concurrent scalar `Uni` continuations in `QUEUE_ASYNC` post-await fan-out) rather than total record count. Under batched `Multi` streams, a modest pool (`20`–`50` connections per pod) saturates PostgreSQL WAL throughput without exhausting `max_connections`.
+- **Sizing the reactive pool (`quarkus.datasource.reactive.max-size`):** Size each pod's pool to match concurrent pipeline executions (or concurrent scalar `Uni` continuations in `QUEUE_ASYNC` post-await fan-out) rather than total record count, and always budget `pods × max-size + other clients` well below the database's `max_connections` (or PgBouncer pool limit). Under batched `Multi` streams, a modest per-pod pool (`10`–`30` connections, scaled to your replica count) saturates PostgreSQL WAL throughput without exhausting database connections.
 - **Avoiding over-prefetch around `await:`:** Keep `persistence.batch.max-size` less than or equal to the downstream `pipeline.max-concurrency` / `AwaitAdmissionCoordinator` pending budget so batches commit cleanly without holding unnecessary memory.
 
 ### JDBC (`JdbcSqlPersistenceProvider`)
@@ -76,20 +76,20 @@ Monitor persistence side-effect steps (`Persistence*SideEffect*` / `Observe*Side
 
 | Signal | Source | Healthy behaviour | Warning sign |
 | --- | --- | --- | --- |
-| **Commit coalescing ratio** | `rate(pg_stat_database_xact_commit[5m])` vs `rate(tpf_item_consumed_total[5m])` | On streaming `Multi` loads, commits per item approach `1 / batch.max-size` (up to ~98% fewer commits at `max-size=64`). | Ratio approaches `1.0` under heavy `Multi` load (check whether batching was disabled, downstream demand is `1`, or work is arriving as scalar `Uni` continuations). |
-| **Rollback-to-commit ratio** | `rate(pg_stat_database_xact_rollback[5m]) / rate(pg_stat_database_xact_commit[5m])` | Near `0` on PostgreSQL under `ignore` (`ON CONFLICT DO NOTHING`) and `upsert` (`ON CONFLICT DO UPDATE`). | Sustained rollbacks indicate non-PK constraint violations, `duplicate-key=fail` collisions during redrive, same-batch PK collisions under `upsert`, or a non-native dialect (`mysql` / `h2` under `ignore`) hitting duplicates. |
+| **Commit coalescing ratio** | `rate(pg_stat_database_xact_commit[5m])` vs `rate(tpf_item_consumed_items_total[5m])` | On streaming `Multi` loads in a dedicated snapshot database, commits per item approach `1 / batch.max-size` (up to ~98% fewer commits at `max-size=64`). | Ratio approaches `1.0` under heavy `Multi` load (check whether batching was disabled, downstream demand is `1`, unrelated DB traffic shares the database, or work is arriving as scalar `Uni` continuations). |
+| **Rollback-to-commit ratio** | `rate(pg_stat_database_xact_rollback[5m]) / (rate(pg_stat_database_xact_commit[5m]) + rate(pg_stat_database_xact_rollback[5m]))` | Near `0` on PostgreSQL under `ignore` (`ON CONFLICT DO NOTHING`) and `upsert` (`ON CONFLICT DO UPDATE`). | Sustained rollbacks indicate non-PK constraint violations, `duplicate-key=fail` collisions during redrive, same-batch PK collisions under `upsert`, or a non-native dialect (`mysql` / `h2` under `ignore`) hitting duplicates. |
 | **Connection pool wait & utilisation** | Quarkus reactive pool / Agroal JDBC metrics (`agroal_acquire_count`, `agroal_awaiting_count`, `pg_stat_activity`) | Low wait queue and headroom below `max-size`. | Rising `awaiting_count` or connection timeout exceptions mean pool exhaustion or long-running read queries starving snapshot writes. |
 | **Lock waits & deadlocks** | `pg_stat_database_deadlocks`, `pg_locks` | Zero deadlocks; minimal lock wait time. | Deadlocks during concurrent `UPSERT` batches across pods indicate overlapping key ranges or multi-pod redrive contention. |
 
 ::: tip Why wall-clock throughput may stay flat even when commits drop
-In a backpressured pipeline (for example, an `await:` boundary throttled by an external provider or a `request(1)` sink), `DemandDrivenBatchOperator` strictly paces writes to downstream demand. A healthy persistence optimisation will still show up clearly as a drop in `xact_commit`, DB CPU, and WAL volume even when end-to-end wall clock is bounded by the downstream provider.
+In a backpressured pipeline (for example, an `await:` boundary with a bounded provider admission window larger than `1` where an external provider paces completions), `DemandDrivenBatchOperator` coalesces writes within the available downstream demand while still respecting the provider's pace. A healthy persistence optimisation will still show up clearly as a drop in `xact_commit`, DB CPU, and WAL volume even when end-to-end wall clock is bounded by the downstream provider. (By contrast, a `request(1)` downstream sink restricts demand to `1` item at a time, so batching cannot coalesce beyond single-row commits.)
 :::
 
 ## Alerting and troubleshooting playbook
 
 ### Starter alert thresholds
 
-- **Rollback spike (Warning):** PostgreSQL `xact_rollback / (xact_commit + xact_rollback) > 0.05` for 5 minutes while pipeline traffic is active.
+- **Rollback spike (Warning):** `rate(pg_stat_database_xact_rollback[5m]) / (rate(pg_stat_database_xact_commit[5m]) + rate(pg_stat_database_xact_rollback[5m])) > 0.05` for 5 minutes while pipeline traffic is active (always compute over a recent `rate()`/`increase()` window rather than cumulative lifetime counters).
 - **Persistence step p99 latency breach (Warning/Critical):** `tpf.step.duration` p99 on persistence side-effect steps exceeds `2×` baseline for 10 minutes while `tpf.step.buffer.queued` stays below downstream saturation.
 - **Connection pool saturation (Critical):** Active connections > 90% of `max-size` with non-zero pending acquisition waits for 5 minutes.
 - **Schema / SQL fatal errors (Critical):** Any non-zero rate of SQL syntax, missing-table, or missing-column exceptions after a deployment.
@@ -99,7 +99,7 @@ In a backpressured pipeline (for example, an `await:` boundary throttled by an e
 #### 1. Redrive fails immediately with duplicate-key errors
 
 - **Cause:** `persistence.duplicate-key=fail` is active (the default) and a prior execution committed a batch right before crashing (in-flight commit window) or is being re-driven over already-persisted records.
-- **Action:** Confirm snapshot IDs are deterministic, switch to `persistence.duplicate-key=ignore` (append-only snapshots) or `upsert` (latest-revision snapshots), and re-drive the failed execution.
+- **Action:** Confirm snapshot IDs are deterministic, then switch to `persistence.duplicate-key=ignore` (append-only immutable snapshots) or `upsert` (last-write-wins overwrites) and re-drive the failed execution. Note that `upsert` issues an unconditional primary-key `ON CONFLICT (<pk>) DO UPDATE` without a revision predicate — if a shared primary key can be overwritten by later executions, verify that the execution being re-driven is not older than already-persisted rows (or scope snapshot IDs per revision) before enabling `upsert`.
 
 #### 2. High rollback rate and sudden throughput drop during redrive
 

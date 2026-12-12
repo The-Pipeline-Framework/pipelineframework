@@ -56,7 +56,7 @@ That scopes plugin-server generation there and avoids leaking plugin implementat
 
 The foundational `persistence-plugin` defaults to `ReactiveSqlPersistenceProvider` (backed by Vert.x Mutiny `Pool` and compile-time-generated `SnapshotSqlAdapter<T>` beans — zero Hibernate or JPA runtime; see [ADR-0100](/decisions/0100-compile-time-sql-snapshot-persistence) and [ADR-0099](/decisions/0099-demand-driven-intra-execution-persistence-batching)).
 
-Out of the box, canonical immutable Java `record`s with an `id` component persist directly to `snake_case` tables and columns with `RELAXED` / `SAFE` parallelism hints and demand-driven intra-execution batch writes (using plain `INSERT` under the default `persistence.duplicate-key=fail`, or native conflict handling when configured with `ignore` or `upsert`):
+Out of the box, canonical immutable Java `record`s with an `id` component persist directly to `snake_case` tables and columns with `RELAXED` / `SAFE` parallelism hints and demand-driven intra-execution batch writes (using plain `INSERT` under the default `persistence.duplicate-key=fail`, native conflict SQL where the dialect supports primary-key-only targeting — PostgreSQL for `ignore`/`upsert` and H2 for `upsert` — and plain `INSERT` with per-item fallback for MySQL and H2 `ignore`):
 
 ```java
 // Zero JPA annotations required: table "payment_record", PK "id", snake_case columns
