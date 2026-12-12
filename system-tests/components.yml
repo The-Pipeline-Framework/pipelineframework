@@ -59,6 +59,8 @@
         "org.pipelineframework:pipelineframework-release-resolver:jar",
         "org.pipelineframework:pipelineframework-runtime-aws-deployment:jar",
         "org.pipelineframework:pipelineframework-runtime-aws:jar",
+        "org.pipelineframework:pipelineframework-runtime-grpc-deployment:jar",
+        "org.pipelineframework:pipelineframework-runtime-grpc:jar",
         "org.pipelineframework:pipelineframework-runtime-kafka:jar",
         "org.pipelineframework:pipelineframework-runtime-parent:pom",
         "org.pipelineframework:pipelineframework-runtime-release-resolver-deployment:jar",
