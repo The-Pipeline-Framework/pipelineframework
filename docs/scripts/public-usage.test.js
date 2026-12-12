@@ -43,7 +43,7 @@ test('invalid or empty publication cannot replace the last good site build', asy
   await assert.rejects(approvedSnapshot(release, async () => new Response('offline', { status: 503 })), /unavailable/)
   await assert.rejects(approvedSnapshot(release, async () => new Response('x'.repeat(129 * 1024))), /size limit/)
 })
-test('only explicitly configured production builds read an approved export', async () => {
+test('only explicitly configured release-docs builds read an approved export, once', async () => {
   let calls = 0
   const fetch = async (url, options) => {
     calls++
@@ -52,11 +52,10 @@ test('only explicitly configured production builds read an approved export', asy
     return new Response(encode(synthetic()))
   }
   assert.equal(await approvedSnapshot({}, fetch), null)
-  assert.equal(await approvedSnapshot({ CF_PAGES_BRANCH: 'main' }, fetch), null)
+  assert.equal(await approvedSnapshot({ ...release, CF_PAGES_BRANCH: 'main' }, fetch), null)
   assert.equal(await approvedSnapshot({ ...release, CF_PAGES_BRANCH: 'feature/preview' }, fetch), null)
   assert.deepEqual(await approvedSnapshot(release, fetch), synthetic())
-  assert.deepEqual(await approvedSnapshot({ ...release, CF_PAGES_BRANCH: 'main' }, fetch), synthetic())
-  assert.equal(calls, 2)
+  assert.equal(calls, 1)
 })
 test('sparse, unknown, missing and stale data keep their distinct semantics', () => {
   const snapshot = parseSnapshot(encode(synthetic()))

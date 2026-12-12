@@ -52,11 +52,14 @@ Desktop and mobile layouts before an approved snapshot has been published:
    real provenance and monotonic week/generation dates, and publish only
    `usage.snapshot.json` at the root of the protected `usage-public` branch of
    `The-Pipeline-Framework/pipelineframework-census`.
-4. **Rebuild production docs:** Confirm Cloudflare Pages runs `npm run build` (so
-   `scripts/prepare-public-usage.js` executes), set `TPF_USAGE_SNAPSHOT=approved` on the
-   Production environment (`CF_PAGES_BRANCH` allows `main` or `release-docs`, keeping
-   feature/PR preview builds empty), and trigger a production rebuild or deploy hook.
-   Keep any deploy hook URL secret.
+4. **Rebuild `release-docs`:** Confirm Cloudflare Pages runs `npm run build` (so
+   `scripts/prepare-public-usage.js` executes) while keeping `main` as the Pages
+   production/staging branch and `pipelineframework.org` pointed at
+   `release-docs.pipelineframework.pages.dev` (see [Publishing](/evolve/publishing#docs-deployment)).
+   Because Cloudflare Pages builds `release-docs` as a preview deployment, set
+   `TPF_USAGE_SNAPSHOT=approved` on Cloudflare Pages' **Preview** environment
+   (`CF_PAGES_BRANCH === 'release-docs'` keeps PR previews and `main` staging empty),
+   and trigger the `release-docs` deploy hook once. Keep the hook URL secret.
 5. **Verify live deployment:** Confirm `ecosystem/usage.html`, `_routes.json`, and the
    hash-addressed JSON headers at the custom domain, verify zero Worker/Function
    invocations for dashboard paths, and confirm `/api/releases` and `/api/devto-feed`
