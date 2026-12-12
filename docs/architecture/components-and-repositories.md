@@ -2,17 +2,17 @@
 
 TPF is a set of independently released components, not one source reactor. A repository boundary marks a place
 where one side can consume a released contract from the other instead of requiring source-level atomicity. The
-[`pipelineframework-bom`](https://central.sonatype.com/artifact/org.pipelineframework/pipelineframework-bom)
+[`pipelineframework-bom`](https://central.sonatype.com/artefact/org.pipelineframework/pipelineframework-bom)
 records the component versions tested together.
 
-Repository boundaries do not imply runtime processes. In particular, the Quarkus runtime and deployment artifacts
-are one framework integration pair in one repository: the deployment artifact runs at build time, while the runtime
-artifact is packaged with the application. They consume compiler and contract artifacts but do not own TPF's
+Repository boundaries do not imply runtime processes. In particular, the Quarkus runtime and deployment artefacts
+are one framework integration pair in one repository: the deployment artefact runs at build time, while the runtime
+artefact is packaged with the application. They consume compiler and contract artefacts but do not own TPF's
 language semantics.
 
 ## Dependency direction
 
-Solid arrows mean “consumes released artifacts from”; the dashed arrow marks BOM publication. The application layer
+Solid arrows mean “consumes released artefacts from”; the dashed arrow marks BOM publication. The application layer
 includes learning examples, reference implementations, and real applications.
 
 ```mermaid
@@ -65,14 +65,14 @@ suites.
 | [`pipelineframework-connectors`](https://github.com/The-Pipeline-Framework/pipelineframework-connectors) | Typed I/O implementations, representation providers, import tooling, and TPF-owned external-service hosts | Runtime semantics or reusable Pipeline composition |
 | [`pipelineframework-blocks`](https://github.com/The-Pipeline-Framework/pipelineframework-blocks) | Reusable compile-time Pipeline definitions | Application bindings, credentials, Command authority, or runtime implementations |
 | [`pipelineframework-expansions`](https://github.com/The-Pipeline-Framework/pipelineframework-expansions) | Version-aligned distribution POMs over related Blocks, Connectors, and integration assets | A new step kind, compiler semantics, or application authority |
-| [`pipelineframework`](https://github.com/The-Pipeline-Framework/pipelineframework) | Canonical documentation, product BOM, cross-artifact conformance, immutable candidate-overlay policy, compatibility sets, full trains, and release coordination | Source mirrors of independently published components or owner-local tests |
+| [`pipelineframework`](https://github.com/The-Pipeline-Framework/pipelineframework) | Canonical documentation, product BOM, cross-artefact conformance, immutable candidate-overlay policy, compatibility sets, full trains, and release coordination | Source mirrors of independently published components or owner-local tests |
 | [`pipelineframework-examples`](https://github.com/The-Pipeline-Framework/pipelineframework-examples) | Learning examples and architectural proofs | Framework implementation |
 | [`pipelineframework-reference-implementations`](https://github.com/The-Pipeline-Framework/pipelineframework-reference-implementations) | Long-lived reference systems | Framework implementation |
-| [`csv-kafka-payments`](https://github.com/The-Pipeline-Framework/csv-kafka-payments) and [`rag-turnkey`](https://github.com/The-Pipeline-Framework/rag-turnkey) | Real applications over released TPF artifacts | Framework implementation |
+| [`csv-kafka-payments`](https://github.com/The-Pipeline-Framework/csv-kafka-payments) and [`rag-turnkey`](https://github.com/The-Pipeline-Framework/rag-turnkey) | Real applications over released TPF artefacts | Framework implementation |
 
-## Important artifact families
+## Important artefact families
 
-The contracts repository publishes deliberately separate artifacts because their consumers and compatibility
+The contracts repository publishes deliberately separate artefacts because their consumers and compatibility
 promises differ:
 
 - `pipelineframework-api`, `pipelineframework-semantic-model`, and `pipelineframework-dsl` describe authored and
@@ -86,10 +86,10 @@ The compiler repository publishes `pipelineframework-compiler`. Its production s
 Jandex adapter may feed the same semantic model, but it must not create a second language or move semantic ownership
 into a Quarkus deployment module.
 
-The runtime repository publishes the Quarkus runtime/deployment artifacts, optional Quarkus runtime extensions
+The runtime repository publishes the Quarkus runtime/deployment artefacts, optional Quarkus runtime extensions
 (`pipelineframework-runtime-aws`, `pipelineframework-runtime-kafka`, and `pipelineframework-runtime-release-resolver`),
-the Spring foreign-host starter, and foundational plugin artifacts. The paired Quarkus artifacts may evolve atomically
-inside that repository while their dependencies on compiler and contract artifacts remain ordinary released
+the Spring foreign-host starter, and foundational plugin artefacts. The paired Quarkus artefacts may evolve atomically
+inside that repository while their dependencies on compiler and contract artefacts remain ordinary released
 dependencies.
 
 It also publishes `pipelineframework-release-producer`, `pipelineframework-release-maven-plugin`, and
@@ -103,7 +103,7 @@ TPF Cloud service implementation.
 ## Shared runtime seam
 
 Application code and separately operated execution infrastructure may both depend on the portable runtime contract
-artifacts. That seam carries stable execution and release identities, serialized values and envelopes, placement
+artefacts. That seam carries stable execution and release identities, serialized values and envelopes, placement
 and capability metadata, transition commands and results, durable identifiers, observability context, and provider
 SPIs.
 
@@ -114,9 +114,9 @@ self-hosted deployments and separately operated workers share contracts without 
 
 ## Releases and compatibility
 
-Each component repository publishes and versions its own artifacts. Normal Maven versioning governs source and
+Each component repository publishes and versions its own artefacts. Normal Maven versioning governs source and
 binary dependencies. Serialized runtime protocol and pipeline-contract compatibility require explicit compatibility
-tests, not merely matching version strings. Release identity, artifact digests, imported capability identity, and
+tests, not merely matching version strings. Release identity, artefact digests, imported capability identity, and
 other pinned provenance remain data in the Pipeline contract rather than inputs to a generic version resolver.
 
 The product BOM pins one tested combination. Every change first passes its owner repository. A changed component is
