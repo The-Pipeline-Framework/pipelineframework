@@ -202,15 +202,17 @@ Services declare dependencies on the common module and framework. The core Quark
 
 ## Optional runtime modules
 
-Core `org.pipelineframework:pipelineframework` intentionally excludes AWS SDK, Kafka client, and Maven Resolver dependencies so default services and Lambda packages stay slim. Add optional runtime modules only to services that enable those providers; all of them are version-managed by `pipelineframework-bom`:
+Core `org.pipelineframework:pipelineframework` intentionally excludes gRPC transport (`quarkus-grpc`), the OpenTelemetry SDK/OTLP exporter (`quarkus-opentelemetry`), AWS SDK, Kafka client, and Maven Resolver dependencies so default services and Lambda packages stay slim. Core still includes `io.opentelemetry:opentelemetry-api` so telemetry instrumentation compiles and safely no-ops until an exporter is added. Add optional runtime modules only to services that enable those capabilities; all TPF artefacts are version-managed by `pipelineframework-bom` and Quarkus extensions by `quarkus-bom`:
 
-| Artifact (`org.pipelineframework`) | When to include | Notes |
+| Artefact | When to include | Notes |
 | --- | --- | --- |
-| `pipelineframework` | Always (for Quarkus pipeline services) | Core runtime, REST/gRPC wiring, in-memory/local providers, local `file:`/`jar` release validation, and orchestration SPIs. |
-| `pipelineframework-runtime-aws` | Any service using `dynamo`, `sqs`, or `s3` runtime providers (`state-provider=dynamo`, `dispatcher-provider=sqs`, `dlq-provider=sqs`, `await-admission.store=dynamo`, SQS await or transition workers, S3/Dynamo release stores, or Dynamo shared circuit state) | Quarkus extension; also import `quarkus-amazon-services-bom` in the parent POM. Pulled transitively by `pipelineframework-aws-durable-coordination-host`. |
-| `pipelineframework-runtime-kafka` | Orchestrator services enabling Kafka await (`tpf.await.kafka.reactive-messaging.enabled=true`) or Kafka checkpoint handoff (`tpf.checkpoint.kafka.*`) | Pair with `io.quarkus:quarkus-messaging-kafka` for the SmallRye Kafka connector. |
-| `pipelineframework-runtime-release-resolver` | Hosted or shared Coordinators admitting canonical `maven:` Release closures at runtime via `HostedReleaseAdminResource` or `PipelineReleaseRegistrar` | Quarkus extension wrapping `pipelineframework-release-resolver` (Apache Maven Resolver + Quarkus `maven-resolver-spi` parent-first metadata). Not needed by ordinary services, Lambda workers, or local `file:`/`jar` release fixtures. |
-| `pipelineframework-aws-durable-coordination-host` | Applications compiling with `-Apipeline.coordination.host=AWS_DURABLE` | AWS Lambda Durable coordination host runtime; includes `pipelineframework-runtime-aws` transitively. See [AWS Durable Coordination](/deploy/orchestrator-runtime/aws-durable). |
+| `org.pipelineframework:pipelineframework` | Always (for Quarkus pipeline services) | Core runtime, REST/HTTP/Function/local wiring, protobuf wire types, `opentelemetry-api`, in-memory/local providers, local `file:`/`jar` release validation, and orchestration SPIs. |
+| `org.pipelineframework:pipelineframework-runtime-grpc` | Any service compiled with `transport: GRPC`, running a gRPC transition worker (`pipeline.orchestrator.worker.grpc.*`), or using gRPC checkpoint publication (`GRPC` handoff targets) | Quarkus extension providing `quarkus-grpc`, gRPC step/streaming adapters, context interceptors, `GrpcPipelineTransitionWorker`, `GrpcTransitionWorkerService`, `CheckpointPublicationGrpcService`, `RpcMetrics`, and `GrpcTransportStatusExtractor`. |
+| `io.quarkus:quarkus-opentelemetry` | Any service exporting OpenTelemetry traces, metrics, or logs (for example OTLP or logging exporters) | Standard Quarkus extension (version-managed by `quarkus-bom`). Omit only on slim Lambdas or local/REST services that do not export OpenTelemetry telemetry through any exporter; this keeps `quarkus-grpc-common`, `io.grpc:*`, and Guava off the default runtime classpath. |
+| `org.pipelineframework:pipelineframework-runtime-aws` | Any service using `dynamo`, `sqs`, or `s3` runtime providers (`state-provider=dynamo`, `dispatcher-provider=sqs`, `dlq-provider=sqs`, `await-admission.store=dynamo`, SQS await or transition workers, S3/Dynamo release stores, or Dynamo shared circuit state) | Quarkus extension; also import `quarkus-amazon-services-bom` in the parent POM. Pulled transitively by `pipelineframework-aws-durable-coordination-host`. |
+| `org.pipelineframework:pipelineframework-runtime-kafka` | Orchestrator services enabling Kafka await (`tpf.await.kafka.reactive-messaging.enabled=true`) or Kafka checkpoint handoff (`tpf.checkpoint.kafka.*`) | Pair with `io.quarkus:quarkus-messaging-kafka` for the SmallRye Kafka connector. |
+| `org.pipelineframework:pipelineframework-runtime-release-resolver` | Hosted or shared Coordinators admitting canonical `maven:` Release closures at runtime via `HostedReleaseAdminResource` or `PipelineReleaseRegistrar` | Quarkus extension wrapping `pipelineframework-release-resolver` (Apache Maven Resolver + Quarkus `maven-resolver-spi` parent-first metadata). Not needed by ordinary services, Lambda workers, or local `file:`/`jar` release fixtures. |
+| `org.pipelineframework:pipelineframework-aws-durable-coordination-host` | Applications compiling with `-Apipeline.coordination.host=AWS_DURABLE` | AWS Lambda Durable coordination host runtime; includes `pipelineframework-runtime-aws` transitively. See [AWS Durable Coordination](/deploy/orchestrator-runtime/aws-durable). |
 
 Example orchestrator module enabling AWS durable stores and Kafka await:
 
@@ -237,19 +239,28 @@ Example orchestrator module enabling AWS durable stores and Kafka await:
 
 ## Migrating from monolithic runtime dependencies
 
-Prior releases bundled AWS providers, Kafka Reactive Messaging bridges, and `pipelineframework-release-resolver` directly inside `org.pipelineframework:pipelineframework`. When upgrading to a BOM containing the modular runtime:
+Prior releases bundled gRPC (`quarkus-grpc`), the Quarkus OpenTelemetry extension (`quarkus-opentelemetry`), AWS providers, Kafka Reactive Messaging bridges, and `pipelineframework-release-resolver` directly inside `org.pipelineframework:pipelineframework`. When upgrading to a BOM containing the modular runtime:
 
-1. **No changes required** for ordinary REST, gRPC, or local/in-memory services, worker Lambdas that do not use DynamoDB/SQS/S3 providers directly, or tests admitting local `file:`/`jar` Release descriptors. Those services shrink automatically.
-2. **AWS providers (`dynamo`, `sqs`, `s3`):** Add `org.pipelineframework:pipelineframework-runtime-aws` (BOM-managed) to any service configuring DynamoDB, SQS, or S3 runtime providers directly. Services that already depend on `pipelineframework-aws-durable-coordination-host` receive it transitively.
-3. **Kafka await or checkpoint handoff:** Add `org.pipelineframework:pipelineframework-runtime-kafka` (BOM-managed) alongside `io.quarkus:quarkus-messaging-kafka` to any orchestrator enabling `tpf.await.kafka.reactive-messaging.enabled=true` or `tpf.checkpoint.kafka.*`.
-4. **Hosted canonical `maven:` Release admission:**
+1. **No changes required** for ordinary REST, HTTP, Function, or local/in-memory services and worker Lambdas that do not use gRPC, OpenTelemetry export (OTLP, logging, or other exporters), DynamoDB/SQS/S3 providers directly, or runtime `maven:` Release admission. Those services shrink automatically.
+2. **gRPC transport (`transport: GRPC`), gRPC transition workers, or gRPC checkpoint handoff:**
+   - Add `org.pipelineframework:pipelineframework-runtime-grpc` (BOM-managed) to every module that compiles with `transport: GRPC`, configures `pipeline.orchestrator.worker.grpc.endpoint` or `pipeline.orchestrator.worker.grpc.server-enabled=true`, or publishes checkpoints to a `GRPC` target. Without it, configuring `pipeline.orchestrator.worker.grpc.endpoint` fails closed with `IllegalStateException: pipeline.orchestrator.worker.grpc.endpoint requires org.pipelineframework:pipelineframework-runtime-grpc on the classpath`.
+   - `DispatchDeadlineValidator.ensureNotExpired(...)` now throws the transport-neutral `org.pipelineframework.context.DispatchDeadlineExceededException` instead of `io.grpc.StatusRuntimeException`; `PipelineContextGrpcServerInterceptor` (in `pipelineframework-runtime-grpc`) translates it to gRPC `DEADLINE_EXCEEDED`, while `RestExceptionMapper` and `ProtobufHttpStatusMapper` map it directly to HTTP `504` / `Code.DEADLINE_EXCEEDED`.
+   - `org.pipelineframework.telemetry.RpcMetrics` (whose overloads take `io.grpc.Status` / `Status.Code`) moved into `pipelineframework-runtime-grpc`; transport-neutral code and generated CLI runners call `org.pipelineframework.telemetry.RpcMetricsRecorder.recordServerCode(...)` directly.
+3. **OpenTelemetry export:** Add `io.quarkus:quarkus-opentelemetry` (managed by `quarkus-bom`) to services that export traces, metrics, or logs via Quarkus OpenTelemetry (whether via OTLP, the logging exporter, or another exporter). Services that already declare `io.quarkus:quarkus-opentelemetry` explicitly need no changes. Without it, core `pipelineframework` binds to `io.opentelemetry:opentelemetry-api` only and warns at startup if `pipeline.telemetry.enabled=true` requests tracing or metrics without an active OpenTelemetry capability.
+4. **AWS providers (`dynamo`, `sqs`, `s3`):** Add `org.pipelineframework:pipelineframework-runtime-aws` (BOM-managed) to any service configuring DynamoDB, SQS, or S3 runtime providers directly. Services that already depend on `pipelineframework-aws-durable-coordination-host` receive it transitively.
+5. **Kafka await or checkpoint handoff:** Add `org.pipelineframework:pipelineframework-runtime-kafka` (BOM-managed) alongside `io.quarkus:quarkus-messaging-kafka` to any orchestrator enabling `tpf.await.kafka.reactive-messaging.enabled=true` or `tpf.checkpoint.kafka.*`.
+6. **Hosted canonical `maven:` Release admission:**
    - Add `org.pipelineframework:pipelineframework-runtime-release-resolver` (BOM-managed) to any hosted/shared Coordinator that admits `maven:` Release closures at runtime. Without it, `maven:` admission fails closed with `IllegalStateException: Canonical maven: release admission requires org.pipelineframework:pipelineframework-runtime-release-resolver on the runtime classpath`.
    - Callers using `HostedReleaseAdminResource` or the 4-argument `PipelineReleaseRegistrar.validate(...)` / `validateAsync(...)` need **no Java code changes**.
    - Hosted Coordinators passing operation-scoped `ResolverProfile` and `CredentialResolver` arguments (the former 6-argument `PipelineReleaseRegistrar.validate(...)` / `validateAsync(...)` overloads) should inject `org.pipelineframework.orchestrator.release.maven.MavenPipelineReleaseRegistrar` from `pipelineframework-runtime-release-resolver` instead.
 
 ```mermaid
 flowchart TD
-  App["Application service / Lambda worker"] --> Core["pipelineframework (core)"]
+  App["REST / Function / Lambda service"] --> Core["pipelineframework (core)"]
+  GrpcApp["Service using transport: GRPC"] --> Grpc["pipelineframework-runtime-grpc"]
+  Grpc --> Core
+  OtelApp["Service exporting OTLP telemetry"] --> Otel["quarkus-opentelemetry"]
+  OtelApp --> Core
   AwsApp["Service using dynamo / sqs / s3 providers"] --> Aws["pipelineframework-runtime-aws"]
   Aws --> Core
   KafkaApp["Orchestrator using Kafka await / checkpoint"] --> Kafka["pipelineframework-runtime-kafka"]

@@ -141,6 +141,18 @@
       "note": "Published from the standalone pipelineframework-runtime repository"
     },
     {
+      "artifactId": "pipelineframework-runtime-grpc",
+      "packaging": "jar",
+      "ownership": "external",
+      "note": "Published from the standalone pipelineframework-runtime repository"
+    },
+    {
+      "artifactId": "pipelineframework-runtime-grpc-deployment",
+      "packaging": "jar",
+      "ownership": "external",
+      "note": "Published from the standalone pipelineframework-runtime repository"
+    },
+    {
       "artifactId": "pipelineframework-runtime-aws",
       "packaging": "jar",
       "ownership": "external",

@@ -87,10 +87,10 @@ Jandex adapter may feed the same semantic model, but it must not create a second
 into a Quarkus deployment module.
 
 The runtime repository publishes the Quarkus runtime/deployment artefacts, optional Quarkus runtime extensions
-(`pipelineframework-runtime-aws`, `pipelineframework-runtime-kafka`, and `pipelineframework-runtime-release-resolver`),
-the Spring foreign-host starter, and foundational plugin artefacts. The paired Quarkus artefacts may evolve atomically
-inside that repository while their dependencies on compiler and contract artefacts remain ordinary released
-dependencies.
+(`pipelineframework-runtime-grpc`, `pipelineframework-runtime-aws`, `pipelineframework-runtime-kafka`, and
+`pipelineframework-runtime-release-resolver`), the Spring foreign-host starter, and foundational plugin artefacts.
+The paired Quarkus artefacts may evolve atomically inside that repository while their dependencies on compiler and
+contract artefacts remain ordinary released dependencies.
 
 It also publishes `pipelineframework-release-producer`, `pipelineframework-release-maven-plugin`, and
 `pipelineframework-release-resolver` (per [ADR-0084](/decisions/0084-runtime-owns-release-production-and-resolution)).
