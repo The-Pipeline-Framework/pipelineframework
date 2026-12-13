@@ -157,6 +157,26 @@ def pending_publications(publication_plan, artifacts, exists=available):
     return result
 
 
+def staged_parent_coordinates(selected, config, staged_components):
+    """Return non-BOM parent POM coordinates required in the local seed for staged unpublished components."""
+    parents = []
+    for name in sorted(staged_components):
+        pin = selected["components"][name]
+        for coord in config["components"][name]["allowedCoordinates"]:
+            group, artifact, packaging = coord.split(":")
+            if packaging != "pom" or artifact == "framework-connectors":
+                continue
+            parents.append({
+                "component": name,
+                "repository": pin["repository"],
+                "groupId": group,
+                "artifactId": artifact,
+                "packaging": "pom",
+                "version": pin["mavenVersion"],
+            })
+    return parents
+
+
 def attest_artifacts(artifacts, download=fetch, repository=None, staged_repository=None, staged_components=None):
     staged_set = set(staged_components or ())
     result = []
@@ -301,11 +321,17 @@ def main():
         args.output.mkdir(parents=True, exist_ok=True)
         bom_artifacts = coordinates(selected, config, ROOT / "framework/bom/pom.xml")
         staged_components = set()
+        extra_parents = []
         if args.staged_repository is not None:
             pending = pending_publications(publication_plan, bom_artifacts)
             staged_components = set(pending["publishComponents"])
+            seen_coords = {(a["groupId"], a["artifactId"], a["packaging"]) for a in bom_artifacts}
+            extra_parents = [
+                p for p in staged_parent_coordinates(selected, config, staged_components)
+                if (p["groupId"], p["artifactId"], p["packaging"]) not in seen_coords
+            ]
         materialized = attest_artifacts(
-            bom_artifacts,
+            bom_artifacts + extra_parents,
             repository=args.repository,
             staged_repository=args.staged_repository,
             staged_components=staged_components,
@@ -318,8 +344,8 @@ def main():
         verify_bom_pins(selected, config, ROOT / "pom.xml")
         verify_source_tags(selected)
         verify_validation_run(manifest, identity)
-        pending_publications(publication_plan, coordinates(selected, config, ROOT / "framework/bom/pom.xml"))
         if not args.allow_published:
+            pending_publications(publication_plan, coordinates(selected, config, ROOT / "framework/bom/pom.xml"))
             for artifact in load(ROOT / "framework/public-artifacts.json")["publicArtifacts"]:
                 artifact_id = artifact["artifactId"]
                 product_pom = f"org/pipelineframework/{artifact_id}/{selected['productVersion']}/{artifact_id}-{selected['productVersion']}.pom"

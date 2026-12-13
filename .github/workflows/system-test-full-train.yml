@@ -187,6 +187,7 @@ jobs:
         env:
           RELEASE_MANIFEST: ${{ inputs.release_manifest }}
           GH_TOKEN: ${{ steps.source-token.outputs.token }}
+          CENSUS_RELEASE_APPROVED: ${{ vars.TPF_CENSUS_PUBLIC_RELEASE_APPROVED }}
         run: |
           [[ "$RELEASE_MANIFEST" =~ ^releases/[0-9]+\.[0-9]+\.[0-9]+\.json$ ]]
           python3 system-tests/scripts/central-bundle.py stage \

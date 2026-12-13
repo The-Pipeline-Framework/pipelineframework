@@ -119,12 +119,12 @@ built from their immutable `v<mavenVersion>` tags via `central-bundle.py stage -
 1. Set `validationRunId` in the manifest to the successful run ID. The run ID is a pointer to evidence,
    not part of the tested selection identity, so adding it does not invalidate the evidence.
 2. Freeze the coordinator dependency properties with `freeze --component coordination --pom /absolute/coordinator-checkout/pom.xml`.
-3. Prepare the coordinator's product release version and docs, then validate the framework and docs.
+3. Prepare and push the coordinator's product release commit and docs, then validate the framework and docs.
    Include `-Dmaven.repo.local="$PWD/.m2/repository"` in every Maven invocation.
-4. Optionally trigger **Release — Publish to Maven Central** via `workflow_dispatch` with `dry_run=true` and
-   `release_manifest=releases/<product-version>.json` to build, sign, and verify the complete combined
-   `tpf-<version>-central-bundle.zip` without uploading to Central or creating a GitHub Release.
-5. Push the prepared commits and immutable product tag (`v<product-version>`) through the normal maintainer process.
+4. Optionally trigger **Release — Publish to Maven Central** via `workflow_dispatch` on that pushed release commit
+   with `dry_run=true` and `release_manifest=releases/<product-version>.json` to build, sign, and verify the
+   complete combined `tpf-<version>-central-bundle.zip` without uploading to Central or creating a GitHub Release.
+5. Push the immutable product tag (`v<product-version>`) on that commit through the normal maintainer process.
 6. The tag publisher verifies `gate` (BOM pins, immutable component tags, exact full-train evidence, and no partial
    Central publication), builds and GPG-signs all unpublished `new` components in dependency order plus the
    coordinator's `framework-parent` and `pipelineframework-bom`, validates complete coordinate coverage, GPG
@@ -140,9 +140,11 @@ built from their immutable `v<mavenVersion>` tags via `central-bundle.py stage -
   If a component is already completely published on Central before the product release runs, `central-bundle.py`
   automatically skips rebuilding it and includes only the remaining unpublished components + coordinator BOM.
 - **Interrupted-run recovery:** `central-bundle.py upload` persists `deployment-record.json` immediately after
-  receiving `deploymentId` and reconciles Central state before uploading. If polling or verification is interrupted,
-  re-dispatch **Release — Publish to Maven Central** with `dry_run=false` and `resume_deployment_id=<deploymentId>`
-  to poll and verify the existing deployment without uploading a second bundle.
+  receiving `deploymentId` (and again upon `PUBLISHED` before CDN visibility checks) and reconciles Central state
+  before uploading. If polling or verification is interrupted, re-dispatch **Release — Publish to Maven Central**
+  from the original `v<product-version>` tag with `dry_run=false`, `release_manifest=releases/<product-version>.json`,
+  and `resume_deployment_id=<deploymentId>` to poll and verify the existing deployment without restaging or
+  uploading a second bundle.
 - **Changes after validation:** Changes to component selection, harness SHAs, BOM dependencies, component mappings or
   coverage policy after validation require another selected-release train. Rollback means selecting a previously
   tested product BOM, never rewriting a published component.

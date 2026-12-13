@@ -22,7 +22,7 @@ on:
         type: string
 
 concurrency:
-  group: coordinator-central-release-publishing
+  group: coordinator-central-release-publishing-${{ github.ref }}
   cancel-in-progress: false
 
 env:
@@ -96,6 +96,9 @@ jobs:
             MANIFEST="$INPUT_MANIFEST"
             VERSION="$(jq -er '.productVersion' "$MANIFEST")"
             DRY_RUN="${INPUT_DRY_RUN:-true}"
+            if [ "$DRY_RUN" != "true" ]; then
+              [[ "${GITHUB_REF}" == "refs/tags/v${VERSION}" ]]
+            fi
           else
             VERSION="$(./mvnw -q -f framework/pom.xml help:evaluate -Dexpression=project.version -DforceStdout -Dmaven.repo.local="$RUNNER_TEMP/tpf-release-m2")"
             test "${GITHUB_REF_NAME#v}" = "$VERSION"
@@ -133,6 +136,7 @@ jobs:
           python3 system-tests/scripts/product-release.py gate --manifest "$MANIFEST" "${extra[@]}"
 
       - name: Build, sign, and validate one combined Central bundle
+        if: steps.release.outputs.resume_id == ''
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_TOKEN: ${{ steps.source-token.outputs.token }}
@@ -153,20 +157,25 @@ jobs:
       - name: Upload combined Central bundle (or validate dry run)
         env:
           VERSION: ${{ steps.release.outputs.version }}
+          MANIFEST: ${{ steps.release.outputs.manifest }}
           DRY_RUN: ${{ steps.release.outputs.dry_run }}
           RESUME_ID: ${{ steps.release.outputs.resume_id }}
           CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
           CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
         run: |
           args=(
-            --bundle "$RUNNER_TEMP/tpf-central-bundle/tpf-${VERSION}-central-bundle.zip"
-            --bundle-manifest "$RUNNER_TEMP/tpf-central-bundle/central-bundle-manifest.json"
             --output "$RUNNER_TEMP/tpf-central-bundle/deployment-record.json"
           )
-          if [ "$DRY_RUN" = "true" ]; then
-            args+=(--dry-run)
-          elif [ -n "$RESUME_ID" ]; then
-            args+=(--resume-deployment-id "$RESUME_ID")
+          if [ -n "$RESUME_ID" ]; then
+            args+=(--resume-deployment-id "$RESUME_ID" --release-manifest "$MANIFEST")
+          else
+            args+=(
+              --bundle "$RUNNER_TEMP/tpf-central-bundle/tpf-${VERSION}-central-bundle.zip"
+              --bundle-manifest "$RUNNER_TEMP/tpf-central-bundle/central-bundle-manifest.json"
+            )
+            if [ "$DRY_RUN" = "true" ]; then
+              args+=(--dry-run)
+            fi
           fi
           python3 system-tests/scripts/central-bundle.py upload "${args[@]}"
 
@@ -189,11 +198,13 @@ jobs:
         run: |
           python3 system-tests/scripts/product-release.py notes --manifest "$MANIFEST" > product-release-notes.md
           DEPLOYMENT_ID="$(jq -r '.deploymentId // "already-published"' "$RUNNER_TEMP/tpf-central-bundle/deployment-record.json")"
-          BUNDLE_SHA="$(jq -r '.bundleSha256' "$RUNNER_TEMP/tpf-central-bundle/central-bundle-manifest.json")"
           {
             echo ""
             echo "- Combined Central deployment ID: \`${DEPLOYMENT_ID}\`"
-            echo "- Combined bundle SHA-256: \`${BUNDLE_SHA}\`"
+            if [ -f "$RUNNER_TEMP/tpf-central-bundle/central-bundle-manifest.json" ]; then
+              BUNDLE_SHA="$(jq -r '.bundleSha256' "$RUNNER_TEMP/tpf-central-bundle/central-bundle-manifest.json")"
+              echo "- Combined bundle SHA-256: \`${BUNDLE_SHA}\`"
+            fi
           } >> product-release-notes.md
 
       - name: Create GitHub Release

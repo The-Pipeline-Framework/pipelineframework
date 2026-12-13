@@ -570,17 +570,57 @@ def _http_request(url, method="POST", headers=None, data=None, timeout=300):
         raise ValueError(f"Central Portal HTTP {err.code} for {url}: {body}") from err
 
 
+def _primary_visibility_paths(bundle_manifest):
+    """Return all POM and primary binary JAR paths that must become visible on Maven Central."""
+    return [
+        f["path"]
+        for f in bundle_manifest["files"]
+        if f["path"].endswith(".pom")
+        or (f["path"].endswith(".jar") and not f["path"].endswith(("-sources.jar", "-javadoc.jar")))
+    ]
+
+
+def expected_release_visibility_paths(manifest_path):
+    """Compute primary Central paths for all new components and coordinator public artifacts from a release manifest."""
+    config = release.load(ROOT / "system-tests/components.yml")
+    selected = release.selection(release.load(manifest_path), config)
+    paths = []
+    for artifact in release.coordinates(selected, config, ROOT / "framework/bom/pom.xml"):
+        if selected["components"][artifact["component"]]["release"] != "new":
+            continue
+        rel_dir = Path(*artifact["groupId"].split("."), artifact["artifactId"], artifact["version"])
+        for name in release.artifact_files(artifact):
+            paths.append((rel_dir / name).as_posix())
+    new_components = {k for k, v in selected["components"].items() if v["release"] == "new"}
+    for parent in release.staged_parent_coordinates(selected, config, new_components):
+        rel_dir = Path(*parent["groupId"].split("."), parent["artifactId"], parent["version"])
+        for name in release.artifact_files(parent):
+            paths.append((rel_dir / name).as_posix())
+    public_manifest = release.load(ROOT / "framework/public-artifacts.json")
+    for entry in public_manifest["publicArtifacts"]:
+        art = {
+            "groupId": public_manifest["groupId"],
+            "artifactId": entry["artifactId"],
+            "version": selected["productVersion"],
+            "packaging": entry.get("packaging", "jar"),
+        }
+        rel_dir = Path(*art["groupId"].split("."), art["artifactId"], art["version"])
+        for name in release.artifact_files(art):
+            paths.append((rel_dir / name).as_posix())
+    return selected["productVersion"], sorted(set(paths))
+
+
 def reconcile_before_upload(bundle_manifest, exists=release.available):
-    """Prevent duplicate uploads by checking whether any POM in the bundle is already published on Central."""
-    pom_paths = [f["path"] for f in bundle_manifest["files"] if f["path"].endswith(".pom")]
-    require(bool(pom_paths), "bundle manifest contains no POM files")
-    published = [path for path in pom_paths if exists(release.CENTRAL + path)]
+    """Prevent duplicate uploads by checking whether any primary artifact in the bundle is already published on Central."""
+    primary_paths = _primary_visibility_paths(bundle_manifest)
+    require(bool(primary_paths), "bundle manifest contains no publishable artifacts")
+    published = [path for path in primary_paths if exists(release.CENTRAL + path)]
     if not published:
         return "not_published"
-    if len(published) == len(pom_paths):
+    if len(published) == len(primary_paths):
         return "already_published"
     raise ValueError(
-        f"partial Central publication detected ({len(published)}/{len(pom_paths)} POMs already live, e.g. {published[0]}); "
+        f"partial Central publication detected ({len(published)}/{len(primary_paths)} primary files already live, e.g. {published[0]}); "
         "reconcile or resume the existing deployment ID rather than uploading a second bundle"
     )
 
@@ -601,33 +641,39 @@ def upload_and_wait(
     http_call=_http_request,
     exists=release.available,
     sleep=time.sleep,
+    visibility_paths=None,
+    product_version_override=None,
 ):
     """Upload one combined Central bundle (or resume an existing deployment ID) and wait until PUBLISHED."""
-    require(bundle_manifest.get("signed") is True or dry_run, "refusing to upload an unsigned bundle to Maven Central")
+    deployment_id = (resume_deployment_id or "").strip() or None
     record_path = Path(output_record)
     record_path.parent.mkdir(parents=True, exist_ok=True)
-    product_version = bundle_manifest["productVersion"]
+    product_version = product_version_override or bundle_manifest["productVersion"]
 
-    if dry_run:
-        record = {
-            "schemaVersion": 1,
-            "mode": "dry-run",
-            "productVersion": product_version,
-            "bundleSha256": bundle_manifest["bundleSha256"],
-            "totalFiles": bundle_manifest["totalFiles"],
-            "bundleSize": bundle_manifest["bundleSize"],
-            "deploymentId": None,
-            "deploymentState": "DRY_RUN_VALIDATED",
-        }
-        record_path.write_text(json.dumps(record, indent=2) + "\n")
-        return record
+    if deployment_id is None:
+        require(bundle_manifest is not None and bundle_path is not None, "bundle and bundle_manifest are required unless resuming a deployment ID")
+        require(bundle_manifest.get("signed") is True or dry_run, "refusing to upload an unsigned bundle to Maven Central")
+        bundle_file = Path(bundle_path)
+        require(bundle_file.is_file() and bundle_file.stat().st_size > 0, f"missing or empty bundle ZIP: {bundle_file}")
+        actual_sha = hashlib.sha256(bundle_file.read_bytes()).hexdigest()
+        require(actual_sha == bundle_manifest["bundleSha256"], "bundle SHA-256 does not match central-bundle-manifest.json")
 
-    # Verify bundle bytes match manifest before sending.
-    actual_sha = hashlib.sha256(Path(bundle_path).read_bytes()).hexdigest()
-    require(actual_sha == bundle_manifest["bundleSha256"], "bundle SHA-256 does not match central-bundle-manifest.json")
+        if dry_run:
+            record = {
+                "schemaVersion": 1,
+                "mode": "dry-run",
+                "productVersion": product_version,
+                "bundleSha256": actual_sha,
+                "totalFiles": bundle_manifest["totalFiles"],
+                "bundleSize": bundle_manifest["bundleSize"],
+                "deploymentId": None,
+                "deploymentState": "DRY_RUN_VALIDATED",
+            }
+            record_path.write_text(json.dumps(record, indent=2) + "\n")
+            return record
 
     auth = portal_auth_header(username, password)
-    deployment_id = (resume_deployment_id or "").strip() or None
+    bundle_sha = bundle_manifest["bundleSha256"] if bundle_manifest else None
 
     if deployment_id is None:
         state = reconcile_before_upload(bundle_manifest, exists=exists)
@@ -636,7 +682,7 @@ def upload_and_wait(
                 "schemaVersion": 1,
                 "mode": "reconciled",
                 "productVersion": product_version,
-                "bundleSha256": bundle_manifest["bundleSha256"],
+                "bundleSha256": bundle_sha,
                 "deploymentId": None,
                 "deploymentState": "ALREADY_PUBLISHED",
             }
@@ -658,14 +704,14 @@ def upload_and_wait(
         require(200 <= status < 300, f"unexpected Central upload status {status}")
         deployment_id = raw.decode("utf-8").strip().strip('"')
         require(bool(deployment_id), "Central Portal upload returned an empty deploymentId")
-        # Persist immediately so an interrupted workflow can resume without re-uploading.
         record = {
             "schemaVersion": 1,
             "mode": "uploaded",
             "productVersion": product_version,
-            "bundleSha256": bundle_manifest["bundleSha256"],
+            "bundleSha256": bundle_sha,
             "deploymentId": deployment_id,
             "deploymentState": "PENDING",
+            "centralVisible": False,
             "uploadedAt": datetime.now(timezone.utc).isoformat(),
         }
         record_path.write_text(json.dumps(record, indent=2) + "\n")
@@ -685,32 +731,38 @@ def upload_and_wait(
             raise TimeoutError(f"Timed out waiting for Central deployment {deployment_id}; last state={dep_state!r}")
         sleep(poll_interval)
 
+    # Persist the confirmed Portal terminal state BEFORE waiting on CDN mirror propagation.
+    published_record = {
+        "schemaVersion": 1,
+        "mode": "resumed" if resume_deployment_id else "uploaded",
+        "productVersion": product_version,
+        "bundleSha256": bundle_sha,
+        "deploymentId": deployment_id,
+        "deploymentState": last_payload.get("deploymentState"),
+        "purls": last_payload.get("purls", []),
+        "centralVisible": False,
+        "publishedAt": datetime.now(timezone.utc).isoformat(),
+    }
+    record_path.write_text(json.dumps(published_record, indent=2) + "\n")
+
     if verify_central and last_payload.get("deploymentState") == "PUBLISHED":
-        pom_paths = [f["path"] for f in bundle_manifest["files"] if f["path"].endswith(".pom")]
+        check_paths = visibility_paths if visibility_paths is not None else _primary_visibility_paths(bundle_manifest)
         sync_deadline = time.monotonic() + central_wait_max
         while True:
-            missing = [p for p in pom_paths if not exists(release.CENTRAL + p)]
+            missing = [p for p in check_paths if not exists(release.CENTRAL + p)]
             if not missing:
                 break
             if time.monotonic() >= sync_deadline:
                 raise TimeoutError(
-                    f"Central deployment {deployment_id} is PUBLISHED, but {len(missing)} POM(s) are not yet visible on repo1 "
+                    f"Central deployment {deployment_id} is PUBLISHED, but {len(missing)} artifact(s) are not yet visible on repo1 "
                     f"(e.g. {missing[0]})"
                 )
             sleep(poll_interval)
+        published_record["centralVisible"] = True
+        published_record["completedAt"] = datetime.now(timezone.utc).isoformat()
+        record_path.write_text(json.dumps(published_record, indent=2) + "\n")
 
-    final_record = {
-        "schemaVersion": 1,
-        "mode": "resumed" if resume_deployment_id else "uploaded",
-        "productVersion": product_version,
-        "bundleSha256": bundle_manifest["bundleSha256"],
-        "deploymentId": deployment_id,
-        "deploymentState": last_payload.get("deploymentState"),
-        "purls": last_payload.get("purls", []),
-        "completedAt": datetime.now(timezone.utc).isoformat(),
-    }
-    record_path.write_text(json.dumps(final_record, indent=2) + "\n")
-    return final_record
+    return published_record
 
 
 def main():
@@ -730,8 +782,9 @@ def main():
     stage_p.add_argument("--run-tests", action="store_true")
 
     upload_p = sub.add_parser("upload", help="Upload one combined Central bundle or resume an existing deployment ID")
-    upload_p.add_argument("--bundle", type=Path, required=True)
-    upload_p.add_argument("--bundle-manifest", type=Path, required=True)
+    upload_p.add_argument("--bundle", type=Path)
+    upload_p.add_argument("--bundle-manifest", type=Path)
+    upload_p.add_argument("--release-manifest", type=Path, help="Release manifest used for visibility verification when resuming without restaging")
     upload_p.add_argument("--output", type=Path, required=True)
     upload_p.add_argument("--publishing-type", choices=["AUTOMATIC", "USER_MANAGED"], default="AUTOMATIC")
     upload_p.add_argument("--resume-deployment-id", default="")
@@ -757,7 +810,12 @@ def main():
         )
         print(json.dumps({k: v for k, v in result.items() if k != "files"}, indent=2))
     else:
-        bundle_manifest = release.load(args.bundle_manifest)
+        bundle_manifest = release.load(args.bundle_manifest) if args.bundle_manifest else None
+        vis_paths = None
+        product_version_override = None
+        if args.resume_deployment_id and bundle_manifest is None:
+            require(args.release_manifest is not None, "resuming without --bundle-manifest requires --release-manifest")
+            product_version_override, vis_paths = expected_release_visibility_paths(args.release_manifest)
         result = upload_and_wait(
             bundle_path=args.bundle,
             bundle_manifest=bundle_manifest,
@@ -770,6 +828,8 @@ def main():
             poll_interval=args.poll_interval,
             wait_max_time=args.wait_max_time,
             verify_central=not args.skip_central_verify,
+            visibility_paths=vis_paths,
+            product_version_override=product_version_override,
         )
         print(json.dumps(result, indent=2))
 

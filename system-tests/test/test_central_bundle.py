@@ -320,15 +320,81 @@ class CentralBundleTest(unittest.TestCase):
             self.assertEqual("resumed", resumed["mode"])
             self.assertEqual(1, len(resume_log))
 
-            # 5. Partial Central state blocks duplicate upload.
+            # 5. Partial Central state blocks duplicate upload (including JAR vs POM mismatch).
             manifest_two = copy.deepcopy(manifest)
             manifest_two["files"].append({
                 "path": "org/pipelineframework/framework-parent/26.12.5/framework-parent-26.12.5.pom",
                 "size": 10,
                 "sha256": "0" * 64,
             })
+            manifest_two["files"].append({
+                "path": "org/pipelineframework/pipelineframework-compiler/26.12.5/pipelineframework-compiler-26.12.5.jar",
+                "size": 10,
+                "sha256": "1" * 64,
+            })
+            manifest_two["files"].append({
+                "path": "org/pipelineframework/pipelineframework-compiler/26.12.5/pipelineframework-compiler-26.12.5-sources.jar",
+                "size": 10,
+                "sha256": "2" * 64,
+            })
+            vis = bundle._primary_visibility_paths(manifest_two)
+            self.assertIn("org/pipelineframework/pipelineframework-compiler/26.12.5/pipelineframework-compiler-26.12.5.jar", vis)
+            self.assertFalse(any(p.endswith("-sources.jar") for p in vis))
             with self.assertRaisesRegex(ValueError, "partial Central publication"):
                 bundle.reconcile_before_upload(manifest_two, exists=lambda url: "pipelineframework-bom" in url)
+
+            # 6. Dry run rejects corrupt or mismatched ZIP digest.
+            bad_manifest = {**manifest, "bundleSha256": "0" * 64}
+            with self.assertRaisesRegex(ValueError, "bundle SHA-256 does not match"):
+                bundle.upload_and_wait(zip_path, bad_manifest, work / "corrupt.json", dry_run=True, http_call=fail_if_called)
+
+            # 7. PUBLISHED deployment record is persisted before visibility verification can time out.
+            timeout_record = work / "timeout.json"
+            with self.assertRaisesRegex(TimeoutError, "not yet visible on repo1"):
+                bundle.upload_and_wait(
+                    zip_path,
+                    manifest,
+                    timeout_record,
+                    username="user",
+                    password="secret",
+                    resume_deployment_id="dep-uuid-123",
+                    http_call=mock_resume_http,
+                    exists=lambda _: False,
+                    poll_interval=0,
+                    central_wait_max=0,
+                    sleep=lambda _: None,
+                )
+            persisted = json.loads(timeout_record.read_text())
+            self.assertEqual("dep-uuid-123", persisted["deploymentId"])
+            self.assertEqual("PUBLISHED", persisted["deploymentState"])
+            self.assertFalse(persisted["centralVisible"])
+
+            # 8. Resume works without restaging bundle/bundle_manifest when visibility_paths are supplied.
+            no_restage = bundle.upload_and_wait(
+                None,
+                None,
+                work / "resumed-no-bundle.json",
+                username="user",
+                password="secret",
+                resume_deployment_id="dep-uuid-123",
+                http_call=mock_resume_http,
+                exists=lambda _: True,
+                sleep=lambda _: None,
+                visibility_paths=["org/pipelineframework/pipelineframework-bom/26.12.5/pipelineframework-bom-26.12.5.pom"],
+                product_version_override="26.12.5",
+            )
+            self.assertEqual("resumed", no_restage["mode"])
+            self.assertEqual("PUBLISHED", no_restage["deploymentState"])
+            self.assertTrue(no_restage["centralVisible"])
+
+    def test_staged_parent_coordinates_includes_parents_and_skips_connectors_aggregator(self):
+        selected = make_selection()
+        selected["components"]["connectors"].update(mavenVersion="26.12.5", release="new")
+        parents = release.staged_parent_coordinates(selected, CONFIG, {"contracts", "connectors"})
+        artifact_ids = [p["artifactId"] for p in parents]
+        self.assertIn("pipelineframework-contracts-parent", artifact_ids)
+        self.assertIn("pipelineframework-connectors-parent", artifact_ids)
+        self.assertNotIn("framework-connectors", artifact_ids)
 
 
 if __name__ == "__main__":
