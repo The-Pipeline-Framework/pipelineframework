@@ -54,7 +54,7 @@ What are the odds of readers and writers blocking each other on PostgreSQL?
 
 ```mermaid
 flowchart LR
-    PIPE["Pipeline execution\n(1 stream, SQL batch <= 64)"] -->|"short INSERT tx (~4 ms)\nup to 98% fewer commits"| PG[("PostgreSQL (MVCC)")]
+    PIPE["Pipeline execution\n(1 stream, SQL batch <= 64)"] -->|"short INSERT tx\nup to 98% fewer commits"| PG[("PostgreSQL (MVCC)")]
     FE["Frontend / API readers\n(concurrent SELECTs)"] -->|"snapshot read\nnever blocked by INSERT"| PG
     PG -->|"lower WAL fsync & CPU\nmore headroom for reads"| HEAD["Predictable read latency"]
 ```
@@ -62,7 +62,7 @@ flowchart LR
 In practice, lock-level blockage between readers and writers is effectively zero — and zero-ORM batched SQL writes improve concurrency for readers compared with single-row writes:
 
 - **PostgreSQL MVCC isolates readers from writers.** Under Multi-Version Concurrency Control, ordinary snapshot `SELECT` queries never block `INSERT`s, and `INSERT`s never block them (unlike locking reads such as `SELECT ... FOR UPDATE`). A reader sees a consistent snapshot without waiting on an in-flight persistence batch.
-- **Transactions stay very short.** Coalescing up to `persistence.batch.max-size` rows into a single compiled SQL batch transaction (`ReactiveSqlPersistenceProvider` via Vert.x `Pool.executeBatch`, or `JdbcSqlPersistenceProvider` via `PreparedStatement.executeBatch`, with zero ORM session layer and native `ON CONFLICT` handling on PostgreSQL) commits in a few milliseconds (around `4 ms` per 64-row batch in unthrottled PostgreSQL 17 profiling). Short transactions let MVCC snapshot horizons advance promptly and keep autovacuum predictable.
+- **Transactions stay very short.** Coalescing up to `persistence.batch.max-size` rows into a single compiled SQL batch transaction — via `ReactiveSqlPersistenceProvider` (Vert.x `Pool.executeBatch`) or `JdbcSqlPersistenceProvider` (`PreparedStatement.executeBatch`), with zero ORM session layer and native `ON CONFLICT` handling on PostgreSQL — keeps each commit brief (around `4 ms` per 64-row batch on the measured Vert.x `Pool.executeBatch` path in unthrottled PostgreSQL 17 profiling). Short transactions let MVCC snapshot horizons advance promptly and keep autovacuum predictable.
 - **Append-only snapshots avoid hot-row lock queues.** Because each execution persists immutable snapshot rows rather than repeatedly executing in-place `UPDATE`s on the same mutable record, there is no row-lock contention and minimal dead-tuple / vacuum churn.
 - **Fewer commits leave *more* headroom for reads.** On sustained `Multi` streams approaching full 64-row batches, reducing PostgreSQL commits by up to 98% dramatically lowers WAL `fsync` traffic, lock-manager churn, and database CPU — leaving more shared capacity available for concurrent `Query` steps and external readers than one-transaction-per-row persistence ever did (sparse streams and scalar inputs still commit individually without waiting).
 
