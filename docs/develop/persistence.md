@@ -243,7 +243,7 @@ Generated DDL uses unconstrained `NUMERIC` on PostgreSQL and `DECIMAL(38, 6)` on
 
 ## Migrating from Hibernate / JPA (`@Entity`)
 
-Upgrading an existing TPF application from `StatelessReactivePersistenceProvider`, `ReactivePanachePersistenceProvider`, or `VThreadPersistenceProvider` to zero-ORM SQL snapshot persistence follows six mechanical steps:
+Upgrading an existing TPF application from `StatelessReactivePersistenceProvider`, `ReactivePanachePersistenceProvider`, or `VThreadPersistenceProvider` to zero-ORM SQL snapshot persistence follows five mechanical steps:
 
 | Before (Hibernate / JPA) | After (ADR-0100 Zero-ORM SQL) |
 | --- | --- |
