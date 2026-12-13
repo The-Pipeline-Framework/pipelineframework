@@ -52,11 +52,13 @@ artifact manifests and publication verification; do not publish internal modules
 or republish unchanged components merely because there is additional headroom.
 CI candidates remain in GitHub Packages/GHCR rather than Maven Central.
 
-Stable components release independently. The product BOM selects the tested versions; unchanged components
-keep their existing coordinates even when the product version advances. Use the explicit selection and
-full-train publication gate in the [Framework Release Process](/evolve/framework-release-process).
-This reduces unnecessary Central publication events, files and bytes. Combining necessary publications
-into one Central bundle is a separate optimisation.
+Stable components keep independent source repositories, versions, and immutable release tags. The product BOM
+selects the tested versions; unchanged components keep their existing coordinates even when the product version
+advances. For coordinated product releases, the coordinator's tagged release workflow (`publish.yml` via
+`system-tests/scripts/central-bundle.py`) builds, signs, validates, and submits all newly released components
+together with `framework-parent` and `pipelineframework-bom` as **one combined Maven Central bundle** (1 release
+event in Usage Center instead of 6–8). Component `publish-release.yml` workflows remain available via manual
+`workflow_dispatch` for standalone emergency hotfixes.
 
 ## Docs deployment
 

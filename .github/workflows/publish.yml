@@ -4,27 +4,73 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_manifest:
+        description: Release manifest path (for example releases/26.12.5.json)
+        required: true
+        type: string
+      dry_run:
+        description: Build and validate the combined Central bundle ZIP without uploading or releasing
+        required: false
+        default: true
+        type: boolean
+      resume_deployment_id:
+        description: Optional existing Central Portal deployment ID to resume without re-uploading
+        required: false
+        default: ''
+        type: string
+
+concurrency:
+  group: coordinator-central-release-publishing-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   TPF_CENSUS_ENABLED: "false"
 
 jobs:
   publish:
-    name: Publish Release
+    name: Publish Combined Central Release
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 180
     outputs:
       release_commit: ${{ steps.release.outputs.commit }}
+      release_version: ${{ steps.release.outputs.version }}
+      dry_run: ${{ steps.release.outputs.dry_run }}
     permissions:
       actions: read
       contents: write
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: List component repositories
+        id: repositories
+        run: echo "names=$(jq -r '[.components[].repository | split("/")[1]] | join(",")' system-tests/components.yml)" >> "$GITHUB_OUTPUT"
+
+      - name: Create source-repository read token
+        id: source-token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.SYSTEM_TEST_APP_ID }}
+          private-key: ${{ secrets.SYSTEM_TEST_APP_PRIVATE_KEY }}
+          owner: The-Pipeline-Framework
+          repositories: ${{ steps.repositories.outputs.names }}
+          permission-contents: read
+          permission-actions: read
+
+      - name: Setup JDK 25
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Record JDK 25
+        run: echo "TPF_JAVA_25_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
 
       - name: Setup JDK 21 (GPG enabled)
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
         with:
           distribution: temurin
           java-version: 21
@@ -34,46 +80,135 @@ jobs:
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
           gpg-passphrase: GPG_PASSPHRASE
 
+      - name: Record JDK 21
+        run: echo "TPF_JAVA_21_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+
       - name: Resolve immutable release identity
         id: release
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_MANIFEST: ${{ inputs.release_manifest }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_RESUME_ID: ${{ inputs.resume_deployment_id }}
         run: |
-          VERSION="$(./mvnw -q -f framework/pom.xml help:evaluate -Dexpression=project.version -DforceStdout -Dmaven.repo.local="$GITHUB_WORKSPACE/.m2/repository")"
-          test "${GITHUB_REF_NAME#v}" = "$VERSION"
-          case "$VERSION" in *-SNAPSHOT) exit 1;; esac
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            [[ "$INPUT_MANIFEST" =~ ^releases/[0-9]+\.[0-9]+\.[0-9]+\.json$ ]]
+            MANIFEST="$INPUT_MANIFEST"
+            VERSION="$(jq -er '.productVersion' "$MANIFEST")"
+            DRY_RUN="${INPUT_DRY_RUN:-true}"
+            if [ "$DRY_RUN" != "true" ]; then
+              [[ "${GITHUB_REF}" == "refs/tags/v${VERSION}" ]]
+            fi
+          else
+            VERSION="$(./mvnw -q -f framework/pom.xml help:evaluate -Dexpression=project.version -DforceStdout -Dmaven.repo.local="$RUNNER_TEMP/tpf-release-m2")"
+            test "${GITHUB_REF_NAME#v}" = "$VERSION"
+            case "$VERSION" in *-SNAPSHOT) exit 1;; esac
+            MANIFEST="releases/${VERSION}.json"
+            DRY_RUN="false"
+          fi
+          test -f "$MANIFEST"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "manifest=$MANIFEST" >> "$GITHUB_OUTPUT"
+          echo "dry_run=$DRY_RUN" >> "$GITHUB_OUTPUT"
+          echo "resume_id=$INPUT_RESUME_ID" >> "$GITHUB_OUTPUT"
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Verify release documentation index
+        if: steps.release.outputs.dry_run != 'true'
         env:
           VERSION: ${{ steps.release.outputs.version }}
         run: |
           grep -Fqx -- "- [v${VERSION}](/) - Current released documentation" docs/versions.md
           grep -Fqx -- "- [v${VERSION} release notes](https://github.com/${GITHUB_REPOSITORY}/releases/tag/v${VERSION})" docs/versions.md
 
-      - name: Require the exact tested independent component selection
+      - name: Require the exact tested component selection
+        if: steps.release.outputs.dry_run != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_VERSION: ${{ steps.release.outputs.version }}
-        run: python3 system-tests/scripts/product-release.py gate --manifest "releases/$RELEASE_VERSION.json"
+          SOURCE_TOKEN: ${{ steps.source-token.outputs.token }}
+          MANIFEST: ${{ steps.release.outputs.manifest }}
+          RESUME_ID: ${{ steps.release.outputs.resume_id }}
+        run: |
+          extra=()
+          if [ -n "$RESUME_ID" ]; then
+            extra+=(--allow-published)
+          fi
+          python3 system-tests/scripts/product-release.py gate --manifest "$MANIFEST" "${extra[@]}"
 
-      - name: Verify publication contract
-        run: node scripts/verify-framework-publication.mjs "$GITHUB_WORKSPACE/.m2/repository"
-
-      - name: Deploy to Maven Central
+      - name: Build, sign, and validate one combined Central bundle
+        if: steps.release.outputs.resume_id == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_TOKEN: ${{ steps.source-token.outputs.token }}
+          MANIFEST: ${{ steps.release.outputs.manifest }}
+          CENSUS_RELEASE_APPROVED: ${{ vars.TPF_CENSUS_PUBLIC_RELEASE_APPROVED }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
         run: |
           test "$(git rev-parse --show-toplevel)" = "$GITHUB_WORKSPACE"
-          ./mvnw -B -f framework/pom.xml clean deploy -Pcentral-publishing -DskipTests --no-transfer-progress -Dmaven.repo.local="$GITHUB_WORKSPACE/.m2/repository"
+          python3 system-tests/scripts/central-bundle.py stage \
+            --manifest "$MANIFEST" \
+            --sources "$RUNNER_TEMP/tpf-release-sources" \
+            --maven-repository "$RUNNER_TEMP/tpf-release-m2" \
+            --output "$RUNNER_TEMP/tpf-central-bundle" \
+            --java21-home "$TPF_JAVA_21_HOME" \
+            --java25-home "$TPF_JAVA_25_HOME"
+
+      - name: Upload combined Central bundle (or validate dry run)
         env:
+          VERSION: ${{ steps.release.outputs.version }}
+          MANIFEST: ${{ steps.release.outputs.manifest }}
+          DRY_RUN: ${{ steps.release.outputs.dry_run }}
+          RESUME_ID: ${{ steps.release.outputs.resume_id }}
           CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
           CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
-          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          args=(
+            --output "$RUNNER_TEMP/tpf-central-bundle/deployment-record.json"
+          )
+          if [ -n "$RESUME_ID" ]; then
+            args+=(--resume-deployment-id "$RESUME_ID" --release-manifest "$MANIFEST")
+          else
+            args+=(
+              --bundle "$RUNNER_TEMP/tpf-central-bundle/tpf-${VERSION}-central-bundle.zip"
+              --bundle-manifest "$RUNNER_TEMP/tpf-central-bundle/central-bundle-manifest.json"
+            )
+            if [ "$DRY_RUN" = "true" ]; then
+              args+=(--dry-run)
+            fi
+          fi
+          python3 system-tests/scripts/central-bundle.py upload "${args[@]}"
+
+      - name: Archive combined bundle provenance and deployment record
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: tpf-central-bundle-${{ steps.release.outputs.version }}
+          path: |
+            ${{ runner.temp }}/tpf-central-bundle/central-bundle-manifest.json
+            ${{ runner.temp }}/tpf-central-bundle/deployment-record.json
+            ${{ runner.temp }}/tpf-central-bundle/tpf-${{ steps.release.outputs.version }}-central-bundle.zip
+          retention-days: 30
+          if-no-files-found: ignore
 
       - name: Record newly published and reused component versions
+        if: steps.release.outputs.dry_run != 'true' && startsWith(github.ref, 'refs/tags/v')
         env:
-          RELEASE_VERSION: ${{ steps.release.outputs.version }}
-        run: python3 system-tests/scripts/product-release.py notes --manifest "releases/$RELEASE_VERSION.json" > product-release-notes.md
+          MANIFEST: ${{ steps.release.outputs.manifest }}
+        run: |
+          python3 system-tests/scripts/product-release.py notes --manifest "$MANIFEST" > product-release-notes.md
+          DEPLOYMENT_ID="$(jq -r '.deploymentId // "already-published"' "$RUNNER_TEMP/tpf-central-bundle/deployment-record.json")"
+          {
+            echo ""
+            echo "- Combined Central deployment ID: \`${DEPLOYMENT_ID}\`"
+            if [ -f "$RUNNER_TEMP/tpf-central-bundle/central-bundle-manifest.json" ]; then
+              BUNDLE_SHA="$(jq -r '.bundleSha256' "$RUNNER_TEMP/tpf-central-bundle/central-bundle-manifest.json")"
+              echo "- Combined bundle SHA-256: \`${BUNDLE_SHA}\`"
+            fi
+          } >> product-release-notes.md
 
       - name: Create GitHub Release
+        if: steps.release.outputs.dry_run != 'true' && startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
@@ -81,21 +216,20 @@ jobs:
           generate_release_notes: true
           body_path: product-release-notes.md
 
-
   promote-docs:
     name: Promote Released Docs
     needs: publish
+    if: needs.publish.outputs.dry_run != 'true' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     concurrency:
       group: release-docs-promotion
-      queue: max
       cancel-in-progress: false
     permissions:
       contents: write
 
     steps:
       - name: Checkout released commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.publish.outputs.release_commit }}
 

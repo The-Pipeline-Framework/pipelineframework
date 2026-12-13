@@ -160,15 +160,48 @@ jobs:
             --output resolved/suite-matrix.json
           cp resolved/baseline/baseline.json resolved/baseline.json
 
+      - name: Setup JDK 25 for staged release resolution
+        if: inputs.release_manifest != ''
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Record JDK 25 for staged release resolution
+        if: inputs.release_manifest != ''
+        run: echo "TPF_JAVA_25_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+
+      - name: Setup JDK 21 for staged release resolution
+        if: inputs.release_manifest != ''
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Record JDK 21 for staged release resolution
+        if: inputs.release_manifest != ''
+        run: echo "TPF_JAVA_21_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+
       - name: Resolve the explicit independent stable release selection
         if: inputs.release_manifest != ''
         env:
           RELEASE_MANIFEST: ${{ inputs.release_manifest }}
           GH_TOKEN: ${{ steps.source-token.outputs.token }}
+          CENSUS_RELEASE_APPROVED: ${{ vars.TPF_CENSUS_PUBLIC_RELEASE_APPROVED }}
         run: |
           [[ "$RELEASE_MANIFEST" =~ ^releases/[0-9]+\.[0-9]+\.[0-9]+\.json$ ]]
+          python3 system-tests/scripts/central-bundle.py stage \
+            --manifest "$RELEASE_MANIFEST" \
+            --components-only \
+            --skip-gpg \
+            --sources "$RUNNER_TEMP/tpf-release-sources" \
+            --maven-repository "$RUNNER_TEMP/tpf-release-m2" \
+            --output "$RUNNER_TEMP/tpf-release-stage" \
+            --java21-home "$TPF_JAVA_21_HOME" \
+            --java25-home "$TPF_JAVA_25_HOME"
           python3 system-tests/scripts/product-release.py resolve --manifest "$RELEASE_MANIFEST" \
-            --output resolved --repository "$RUNNER_TEMP/tpf-stable-seed"
+            --output resolved --repository "$RUNNER_TEMP/tpf-stable-seed" \
+            --staged-repository "$RUNNER_TEMP/tpf-release-m2"
           node system-tests/scripts/select-full-train.mjs \
             --components system-tests/components.yml --policy system-tests/policy.yml \
             --resolvedSet resolved/resolved-set.json --output resolved/suite-matrix.json
