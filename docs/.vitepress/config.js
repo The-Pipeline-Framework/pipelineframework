@@ -81,7 +81,8 @@ const mainSidebar = [
                     {text: 'Immutable Dataflow', link: '/architecture/data-architecture/'},
                     {text: 'Data coupling', link: '/architecture/data-architecture/carry-data-computation'},
                     {text: 'Query and Command', link: '/architecture/data-architecture/query-command'},
-                    {text: 'Effects and comparisons', link: '/architecture/data-architecture/workflow-effects'}
+                    {text: 'Effects and comparisons', link: '/architecture/data-architecture/workflow-effects'},
+                    {text: 'Reads, writes, and contention', link: '/architecture/data-architecture/read-write-contention'}
                 ]
             },
             {text: 'Functional Core, Imperative Shell', link: '/architecture/fcis'},
