@@ -47,4 +47,4 @@ jobs:
       - name: Compile versionless BOM consumer and annotation processor paths
         run: python3 system-tests/scripts/test-bom-consumer.py
       - name: Validate changed cloud and full-train workflows
-        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -shellcheck= .github/workflows/system-test-full-train.yml .github/workflows/system-test-plumbing.yml .github/workflows/system-test-candidate.yml .github/workflows/publish-snapshots.yml
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -shellcheck= .github/workflows/system-test-full-train.yml .github/workflows/system-test-plumbing.yml .github/workflows/system-test-candidate.yml .github/workflows/publish-snapshots.yml .github/workflows/publish.yml

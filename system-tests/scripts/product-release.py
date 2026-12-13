@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import io
 import json
+import os
 import re
 import subprocess
 import urllib.error
@@ -156,21 +157,30 @@ def pending_publications(publication_plan, artifacts, exists=available):
     return result
 
 
-def attest_artifacts(artifacts, download=fetch, repository=None):
+def attest_artifacts(artifacts, download=fetch, repository=None, staged_repository=None, staged_components=None):
+    staged_set = set(staged_components or ())
     result = []
     for artifact in artifacts:
         files = []
+        use_staged = staged_repository is not None and artifact["component"] in staged_set
         for name in artifact_files(artifact):
-            url = artifact_url(artifact, name)
-            try:
-                content = download(url)
-            except urllib.error.HTTPError as error:
-                error.close()
-                raise ValueError(f"selected release artifact is unavailable: {url} (HTTP {error.code})") from error
+            rel = Path(*artifact["groupId"].split("."), artifact["artifactId"], artifact["version"], name)
+            if use_staged:
+                source = Path(staged_repository) / rel
+                require(source.is_file() and source.stat().st_size > 0, f"staged release artifact is missing or empty: {source}")
+                content = source.read_bytes()
+            else:
+                url = artifact_url(artifact, name)
+                try:
+                    content = download(url)
+                except urllib.error.HTTPError as error:
+                    error.close()
+                    raise ValueError(f"selected release artifact is unavailable: {url} (HTTP {error.code})") from error
             if repository is not None:
-                destination = repository.joinpath(*artifact["groupId"].split("."), artifact["artifactId"], artifact["version"], name)
-                destination.parent.mkdir(parents=True, exist_ok=True)
-                destination.write_bytes(content)
+                destination = Path(repository) / rel
+                if not use_staged or destination.resolve() != (Path(staged_repository) / rel).resolve():
+                    destination.parent.mkdir(parents=True, exist_ok=True)
+                    destination.write_bytes(content)
             files.append({"name": name, "sha256": hashlib.sha256(content).hexdigest()})
         result.append({**artifact, "coordinate": ":".join(artifact[key] for key in ("groupId", "artifactId", "version", "packaging")), "files": files})
     return {"schemaVersion": 1, "artifacts": result}
@@ -234,7 +244,14 @@ def verify_validation_run(manifest, expected, api=github):
     require(tested == expected, "successful train tested a different release selection, BOM or coverage policy")
 
 
-def verify_source_tags(selected, api=github):
+def verify_source_tags(selected, api=None):
+    if api is None:
+        token = os.environ.get("SOURCE_TOKEN") or os.environ.get("GH_TOKEN")
+        def api(*args):
+            env = dict(os.environ)
+            if token:
+                env["GH_TOKEN"] = token
+            return subprocess.check_output(["gh", "api", *args], env=env)
     for component, pin in selected["components"].items():
         commit = json.loads(api(f"repos/{pin['repository']}/commits/v{pin['mavenVersion']}"))
         require(commit.get("sha") == pin["sha"], f"{component} source SHA does not match its immutable release tag")
@@ -248,6 +265,8 @@ def main():
     parser.add_argument("--component", default="coordination")
     parser.add_argument("--pom", type=Path)
     parser.add_argument("--repository", type=Path, help="Save resolved public files here for the single Maven hydration")
+    parser.add_argument("--staged-repository", type=Path, help="Attest unpublished new components from this verified staged Maven repository")
+    parser.add_argument("--allow-published", action="store_true", help="Allow already-published coordinator POMs when resuming a deployment")
     args = parser.parse_args()
     config = load(ROOT / "system-tests/components.yml")
     manifest = load(args.manifest)
@@ -259,7 +278,9 @@ def main():
     identity = evidence_identity(selected, ROOT / "framework/bom/pom.xml", ROOT / "system-tests/policy.yml")
     publication_plan = plan(selected, config)
     if args.command == "plan":
-        print(json.dumps(pending_publications(publication_plan, coordinates(selected, config, ROOT / "framework/bom/pom.xml")), indent=2))
+        pending = pending_publications(publication_plan, coordinates(selected, config, ROOT / "framework/bom/pom.xml"))
+        pending["combinedCentralPublishOperations"] = 1
+        print(json.dumps(pending, indent=2))
     elif args.command == "notes":
         print("## Tested component selection\n\n| Component | Version | Publication |\n| --- | --- | --- |")
         for name, pin in sorted(selected["components"].items()):
@@ -278,20 +299,33 @@ def main():
     elif args.command == "resolve":
         verify_source_tags(selected)
         args.output.mkdir(parents=True, exist_ok=True)
-        materialized = attest_artifacts(coordinates(selected, config, ROOT / "framework/bom/pom.xml"), repository=args.repository)
+        bom_artifacts = coordinates(selected, config, ROOT / "framework/bom/pom.xml")
+        staged_components = set()
+        if args.staged_repository is not None:
+            pending = pending_publications(publication_plan, bom_artifacts)
+            staged_components = set(pending["publishComponents"])
+        materialized = attest_artifacts(
+            bom_artifacts,
+            repository=args.repository,
+            staged_repository=args.staged_repository,
+            staged_components=staged_components,
+        )
         resolved = {"schemaVersion": 1, "components": {key: {k: v for k, v in pin.items() if k != "release"} for key, pin in selected["components"].items()}, "testHarnesses": selected["testHarnesses"], "images": {}, "candidates": [], "releaseSelectionSha256": identity["selectionSha256"]}
         for name, value in [("resolved-set.json", resolved), ("materialization-plan.json", materialized), ("release-selection.json", identity)]:
             (args.output / name).write_text(json.dumps(value, indent=2) + "\n")
     else:
         require(selected.get("previousVersion") is not None, "publication requires an explicit previous product release")
         verify_bom_pins(selected, config, ROOT / "pom.xml")
+        verify_source_tags(selected)
         verify_validation_run(manifest, identity)
-        for artifact in load(ROOT / "framework/public-artifacts.json")["publicArtifacts"]:
-            artifact_id = artifact["artifactId"]
-            product_pom = f"org/pipelineframework/{artifact_id}/{selected['productVersion']}/{artifact_id}-{selected['productVersion']}.pom"
-            require(not available(CENTRAL + product_pom), f"{artifact_id} is already published; recover only the failed downstream step")
+        pending_publications(publication_plan, coordinates(selected, config, ROOT / "framework/bom/pom.xml"))
+        if not args.allow_published:
+            for artifact in load(ROOT / "framework/public-artifacts.json")["publicArtifacts"]:
+                artifact_id = artifact["artifactId"]
+                product_pom = f"org/pipelineframework/{artifact_id}/{selected['productVersion']}/{artifact_id}-{selected['productVersion']}.pom"
+                require(not available(CENTRAL + product_pom), f"{artifact_id} is already published; recover only the failed downstream step")
         # Existing publication verification additionally resolves every managed coordinate.
-        print(f"Verified tested independent release selection for {selected['productVersion']}: {identity['selectionSha256']}")
+        print(f"Verified tested release selection for {selected['productVersion']}: {identity['selectionSha256']}")
 
 
 if __name__ == "__main__":
