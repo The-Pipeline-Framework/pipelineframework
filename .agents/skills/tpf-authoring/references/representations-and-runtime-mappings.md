@@ -26,7 +26,7 @@ semantic flow, and none should be leaked into the others merely to avoid a mappe
 | type `mappings:` | named external representation available to a specific consumer | a globally selectable serialization mode |
 | representation provider | validates/describes/generates a supported boundary | application flow engine or provider client registry |
 | connector mapper/binding | admission/publication/provider conversion and configuration | canonical business model |
-| `pipeline.runtime.yaml` | logical placement of steps and synthetics | value conversion or Maven topology |
+| Inline `runtime (layout = …)` or external `pipeline.runtime.yaml` | logical placement of steps and synthetics | value conversion or Maven topology |
 
 For an inspectable local service/operator, let TPF infer Java types. Add `java.input`
 or `java.output` to assert inference, resolve ambiguity, or bind a framework-owned,

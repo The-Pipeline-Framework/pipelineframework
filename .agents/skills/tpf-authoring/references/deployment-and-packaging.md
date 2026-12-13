@@ -54,7 +54,7 @@ tests, and the current observability docs as well as `all-settings.md`.
 
 | Question | TPF surface |
 | --- | --- |
-| Where do orchestrator roles, steps, and synthetics logically run? | runtime layout / `pipeline.runtime.yaml` |
+| Where do orchestrator roles, steps, and synthetics logically run? | inline `runtime (layout = …)` or external `pipeline.runtime.yaml` |
 | Which JARs or containers physically exist? | Maven/build topology |
 | How do generated boundaries call each other? | `GRPC`, `REST`, or `LOCAL` transport |
 | What target hosts the runtime? | platform/deployment configuration |
@@ -70,6 +70,8 @@ Choose the simplest supported build/deployment shape first. A matching monolith 
 and build topology can package orchestrator, services, and plugins into one runnable
 unit. Current repository examples may still use a dedicated `monolith-svc` module and
 source aggregation to produce that unit; those mechanics are not authoring doctrine.
+
+For a standalone `via rest on function` TPL application on a release with monolith defaults, use the generated `PipelineRunFunctionHandler` and the standard annotation-processor source output. The default layout places local steps and the handler in the same Lambda artifact. Use an external mapping to override the inline layout or assign named runtime modules.
 
 Split deployables only for an actual reason: independent scaling, security/network
 isolation, failure containment, provider/runtime constraints, team ownership, or a

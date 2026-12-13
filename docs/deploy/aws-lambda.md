@@ -142,6 +142,29 @@ quarkus.lambda.handler=PipelineRunFunctionHandler
 
 TPF-generated handlers are annotated with `@Named("<HandlerClassName>")`.
 
+For a standalone Java `pipeline.tpl` application using `via rest on function`, the compiler
+defaults to monolith placement and generates `PipelineRunFunctionHandler`. Use the default
+annotation-processor output so Maven compiles the handler and the local step adapters in the
+same javac invocation. The `pipeline.orchestrator.generate` option and role-specific source
+roots remain available for explicit role builds. See [runtime mapping](./runtime-layouts/using-runtime-mapping.md)
+for inline layout and external placement overrides.
+
+Define request and response types in TPL and use the generated handler as the application's Lambda
+entry point. A closed union uses a `discriminator` and one matching typed payload property.
+A required `map<string, string>` field is a JSON object with string values. An omitted `note?: string`
+decodes as absent. For example, the `partner` variant of `BrokerRequest` can accept:
+
+```json
+{"discriminator":"partner","partner":{"attributes":{"tenant":"north"}}}
+```
+
+For `@QuarkusTest` on Quarkus 4.0.1, the HTTP listener and the Lambda mock event server can both
+claim port 8081. Give the mock server an ephemeral port with
+`%test.quarkus.lambda.mock-event-server.test-port=0`. When the test invokes
+`AmazonLambdaRecorder.handle` directly, disable the mock server with
+`%test.quarkus.lambda.mock-event-server.enabled=false`.
+See the [Quarkus AWS Lambda guide](https://quarkus.io/version/main/guides/aws-lambda/).
+
 ## Function Transport Contracts (Preview)
 
 TPF now defines function-transport runtime contracts for native Lambda/event-driven wiring:

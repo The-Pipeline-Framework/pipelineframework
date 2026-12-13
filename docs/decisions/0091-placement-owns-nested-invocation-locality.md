@@ -35,9 +35,11 @@ pipeline invocation, or `pipeline: self` invocation executes locally within an e
    substitutes another source universe.
 3. **Explicit colocation rule**:
    - `transport: LOCAL` resolves all steps and nested/self invocations to `LOCAL_IN_SEGMENT`.
-   - Under `REST` or `GRPC`, an explicit `pipeline.runtime.yaml` admits `LOCAL_IN_SEGMENT` when
+   - Under `REST` or `GRPC`, a resolved runtime mapping admits `LOCAL_IN_SEGMENT` when
      the resolved `(module, runtime)` matches the compiled module and runtime under
      `pipeline-runtime`, or under `monolith` when `platform: FUNCTION`.
+     Standalone Java TPL Lambda applications supply monolith defaults when there is no
+     external mapping or explicit inline layout.
    - `monolith` under `COMPUTE` preserves existing loopback transport adapters.
    - `modular` and unmapped `REST`/`GRPC` compilations resolve cross-boundary invocations to
      `REMOTE_BOUNDARY`, and fail closed until remote nested pipeline invocation is implemented.

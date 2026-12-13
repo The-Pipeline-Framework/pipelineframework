@@ -18,6 +18,13 @@ are separate dimensions. Authors declare placement intent through the supported 
 mapping model; the compiler validates and emits authoritative placement/call metadata.
 Runtime mapping does not rewrite Maven topology or change canonical meaning.
 
+The root `pipeline.tpl` may declare `runtime (layout = monolith)` or
+`runtime (layout = modular)` as an application default. The compiler defaults a
+standalone Java REST/FUNCTION application to monolith placement. An external
+`pipeline.runtime.yaml` takes precedence and remains the source for explicit
+runtime and module assignments. The TPL frontend admits the syntax and the compiler
+resolves logical placement and writes the generated metadata.
+
 Applications start with the simplest supported deployment unit and split only for a real
 scale, security, failure-isolation, ownership, or platform need. Portable semantics belong
 in `pipeline.yaml`; build-derived capability changes require regeneration; framework

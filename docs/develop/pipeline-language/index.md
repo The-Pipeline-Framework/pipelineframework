@@ -62,10 +62,16 @@ pipeline of PricedOrder: main
 ```
 
 Place this file at `pipeline.tpl` (or `src/main/resources/pipeline.tpl`). At build time, TPF
-checks every type transition, infers `ONE_TO_ONE` cardinality on each step, maps each verb + type
-to its authored service (`ProcessValidateRawOrderService`, `ProcessPriceValidatedOrderService`,
-`ProcessPublishPricedOrderService` in Java, or class-free camelCase handlers in TypeScript, Python,
-and PHP), and generates the complete transport and runtime shell.
+checks every type transition, infers `ONE_TO_ONE` cardinality on each step, and generates the
+transport and runtime shell. TypeScript, Python, and PHP use class-free handlers.
+
+When a step has a Java-bound input or output, put its conventional Java service in the declared
+module package. For example, `parse ByodS3Invocation` resolves to
+`ProcessParseByodS3InvocationService`. Use `bind` when you need to override a type or service
+binding, such as a service that lives in a different package.
+
+If a service name depended on the older casing after a digit, rename the class to match the
+corrected convention or retain the existing name with an explicit `using java <FQCN>`.
 
 ## Real-World Shape: Durable Await and Union Branching
 
