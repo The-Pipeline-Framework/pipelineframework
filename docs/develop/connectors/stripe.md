@@ -125,8 +125,8 @@ Basil and later) rather than overwriting subscription-level periods.
 | :--- | :--- | :--- |
 | `401` / `403` | `TerminalFailure` (`stripe-auth-failed` / `stripe-forbidden`) | `AuthenticationRequired` |
 | `400` / `402` / `404` / `422` | `TerminalFailure` (`stripe-invalid-request` / `stripe-card-error` / `stripe-not-found`) | `NotFound` (`404` on single-item lookups) or `TerminalFailure` |
-| `409` (`Stripe-Should-Retry: true`) | `Ambiguous` (`stripe-idempotency-in-progress`) | `TemporarilyUnavailable` |
-| `409` or `idempotency_error` | `TerminalFailure` (`stripe-idempotency-conflict`) | `TerminalFailure` |
+| `409` (`Stripe-Should-Retry: true`) | `Ambiguous` (`stripe-idempotency-in-progress`) | `TerminalFailure` (`stripe-invalid-request`) |
+| `409` or `idempotency_error` | `TerminalFailure` (`stripe-idempotency-conflict`) | `TerminalFailure` (`stripe-invalid-request`) |
 | `429` | `RetryableFailure` (`stripe-rate-limited`) | `TemporarilyUnavailable` (`stripe-rate-limited`) |
 | `5xx`, full-exchange timeout, or post-write 2xx decode failure | `Ambiguous` (`stripe-upstream-5xx` / `stripe-transport-timeout` / `stripe-response-decode-failed`) | `TemporarilyUnavailable` |
 
