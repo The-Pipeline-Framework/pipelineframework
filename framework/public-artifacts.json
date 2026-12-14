@@ -379,6 +379,12 @@
       "packaging": "jar",
       "ownership": "external",
       "note": "Published from the standalone connectors repository"
+    },
+    {
+      "artifactId": "stripe-connector",
+      "packaging": "jar",
+      "ownership": "external",
+      "note": "Published from the standalone connectors repository"
     }
   ],
   "invariants": {

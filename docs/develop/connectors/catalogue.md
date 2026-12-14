@@ -25,6 +25,7 @@ flowchart TB
 | Embeddings | `embedding-query`, `embedding-query-langchain4j` | [Embedding and vector connectors](/develop/extension/embedding-and-vector-connectors) |
 | Vector storage | `vector-store`, `vector-store-pgvector` | [Embedding and vector connectors](/develop/extension/embedding-and-vector-connectors) |
 | Gmail read Query | `gmail-query` | [Host-authenticated Connectors](/develop/oauth-connections/reference) |
+| Stripe billing, checkout, invoicing, metering and webhooks | `stripe-connector` | [Stripe Connector](/develop/connectors/stripe) |
 
 The complete module source is in the
 [`pipelineframework-connectors`](https://github.com/The-Pipeline-Framework/pipelineframework-connectors) repository.

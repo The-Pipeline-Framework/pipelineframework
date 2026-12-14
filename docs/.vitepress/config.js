@@ -219,7 +219,8 @@ const mainSidebar = [
                     {text: 'Author a Boundary', link: '/develop/connectors/authoring'},
                     {text: 'Catalogue', link: '/develop/connectors/catalogue'},
                     {text: 'Conversation Context', link: '/develop/connectors/conversation-context'},
-                    {text: 'Import OpenAPI Operations', link: '/develop/connectors/openapi-import'}
+                    {text: 'Import OpenAPI Operations', link: '/develop/connectors/openapi-import'},
+                    {text: 'Stripe', link: '/develop/connectors/stripe'}
                 ]
             },
             {

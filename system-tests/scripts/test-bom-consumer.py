@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 ARTIFACTS = ["conversation-context-connector", "decision-query-connector", "decision-query-jev-connector",
-             "representation-provider-file", "host-quickbooks-mcp"]
+             "representation-provider-file", "host-quickbooks-mcp", "stripe-connector"]
 repository = ROOT / ".m2/repository"
 with tempfile.TemporaryDirectory(prefix="tpf-bom-consumer-") as temporary:
     directory = Path(temporary)
