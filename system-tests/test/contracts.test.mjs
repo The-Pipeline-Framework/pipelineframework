@@ -214,6 +214,10 @@ test('configuration covers exactly the eleven extracted repositories', () => {
       'org.pipelineframework:decision-query-jev-connector:jar'
     ]
   );
+  assert.ok(
+    config.components.connectors.allowedCoordinates.includes('org.pipelineframework:stripe-connector:jar'),
+    'connectors allowedCoordinates must include stripe-connector'
+  );
 });
 
 test('candidate identity binds PR number and full source SHA', () => {
@@ -346,11 +350,11 @@ test('connector catalog admits the complete conversation closure without looseni
   });
   connector.provenance.build.repository = connector.repository;
   connector.provenance.publication.repository = connector.repository;
-  assert.equal(validateCandidateManifest(connector, config).mavenArtifacts.length, 34);
+  assert.equal(validateCandidateManifest(connector, config).mavenArtifacts.length, 35);
   const historical = structuredClone(connector);
   historical.mavenArtifacts = historical.mavenArtifacts.filter(a => a.artifactId !== 'conversation-context-connector');
   assert.throws(() => validateCandidateManifest(historical, config), /omits coordinates required.*conversation-context-connector/);
-  assert.equal(validateCandidateManifest(historical, config, {requireAllOwnedCoordinates: false}).mavenArtifacts.length, 33);
+  assert.equal(validateCandidateManifest(historical, config, {requireAllOwnedCoordinates: false}).mavenArtifacts.length, 34);
   const foreign = structuredClone(connector);
   foreign.mavenArtifacts.find(a => a.artifactId === 'conversation-context-connector').artifactId = 'unregistered-connector';
   for (const requireAllOwnedCoordinates of [true, false]) {

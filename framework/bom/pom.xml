@@ -326,6 +326,11 @@
             </dependency>
             <dependency>
                 <groupId>org.pipelineframework</groupId>
+                <artifactId>stripe-connector</artifactId>
+                <version>${pipelineframework.connectors.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.pipelineframework</groupId>
                 <artifactId>vector-store-connector</artifactId>
                 <version>${pipelineframework.connectors.version}</version>
             </dependency>

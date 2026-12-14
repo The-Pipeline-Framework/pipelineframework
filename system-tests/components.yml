@@ -131,6 +131,7 @@
         "org.pipelineframework:representation-provider-fixture:jar",
         "org.pipelineframework:representation-provider-http:jar",
         "org.pipelineframework:representation-provider-opencsv:jar",
+        "org.pipelineframework:stripe-connector:jar",
         "org.pipelineframework:vector-store-connector:jar",
         "org.pipelineframework:vector-store-pgvector-connector:jar"
       ],
