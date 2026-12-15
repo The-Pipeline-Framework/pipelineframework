@@ -57,7 +57,7 @@
     },
     "csvPayments": {
       "repository": "The-Pipeline-Framework/csv-kafka-payments",
-      "sha": "36f5f72082f74aff845436892df2446391a95957"
+      "sha": "7dc6c3202a4dfea3c681297e6ce83cff35515477"
     },
     "ragTurnkey": {
       "repository": "The-Pipeline-Framework/rag-turnkey",
