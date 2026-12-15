@@ -2,11 +2,26 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
-const [repository] = process.argv.slice(2);
+const rawArgs = process.argv.slice(2);
+let repository = null;
+let stagedRepository = null;
+for (let i = 0; i < rawArgs.length; i += 1) {
+  if (rawArgs[i] === '--staged-repository') {
+    stagedRepository = rawArgs[++i] ?? null;
+    if (!stagedRepository) {
+      throw new Error('Missing value for --staged-repository');
+    }
+  } else if (!repository) {
+    repository = rawArgs[i];
+  } else {
+    throw new Error(`Unexpected argument: ${rawArgs[i]}`);
+  }
+}
 if (!repository) {
-  throw new Error('Usage: verify-framework-publication.mjs <maven-local-repository>');
+  throw new Error('Usage: verify-framework-publication.mjs <maven-local-repository> [--staged-repository <dir>]');
 }
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -248,7 +263,20 @@ function verifyBomCoordinates(effectiveProject) {
   }
   if (failures.length > initialFailureCount) return;
 
-  const repositories = effectiveProject.match(/<repositories>([\s\S]*?)<\/repositories>/)?.[0] ?? '';
+  let repositories = effectiveProject.match(/<repositories>([\s\S]*?)<\/repositories>/)?.[0] ?? '';
+  if (stagedRepository) {
+    const stagedUrl = pathToFileURL(path.resolve(stagedRepository)).href;
+    const stagedRepoXml = `
+    <repository>
+      <id>tpf-staged-combined-bundle</id>
+      <url>${escapeXml(stagedUrl)}</url>
+      <releases><enabled>true</enabled></releases>
+      <snapshots><enabled>false</enabled></snapshots>
+    </repository>`;
+    repositories = repositories
+      ? repositories.replace('</repositories>', `${stagedRepoXml}\n  </repositories>`)
+      : `<repositories>${stagedRepoXml}\n  </repositories>`;
+  }
   const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'tpf-bom-availability-'));
   const verificationPom = path.join(temporaryDirectory, 'pom.xml');
   const isolatedRepository = path.join(temporaryDirectory, 'repository');

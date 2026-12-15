@@ -485,7 +485,13 @@ def stage_release(
     # Build and verify coordinator (framework-parent + pipelineframework-bom).
     release.verify_bom_pins(selected, config, ROOT / "pom.xml")
     subprocess.run(
-        ["node", str(ROOT / "scripts/verify-framework-publication.mjs"), str(maven_repo)],
+        [
+            "node",
+            str(ROOT / "scripts/verify-framework-publication.mjs"),
+            str(maven_repo),
+            "--staged-repository",
+            str(maven_repo),
+        ],
         cwd=str(ROOT),
         check=True,
     )
