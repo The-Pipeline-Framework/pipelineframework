@@ -158,20 +158,20 @@ def pending_publications(publication_plan, artifacts, exists=available):
 
 
 def staged_parent_coordinates(selected, config, staged_components):
-    """Return non-BOM parent POM coordinates required in the local seed for staged unpublished components."""
+    """Return non-BOM parent POM and Maven plugin coordinates required in the local seed for staged unpublished components."""
     parents = []
     for name in sorted(staged_components):
         pin = selected["components"][name]
         for coord in config["components"][name]["allowedCoordinates"]:
             group, artifact, packaging = coord.split(":")
-            if packaging != "pom" or artifact == "framework-connectors":
+            if packaging not in ("pom", "maven-plugin") or artifact == "framework-connectors":
                 continue
             parents.append({
                 "component": name,
                 "repository": pin["repository"],
                 "groupId": group,
                 "artifactId": artifact,
-                "packaging": "pom",
+                "packaging": packaging,
                 "version": pin["mavenVersion"],
             })
     return parents

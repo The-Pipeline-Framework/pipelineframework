@@ -394,7 +394,12 @@ class CentralBundleTest(unittest.TestCase):
         artifact_ids = [p["artifactId"] for p in parents]
         self.assertIn("pipelineframework-contracts-parent", artifact_ids)
         self.assertIn("pipelineframework-connectors-parent", artifact_ids)
+        self.assertIn("connector-maven-plugin", artifact_ids)
+        self.assertIn("connector-mcp-maven-plugin", artifact_ids)
+        self.assertIn("connector-openapi-maven-plugin", artifact_ids)
         self.assertNotIn("framework-connectors", artifact_ids)
+        plugin_entry = next(p for p in parents if p["artifactId"] == "connector-maven-plugin")
+        self.assertEqual("maven-plugin", plugin_entry["packaging"])
 
 
 if __name__ == "__main__":
