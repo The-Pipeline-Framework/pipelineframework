@@ -40,7 +40,7 @@ tags:
 
 ## Elevator answer
 
-**Without a boundary, a retry silently turns into a completely different execution — half morning file, half afternoon file, plus a fresh coin flip from the LLM. TPF pins object inputs to an `ETag` and `VersionId` and captures oracle answers as immutable `Query` observations so replay repeats the actual evidence.**
+**Without a boundary, a retry silently turns into a completely different execution — half morning file, half afternoon file, plus a fresh coin flip from the LLM. TPF pins object inputs to an `ETag` and `VersionId` and captures oracle answers as immutable `Query` observations (using a durable capture store across restarts) so recovery repeats the actual evidence.**
 
 <CoffeeMisconceptions />
 
@@ -50,23 +50,9 @@ Pure Java steps do not stop the outside world from editing your inputs mid-fligh
 
 The second surprise is oracle drift. Re-invoking an LLM — or a live foreign-exchange pricing API — during a retry or DLQ replay can produce a different classification, rationale, or rate even when the prompt and `temperature=0` stay identical. Hosted model weights roll forward quietly, GPU batching introduces floating-point non-determinism, and FX quotes move every second. Calling the oracle again on replay turns incident recovery into an unrepeatable experiment.
 
-```mermaid
-sequenceDiagram
-    participant S3 as S3 / Object Store
-    participant Shell as TPF Shell (Ingest & Query)
-    participant Core as Pure Pipeline Step
-    participant LLM as LLM / FX Oracle
-    S3->>Shell: Admit payments.csv (ETag + VersionId)
-    Shell->>Core: Pass immutable PayloadReference
-    Core->>Shell: Request LLM / FX Query
-    Shell->>LLM: Invoke oracle once
-    LLM-->>Shell: Capture typed response as immutable observation
-    Note over Shell,Core: Later retry or replay reuses pinned ETag/VersionId and captured observation
-```
+TPF closes both holes at the shell boundary. When an object arrives through Object Ingest, admission pins it to its provider, container, key, and `ETag` (alongside `VersionId` where bucket versioning is enabled) and passes the flow an immutable, pinned payload reference rather than a mutable path string. When large documents travel out of line through Field Materialization claim-checks, dereferencing that pinned reference verifies checksum integrity — failing loudly if the bytes vanished or changed instead of silently substituting newer content. The partner's overwritten `payments.csv` becomes a distinct new admission with its own lineage, never a covert edit to an in-flight run.
 
-TPF closes both holes at the shell boundary. With `Object Ingest`, admission identity incorporates provider, container, key, and `ETag` (alongside `VersionId` where bucket versioning is enabled), passing the flow an immutable `PayloadReference` rather than a mutable path string. When large documents travel out of line through `Field Materialization` claim-checks, `PayloadMaterializer` dereferences that exact pinned reference and verifies checksum integrity — failing loudly if the bytes vanished or changed instead of silently substituting newer content. The partner's overwritten `payments.csv` becomes a distinct new admission with its own lineage, never a covert edit to an in-flight run.
-
-Probabilistic and market-driven oracles follow the same discipline through the ordinary `kind: query` path, including TPF's LLM Query connector. The shell records the typed answer as an immutable observation linked to the execution, while the model itself holds no direct authority to invoke side effects. On retry or replay, TPF serves the captured observation rather than re-rolling the dice; if the business genuinely wants a fresh inference or a new FX quote, that happens as an explicit new decision rather than an accidental side effect of recovery.
+Probabilistic and market-driven oracles follow the same discipline through the ordinary `Query` path, including TPF's LLM Query connector. The shell invokes the oracle once and records the typed answer as an immutable observation linked to the execution, while the model itself holds no direct authority to invoke side effects. Retries of the same execution reuse that captured observation rather than re-rolling the dice, whereas replay after a restart reuses it only when a durable capture store is configured — with the default in-memory store, post-restart replay calls the oracle again and may return a different answer. If the business genuinely wants a fresh inference or a new FX quote, that happens as an explicit new decision rather than an accidental side effect of recovery.
 
 ## Trade-offs
 

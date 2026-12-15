@@ -40,32 +40,24 @@ tags:
 
 ## Elevator answer
 
-**Because reading a legacy JPA schema behind a Query adapter is diplomacy; putting Hibernate inside an append-only snapshot writer is a Trojan horse. Core persistence only writes flat immutable records — keeping an ORM there meant paying 30 JARs and 66.5 MB of RSS just to fight `@Entity` mutability hooks.**
+**Because reading a legacy JPA schema behind a Query adapter is diplomacy; putting Hibernate inside TPF's core snapshot writer is a Trojan horse. Core persistence writes flat immutable snapshot values — append-only when duplicate-key ignore is used, or updating an existing row when duplicate-key upsert is configured — and keeping an ORM in that path meant paying 30 JARs and 66.5 MB of RSS just to fight entity mutability hooks.**
 
 <CoffeeMisconceptions />
 
 ## The real explanation
 
-There is no U-turn on existing JPA estates. If your application already owns JPA or Hibernate repositories over legacy tables, keep them behind Query connectors (`query-jpa` and `query-hibernate-reactive`) where read-side observations enter the pipeline explicitly. What TPF removed in ADR-0100 was Hibernate inside `persistence-plugin` — the framework’s own core write path for durable pipeline snapshots.
+There is no U-turn on existing JPA estates. If your application already owns JPA or Hibernate repositories over legacy tables, keep them behind Query connectors where read-side observations enter the pipeline explicitly. What TPF removed in ADR-0100 was Hibernate inside the framework's own core persistence write path.
 
-In that write path, an ORM behaved like a Trojan horse for mutability. Canonical TPF domain values are immutable Java `record`s with deterministic primary keys computed at construction or mapping time. Yet even after TPF restricted Hibernate to `StatelessSession` and forbade `@OneToMany`, lazy loading, cascades, and managed persistence contexts, keeping JPA in core persistence still forced applications to maintain parallel mutable `@Entity` classes with no-arg constructors, setters, `BaseEntity` inheritance, and `@PrePersist` hooks mutating `id` right before flush. Teams were paying full ORM ceremony, bytecode enhancement, and ~30 JARs for a tiny fraction of ORM functionality while actively fighting its design assumptions.
+In that write path, an ORM behaved like a Trojan horse for mutability. Canonical TPF domain values are immutable snapshot records with deterministic keys computed up front. Yet even after restricting Hibernate to stateless sessions and forbidding managed entity graphs, keeping JPA in core persistence still forced applications to maintain parallel mutable entity classes with no-arg constructors, setters, and pre-save hooks mutating identifiers right before flush. Teams were paying full ORM ceremony, bytecode enhancement, and roughly 30 extra JARs while fighting the ORM's own design assumptions.
 
-```mermaid
-flowchart LR
-    LEGACY[("Existing Relational\nEstate")] --> QRY["Query Connector\n(query-jpa / query-hibernate-reactive)"]
-    QRY -->|"typed read facts"| CORE["Immutable Pipeline\nCanonical Java Records"]
-    CORE --> ADP["Compile-Time\nSnapshotSqlAdapter"]
-    ADP -->|"Vert.x Pool or JDBC\nnative batch & ON CONFLICT"| SNAP[("Snapshot Table\n(zero ORM, zero @Entity)")]
-```
+ADR-0100 replaced that mismatch with compile-time SQL snapshot adapters and generated schema scripts, backed directly by either a reactive SQL connection pool or plain JDBC for virtual threads and portable JVM hosts. With the ORM gone, applications persist immutable snapshot values directly with compile-time validation and dialect-native duplicate handling, while keeping row-write semantics governed explicitly by the configured duplicate-key policy rather than session dirty checking. See the canonical persistence documentation for the exact adapter contracts, dialects, and configuration keys.
 
-ADR-0100 replaced that mismatch with compile-time-generated `SnapshotSqlAdapter<T>` beans and deterministic SQL DDL (`META-INF/pipeline/sql/*.sql`). At runtime, `ReactiveSqlPersistenceProvider` executes direct batches over Vert.x Mutiny `Pool`, and `JdbcSqlPersistenceProvider` executes the same contract over a plain `DataSource` and JDBC for Virtual Threads, Spring foreign hosts, and portable JVM runtimes — with zero reflection, zero `@Entity` classes, and native PostgreSQL `INSERT ... ON CONFLICT (<pk>) DO NOTHING` that Hibernate’s `StatelessSession.insertMultiple` could not emit.
-
-The measured payoff on a 100,000-row live PostgreSQL 17 benchmark was not subtle: **1.93× faster fresh inserts** (`6.48 s` vs `12.47 s`), **28.33× faster 100%-duplicate `ignore` redrives** (`3.86 s` vs `109.21 s`, eliminating 100,000 rolled-back transactions), **−21.2 MB** packaged distribution size (30 fewer JARs), **−66.5 MB** JVM startup RSS, and **−490 ms** faster cold start. Deleting the ORM made the architecture simpler, the footprint smaller, and the dataflow honest all at once.
+The measured payoff on a 100,000-row live PostgreSQL 17 benchmark was not subtle: 1.93× faster fresh inserts (6.48 s vs 12.47 s), 28.33× faster 100%-duplicate ignore redrives (3.86 s vs 109.21 s, eliminating 100,000 rolled-back transactions), −21.2 MB packaged distribution size (30 fewer JARs), −66.5 MB JVM startup RSS, and −490 ms faster cold start. Deleting the ORM made the architecture simpler, the footprint smaller, and the dataflow honest all at once.
 
 ## Trade-offs
 
-Removing Hibernate from core persistence gives up runtime `hbm2ddl.auto` convenience and managed relational entity graphs inside `persistence-plugin`, moving schema changes explicitly to generated DDL with Flyway or Liquibase and custom type mappings to `ColumnCodec<T, S>`. In exchange, teams persist canonical immutable `record`s directly with compile-time contract validation, native conflict SQL, leaner JVM and native footprints, and portable JDBC execution.
+Removing Hibernate from core persistence gives up runtime automatic schema mutation and managed relational graphs inside core snapshot writes, moving schema evolution to explicit migration tooling and custom value mappings to explicit codecs. In exchange, teams persist immutable snapshot values directly with compile-time validation, leaner JVM and native footprints, and portable database drivers.
 
 ## When TPF is not a good fit
 
-If your write path genuinely relies on deep mutable ORM aggregate graphs, cascading multi-table joins, and session-level dirty checking, do not force that model into `persistence-plugin`. Keep it behind an explicit Command boundary or a custom `PersistenceProvider` where the application owns the ORM transaction deliberately.
+If your write path genuinely relies on deep mutable ORM aggregate graphs, cascading multi-table joins, and session-level dirty checking, do not force that model into core snapshot persistence. Keep it behind an explicit Command boundary or a custom persistence provider where the application owns the ORM transaction deliberately.

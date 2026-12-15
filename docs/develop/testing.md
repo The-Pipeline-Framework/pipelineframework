@@ -121,5 +121,6 @@ Application tests (this guide) focus on your pipeline behavior. If you are contr
 - Use the framework's testing utilities
 - Validate mapper correctness
 - Test error scenarios
+- Verify transport parity with `pipeline.transport=LOCAL` in integration tests so in-process execution surfaces mutable aliasing before running over `REST` or `GRPC` (see [All Settings](/develop/configuration/all-settings))
 - Implement integration tests with Testcontainers
 - Use Quarkus Dev Mode for Quarkus-targeted application development

@@ -40,32 +40,25 @@ tags:
 
 ## Elevator answer
 
-**They do not ask Entra ID to remember Tuesday. WorkOS and Entra ID answer who Alice is *now*, not why your pipeline trusted her three hours ago — so TPF captures directory lookups as immutable `Query` snapshots and admits webhooks as ordered events at the shell.**
+**They do not ask Entra ID to remember Tuesday. WorkOS and Entra ID answer who Alice is *now*, not why your pipeline trusted her three hours ago — so TPF captures directory lookups at a Query boundary as immutable snapshots while keeping vendor quirks and webhook ordering discipline explicitly in the shell.**
 
 <CoffeeMisconceptions />
 
 ## The real explanation
 
-SaaS identity providers answer one question very well: *what does this user look like right now?* They do not offer a historical query API for *who was in the finance-approvers group at 09:14 when this invoice entered the pipeline?* Users change teams, get renamed across tenants, lose roles, or disappear completely. If a business step injects a WorkOS or Microsoft Graph client directly, a retry ten minutes later — or an `Await` resumption after lunch — quietly evaluates a different person, or crashes on a `404` for an account that legitimately existed when the flow began.
+SaaS identity providers answer one question very well: what does this user look like right now? They do not offer a historical query API for who held an approver role at 09:14 when an invoice entered the pipeline. Users change teams, get renamed across tenants, lose roles, or disappear completely. If a business step calls a WorkOS or Microsoft Graph client directly, a retry ten minutes later — or an Await resumption after lunch — quietly evaluates a different person, or fails when an account that legitimately existed earlier is gone.
 
-Inbound directory events carry the opposite trap. SCIM provisioning requests and directory webhooks do not arrive in neat causal order: a `v2` role removal can overtake a `v1` group assignment across retries, or an account deletion can outrun an earlier profile edit. Applying each webhook as an in-place overwrite against a shared mutable record turns ordinary network jitter into silent privilege drift.
+Inbound directory events carry the opposite trap. SCIM provisioning requests and directory webhooks from independent WorkOS or Entra ID deliveries do not arrive in neat causal order: a newer role removal can overtake an earlier group assignment across retries, or an account deletion can outrun a profile edit. Applying each webhook as a blind in-place overwrite against shared state turns ordinary network jitter into silent privilege drift.
 
-```mermaid
-flowchart LR
-    DIR["WorkOS / Entra ID (Mutable Live Graph)"] -->|"Query at T0"| Q["Directory Query Connector"]
-    Q -->|"Immutable snapshot + lineage"| CORE["Pure Business Step"]
-    DIR -->|"SCIM / Webhooks (v2 before v1)"| ING["Webhook Admission Shell"]
-    ING -->|"Ordered immutable events + mapping"| CORE
-    CORE -->|"Explicit decision"| CMD["Command Boundary (Live Check if Needed)"]
-```
+TPF treats outbound reads and inbound events as separate shell responsibilities rather than domain assumptions. Outbound lookups cross a declared Query connector whose result is captured as an immutable, timestamped principal snapshot bound to the execution lineage. Retries within the same execution reuse that exact captured observation instead of asking Entra ID to reconstruct history it never stored; when audit or replay must survive a process restart, teams must back Query capture with a durable capture store, because the default in-memory store does not survive restarts and replay would call the directory again and potentially observe newer state.
 
-TPF treats both directions as shell responsibilities rather than domain assumptions. Outbound lookups cross a declared `Query` connector whose result is captured as an immutable, timestamped observation bound to the execution lineage. On audit or replay, the flow reads the exact `DirectoryPrincipalSnapshot` it acted on instead of asking Entra ID to reconstruct history it never stored. Inbound WorkOS and Entra ID webhooks enter through an admission connector as ordered, deduplicated immutable events — keyed by provider event identity and version or sequence — so stale `v1` deliveries cannot clobber `v2` state.
+For independent inbound WorkOS and Entra ID webhooks, TPF does not automatically guarantee causal ordering or reject older events at admission. Applications must treat each delivery as an immutable observed event and enforce event ordering, deduplication, and stale-event rejection themselves using provider event identity, versions, or timestamps.
 
-Vendor dialect stays quarantined in that same shell. Entra ID `memberOf` pagination, WorkOS organisation memberships, tenant claim quirks, and soft-delete flags are mapped into stable application-owned value types before any business step sees them. Crucially, capturing a `T0` snapshot buys reproducibility and auditability, not blind trust forever: when a pipeline resumes an `Await` hours later to perform a sensitive `Command`, it can explicitly run a fresh live authority `Query` without pretending the original `T0` fact never happened.
+Vendor dialect stays quarantined in that same shell: directory pagination, organisation memberships, tenant claim quirks, and soft-delete flags are mapped into stable application-owned value types before any business step sees them. Crucially, capturing a T0 snapshot buys reproducibility and auditability, not blind trust forever: when a pipeline resumes an Await hours later to perform a sensitive Command, it can explicitly run a fresh live authority Query without rewriting the original T0 fact.
 
 ## Trade-offs
 
-TPF gains auditable replay and protection against silent directory drift during retries and out-of-order webhook bursts. It gives up treating the live identity API as a shortcut inside domain code, so teams must model explicit snapshot types and decide where a captured `T0` observation suffices versus where a fresh live check is required.
+Teams gain auditable replay and protection against silent directory drift during retries, provided they configure a durable capture store where restart-safe replay matters. They give up treating the live identity API as a shortcut inside domain code, so applications must model explicit snapshot types, enforce ordering on independent webhook deliveries, and decide where a captured T0 observation suffices versus where a fresh live check is required.
 
 ## When TPF is not a good fit
 
