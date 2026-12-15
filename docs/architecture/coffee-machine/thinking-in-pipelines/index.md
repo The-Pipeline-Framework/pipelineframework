@@ -8,6 +8,7 @@ These conversations cover application services, aggregates, cross-aggregate poli
 
 - [Is a pipeline just an application service in a trench coat?](/architecture/coffee-machine/thinking-in-pipelines/application-service-in-a-trench-coat)
 - [Will this turn my rich domain into a polite data transfer object?](/architecture/coffee-machine/thinking-in-pipelines/rich-domain-not-a-hostage)
+- [If a real business changes constantly, why avoid SQL UPDATE?](/architecture/coffee-machine/thinking-in-pipelines/external-identity-vs-internal-facts)
 - [Where do rules go when two aggregates start arguing?](/architecture/coffee-machine/thinking-in-pipelines/cross-aggregate-rules)
 - [Are domain events first-class, or just pipeline exhaust?](/architecture/coffee-machine/thinking-in-pipelines/domain-events-not-confetti)
 - [How do bounded contexts talk without exchanging framework gossip?](/architecture/coffee-machine/thinking-in-pipelines/bounded-contexts-without-framework-gossip)
