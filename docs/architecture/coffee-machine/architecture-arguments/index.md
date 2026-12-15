@@ -11,4 +11,6 @@ These pages do not declare a winner in advance. They make the decision visible: 
 - [Who owns a connector everybody depends on?](/architecture/coffee-machine/architecture-arguments/connector-governance)
 - [Can teams differ without operational anarchy?](/architecture/coffee-machine/architecture-arguments/autonomy-without-anarchy)
 - [Can security review the flow without reading every service?](/architecture/coffee-machine/architecture-arguments/security-and-compliance)
+- [Is there a case when mutating state is actually mandatory?](/architecture/coffee-machine/architecture-arguments/when-refusing-to-mutate-is-the-bug)
+- [How do immutable pipelines handle GDPR erasure and instant access revocation?](/architecture/coffee-machine/architecture-arguments/gdpr-erasure-and-revoked-authority)
 - [What is the escape hatch when the model is wrong?](/architecture/coffee-machine/architecture-arguments/escape-hatch)
