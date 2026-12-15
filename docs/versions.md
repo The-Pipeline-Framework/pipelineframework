@@ -4,12 +4,12 @@ Use the current documentation for the latest release or the previous release not
 
 ## Current Release
 
-- [v26.12.4](/) - Current released documentation
-- [v26.12.4 release notes](https://github.com/The-Pipeline-Framework/pipelineframework/releases/tag/v26.12.4)
+- [v26.12.5](/) - Current released documentation
+- [v26.12.5 release notes](https://github.com/The-Pipeline-Framework/pipelineframework/releases/tag/v26.12.5)
 
 ## Previous Release
 
-- [v26.12.2 release notes](https://github.com/The-Pipeline-Framework/pipelineframework/releases/tag/v26.12.2)
+- [v26.12.4 release notes](https://github.com/The-Pipeline-Framework/pipelineframework/releases/tag/v26.12.4)
 
 ## About Versioning
 
