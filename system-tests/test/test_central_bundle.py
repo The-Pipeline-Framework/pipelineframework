@@ -173,6 +173,19 @@ class CentralBundleTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "GPG signature verification failed"):
                 bundle.collect_artifact_entries([pom_art], repo, require_signatures=True, verify_signature=fake_verify_sig)
 
+            # Resources-only JAR without src/main/java does not require -javadoc.jar.
+            res_only = {
+                "groupId": "org.pipelineframework",
+                "artifactId": "pipelineframework-aws-durable-coordination-deployment",
+                "version": "26.12.5",
+                "packaging": "jar",
+                "hasJavaSources": False,
+            }
+            populate_staged_artifact(repo, res_only, sign=True)
+            res_entries = bundle.collect_artifact_entries([res_only], repo, require_signatures=True, verify_signature=fake_verify_sig)
+            self.assertEqual(12, len(res_entries))
+            self.assertFalse(any(p.endswith("-javadoc.jar") for p in res_entries))
+
             # Missing artifact file is rejected.
             (extra_dir / "pipelineframework-compiler-26.12.5-javadoc.jar").unlink()
             with self.assertRaisesRegex(ValueError, "missing or empty staged release file"):

@@ -167,11 +167,14 @@ def parse_reactor_coordinates(repo_root, pom_relpath="pom.xml"):
         if info["deploySkip"] or info["artifactId"] in excluded:
             skipped.add(info["artifactId"])
         else:
+            src_java_dir = node["path"].parent / "src/main/java"
+            has_java_sources = src_java_dir.is_dir() and any(src_java_dir.rglob("*.java"))
             publishable.append({
                 "groupId": info["groupId"],
                 "artifactId": info["artifactId"],
                 "version": info["version"],
                 "packaging": info["packaging"],
+                "hasJavaSources": has_java_sources,
             })
 
     return {
@@ -236,12 +239,14 @@ def expected_base_files(artifact):
     if packaging == "pom":
         return [f"{stem}.pom"]
     ext = "jar" if packaging == "maven-plugin" else packaging
-    return [
+    files = [
         f"{stem}.pom",
         f"{stem}.{ext}",
         f"{stem}-sources.jar",
-        f"{stem}-javadoc.jar",
     ]
+    if artifact.get("hasJavaSources", True):
+        files.append(f"{stem}-javadoc.jar")
+    return files
 
 
 def verify_gpg_signature(sig_path, file_path):
@@ -262,7 +267,12 @@ def collect_artifact_entries(artifacts, repository, require_signatures=True, ver
         rel_dir = Path(*artifact["groupId"].split("."), artifact["artifactId"], artifact["version"])
         src_dir = repo / rel_dir
         require(src_dir.is_dir(), f"staged artifact directory missing: {src_dir}")
-        for name in expected_base_files(artifact):
+        base_files = list(expected_base_files(artifact))
+        if artifact["packaging"] != "pom" and not artifact.get("hasJavaSources", True):
+            optional_javadoc = f"{artifact['artifactId']}-{artifact['version']}-javadoc.jar"
+            if (src_dir / optional_javadoc).is_file():
+                base_files.append(optional_javadoc)
+        for name in base_files:
             src_file = src_dir / name
             require(src_file.is_file() and src_file.stat().st_size > 0, f"missing or empty staged release file: {src_file}")
             content = src_file.read_bytes()
