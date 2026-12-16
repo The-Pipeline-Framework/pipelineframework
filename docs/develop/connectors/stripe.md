@@ -108,7 +108,7 @@ promoting absence or partial evidence to success.
 
 - **Inline `price_data` (Checkout only):** `StripeLineItem` accepts either a catalog `priceId` (`new StripeLineItem("price_...", 1)`) or an inline `StripePriceData` (`StripeLineItem.ofPriceData(new StripePriceData("eur", 4900L, "Starter Plan", "month", "exclusive", "txcd_10103001"), 1)`) for applications that own versioned pricebooks outside Stripe's product catalog. `create.subscription@1` enforces catalog `priceId` items (matching Stripe's `/v1/subscriptions` API).
 - **Stripe Tax & B2B VAT collection:** `StripeCreateCheckoutSessionRequest` supports `automaticTax` (`automatic_tax[enabled]=true`), `taxIdCollection` (`tax_id_collection[enabled]=true`), `customerUpdateAddress` (`"auto"` / `"never"`), and `customerUpdateName` (`"auto"` / `"never"`, requiring `customerId`). `StripeCreateSubscriptionRequest` and `StripeCreateInvoiceRequest` also support `automaticTax`.
-- **Net-of-tax margin accounting:** `StripeCheckoutSession` (`amountSubtotalMinor`, `amountTaxMinor`), `StripeInvoice` (`subtotalMinor`, `taxMinor`), and `StripeWebhookEvent` (`subtotalMinor`, `taxMinor`) expose pre-tax subtotal and collected tax amounts in exact `int64` minor units—supporting both top-level `tax` and Stripe Basil (`2025-03-31`+) `subtotal_excluding_tax` + `total_taxes[]`—so downstream ledgers compute revenue and gross margin excluding pass-through tax.
+- **Net-of-tax amounts:** `StripeCheckoutSession` (`amountSubtotalMinor`, `amountTaxMinor`), `StripeInvoice` (`subtotalMinor`, `taxMinor`), and `StripeWebhookEvent` (`subtotalMinor`, `taxMinor`) expose pre-tax subtotals and collected tax amounts in exact `int64` minor units—supporting both top-level `tax` / `total_tax_amounts[]` and Stripe Basil (`2025-03-31`+) `subtotal_excluding_tax` + `total_taxes[]`. Note that Stripe's invoice `subtotal` / `subtotal_excluding_tax` reflects the pre-tax amount *before invoice-level discounts*; revenue and gross-margin ledgers should account for invoice-level discounts (for example using paid/total amounts minus tax) rather than relying on `subtotalMinor` alone.
 
 ### Queries
 
@@ -167,7 +167,9 @@ zero-downtime secret rotation and a configurable replay tolerance window (defaul
 ignoring unknown Stripe JSON fields—for the seven core billing lifecycle events (`checkout.session.completed`,
 `invoice.paid`, `invoice.payment_failed`, `customer.subscription.created`, `customer.subscription.updated`,
 `customer.subscription.deleted`, `charge.refunded`), classifying other event types as `UNHANDLED`. It also
-captures `clientReferenceId`, `attemptCount`, `subtotalMinor`, and `taxMinor`.
+captures `clientReferenceId` and `attemptCount`. It populates `subtotalMinor` and `taxMinor` only for
+`checkout.session.completed`, `invoice.paid`, and `invoice.payment_failed`; for other events both fields are
+`0`, which must not be interpreted as zero tax.
 
 `StripeWebhookAwaitBridge` pairs verification and decoding with deterministic Await completion projection:
 
@@ -180,6 +182,18 @@ captures `clientReferenceId`, `attemptCount`, `subtotalMinor`, and `taxMinor`.
 Standard CI builds use deterministic local HTTP stubs with zero external network calls. To run the opt-in
 live wire qualification against your own Stripe Sandbox (`sk_test_...` only; fails closed on `sk_live_...`),
 supply your Sandbox key via a local shell environment variable in `pipelineframework-connectors`:
+
+```sh
+STRIPE_SANDBOX_SECRET_KEY=sk_test_... \
+./mvnw -pl framework/connectors/stripe test \
+  -Dtest=StripeLiveSandboxQualificationTest \
+  -Dmaven.repo.local="$PWD/.m2/repository"
+```
+
+Two additional environment variables are optional and require corresponding Sandbox configuration:
+
+- `STRIPE_SANDBOX_TAX_ENABLED=true` — exercises `automatic_tax[enabled]=true` on Checkout and Invoices; requires a Stripe Tax origin address configured in the Sandbox first.
+- `STRIPE_SANDBOX_METER_EVENT_NAME=<event_name>` — exercises `record.meter.event@1`; requires an active Billing Meter with the same `event_name` configured in the Sandbox first.
 
 ```sh
 STRIPE_SANDBOX_SECRET_KEY=sk_test_... \
