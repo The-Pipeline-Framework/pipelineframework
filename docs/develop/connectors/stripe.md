@@ -90,12 +90,12 @@ limit).
 | Operation (`@1`) | Input → Output (`tpf.stripe.*`) | Idempotent | Read-only reconciliation |
 | :--- | :--- | :---: | :--- |
 | `create.customer` | `StripeCreateCustomerRequest` → `StripeCustomer` | Yes | Yes (`/v1/customers/search` metadata triple match) |
-| `create.checkout.session` | `StripeCreateCheckoutSessionRequest` → `StripeCheckoutSession` | Yes | Yes (`/v1/checkout/sessions` metadata triple match; optional callback `stripe.checkout.completed`; `currency` required in `setup` mode) |
+| `create.checkout.session` | `StripeCreateCheckoutSessionRequest` → `StripeCheckoutSession` | Yes | Yes (`/v1/checkout/sessions` metadata triple match; supports catalog `priceId` or inline `StripePriceData`, optional Stripe Tax & tax ID collection, optional callback `stripe.checkout.completed`; `currency` required in `setup` mode) |
 | `create.billing.portal.session` | `StripeCreateBillingPortalSessionRequest` → `StripeBillingPortalSession` | Yes | No (`reconciliationSupported = false`; ephemeral short-lived session URL) |
-| `create.subscription` | `StripeCreateSubscriptionRequest` → `StripeSubscription` | Yes | Yes (`/v1/subscriptions` metadata triple match) |
+| `create.subscription` | `StripeCreateSubscriptionRequest` → `StripeSubscription` | Yes | Yes (`/v1/subscriptions` metadata triple match; catalog `priceId` items; optional `automaticTax`) |
 | `cancel.subscription` | `StripeCancelSubscriptionRequest` → `StripeSubscription` | Effect-idempotent (`providerIdempotencySupported = false`: Stripe v1 ignores `Idempotency-Key` on `DELETE`) | Yes (`GET /v1/subscriptions/{id}` verifying `canceled` or metadata-correlated `cancel_at_period_end`) |
 | `record.meter.event` | `StripeRecordMeterEventRequest` → `StripeMeterEventReceipt` | Yes (`identifier` = `providerIdempotencyKey`) | No (`reconciliationSupported = false`; write-only asynchronous meter ingest) |
-| `create.invoice` | `StripeCreateInvoiceRequest` → `StripeInvoice` | Yes | Yes (`/v1/invoices` metadata triple match; optional callback `stripe.invoice.settled`) |
+| `create.invoice` | `StripeCreateInvoiceRequest` → `StripeInvoice` | Yes | Yes (`/v1/invoices` metadata triple match; optional `automaticTax`; optional callback `stripe.invoice.settled`) |
 | `finalize.invoice` | `StripeFinalizeInvoiceRequest` → `StripeInvoice` | Yes | Yes (`GET /v1/invoices/{id}` non-draft state verification; optional callback `stripe.invoice.settled`) |
 | `create.refund` | `StripeCreateRefundRequest` → `StripeRefund` | Yes | Yes (`/v1/refunds` metadata triple match) |
 
@@ -103,6 +103,12 @@ Reconciliation is strictly read-only, single-connection, and conservative: missi
 ambiguous matches, incomplete paginated pages (`has_more=true`), metadata digest mismatches, or a
 changed recovery target (`target-mismatch`) return `CommandReconciliationResult.Unresolved` rather than
 promoting absence or partial evidence to success.
+
+### Inline Checkout `price_data` and Stripe Tax
+
+- **Inline `price_data` (Checkout only):** `StripeLineItem` accepts either a catalog `priceId` (`new StripeLineItem("price_...", 1)`) or an inline `StripePriceData` (`StripeLineItem.ofPriceData(new StripePriceData("eur", 4900L, "Starter Plan", "month", "exclusive", "txcd_10103001"), 1)`) for applications that own versioned pricebooks outside Stripe's product catalog. `create.subscription@1` enforces catalog `priceId` items (matching Stripe's `/v1/subscriptions` API).
+- **Stripe Tax & B2B VAT collection:** `StripeCreateCheckoutSessionRequest` supports `automaticTax` (`automatic_tax[enabled]=true`), `taxIdCollection` (`tax_id_collection[enabled]=true`), `customerUpdateAddress` (`"auto"` / `"never"`), and `customerUpdateName` (`"auto"` / `"never"`, requiring `customerId`). `StripeCreateSubscriptionRequest` and `StripeCreateInvoiceRequest` also support `automaticTax`.
+- **Net-of-tax margin accounting:** `StripeCheckoutSession` (`amountSubtotalMinor`, `amountTaxMinor`), `StripeInvoice` (`subtotalMinor`, `taxMinor`), and `StripeWebhookEvent` (`subtotalMinor`, `taxMinor`) expose pre-tax subtotal and collected tax amounts in exact `int64` minor units—supporting both top-level `tax` and Stripe Basil (`2025-03-31`+) `subtotal_excluding_tax` + `total_taxes[]`—so downstream ledgers compute revenue and gross margin excluding pass-through tax.
 
 ### Queries
 
@@ -158,12 +164,28 @@ constant-time HMAC-SHA256 (`MessageDigest.isEqual`), supporting multiple `v1=` s
 zero-downtime secret rotation and a configurable replay tolerance window (default `300s`).
 
 `StripeWebhookDecoder` normalises verified events into the canonical `StripeWebhookEvent` record—safely
-ignoring unknown Stripe JSON fields—for the six core billing lifecycle events (`checkout.session.completed`,
-`invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated`, `customer.subscription.deleted`,
-`charge.refunded`), classifying other event types as `UNHANDLED`.
+ignoring unknown Stripe JSON fields—for the seven core billing lifecycle events (`checkout.session.completed`,
+`invoice.paid`, `invoice.payment_failed`, `customer.subscription.created`, `customer.subscription.updated`,
+`customer.subscription.deleted`, `charge.refunded`), classifying other event types as `UNHANDLED`. It also
+captures `clientReferenceId`, `attemptCount`, `subtotalMinor`, and `taxMinor`.
 
 `StripeWebhookAwaitBridge` pairs verification and decoding with deterministic Await completion projection:
 
 - Produces `completionIdempotencyKey = "stripe-evt-" + event.eventId()`.
 - Extracts non-secret correlation metadata (`tpf_execution_id`, `tpf_interaction_id`, `tpf_correlation_id`).
 - Forbids `tpf_resume_token` in Stripe metadata so bearer resume tokens remain strictly host-side.
+
+## Live Stripe Sandbox qualification
+
+Standard CI builds use deterministic local HTTP stubs with zero external network calls. To run the opt-in
+live wire qualification against your own Stripe Sandbox (`sk_test_...` only; fails closed on `sk_live_...`),
+supply your Sandbox key via a local shell environment variable in `pipelineframework-connectors`:
+
+```sh
+STRIPE_SANDBOX_SECRET_KEY=sk_test_... \
+STRIPE_SANDBOX_TAX_ENABLED=true \
+STRIPE_SANDBOX_METER_EVENT_NAME=tpf_finished_items \
+./mvnw -pl framework/connectors/stripe test \
+  -Dtest=StripeLiveSandboxQualificationTest \
+  -Dmaven.repo.local="$PWD/.m2/repository"
+```
