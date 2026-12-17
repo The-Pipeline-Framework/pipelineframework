@@ -39,6 +39,12 @@
       "note": "Published from the standalone connectors repository"
     },
     {
+      "artifactId": "representation-provider-asyncapi",
+      "packaging": "jar",
+      "ownership": "external",
+      "note": "Published from the standalone connectors repository"
+    },
+    {
       "artifactId": "representation-provider-http",
       "packaging": "jar",
       "ownership": "external",
@@ -112,6 +118,12 @@
     },
     {
       "artifactId": "connector-mcp-maven-plugin",
+      "packaging": "maven-plugin",
+      "ownership": "external",
+      "note": "Published from the standalone connectors repository"
+    },
+    {
+      "artifactId": "connector-asyncapi-maven-plugin",
       "packaging": "maven-plugin",
       "ownership": "external",
       "note": "Published from the standalone connectors repository"
@@ -382,6 +394,30 @@
     },
     {
       "artifactId": "stripe-connector",
+      "packaging": "jar",
+      "ownership": "external",
+      "note": "Published from the standalone connectors repository"
+    },
+    {
+      "artifactId": "asyncapi-contract",
+      "packaging": "jar",
+      "ownership": "external",
+      "note": "Published from the standalone connectors repository"
+    },
+    {
+      "artifactId": "asyncapi-connector",
+      "packaging": "jar",
+      "ownership": "external",
+      "note": "Published from the standalone connectors repository"
+    },
+    {
+      "artifactId": "asyncapi-transport-http",
+      "packaging": "jar",
+      "ownership": "external",
+      "note": "Published from the standalone connectors repository"
+    },
+    {
+      "artifactId": "asyncapi-transport-aws",
       "packaging": "jar",
       "ownership": "external",
       "note": "Published from the standalone connectors repository"

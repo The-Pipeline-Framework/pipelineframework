@@ -18,6 +18,7 @@ flowchart TB
 | Hibernate/JPA Query | `query-jpa`, `query-hibernate-reactive`, `query-hibernate-common` | [JPA Query Connector](/architecture/jpa-query-connector/) |
 | `http.client`: pinned HTTP Query, Command, and Command completion callbacks | `http-contract`, `http-connector`, `representation-provider-http` | [Pinned HTTP Connector capabilities](/develop/extension/pinned-http-connector) |
 | OpenAPI capability import | `connector-openapi-maven-plugin`, `openapi-representation-mapper`; executes through the pinned HTTP modules | [Import OpenAPI operations](/develop/connectors/openapi-import) |
+| `asyncapi.client`: pinned AsyncAPI 3.0 messaging Commands and opt-in transports | `asyncapi-contract`, `asyncapi-connector`, `asyncapi-transport-http`, `asyncapi-transport-aws`, `representation-provider-asyncapi`, `connector-asyncapi-maven-plugin` | [Import AsyncAPI 3.0 operations](/develop/connectors/asyncapi-import) |
 | GraphQL Query and Command | `graphql-connector`, `graphql-smallrye-connector` | [GraphQL Connector](/develop/extension/graphql-connector) |
 | MCP Query and Command | `mcp`; internal pin model in `mcp-contract` | [Import MCP tools](/develop/extension/mcp-connector-import) |
 | One-turn LLM Query | `llm-query`, `llm-query-langchain4j` | [LLM Query](/develop/extension/llm-query) |
