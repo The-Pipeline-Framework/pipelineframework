@@ -73,12 +73,22 @@ bindings.
      (timeouts, dropped connections, unclassified 5xx, malformed broker receipts) return
      `CommandOutcome.Ambiguous` so `CommandEffectStore` retains authority.
 
-4. **Correlated `reply` attaches to native `await:`:**
+4. **Correlated `reply` attaches to native `await:` and shares runtime callback ingress:**
    - An AsyncAPI 3.0 `send` operation with a `reply` object maps onto `await.callback` on the
      initiating Command ([ADR-0036](./0036-await-is-orthogonal-deferred-completion.md),
      [ADR-0037](./0037-command-deferred-completion-joins-effect-and-callback.md)), never a separate
      step kind. Independent `action: receive` operations are modelled as pipeline entry triggers
      rather than mid-pipeline Commands or Queries.
+   - `ConnectorCallbackContext` carries `correlationId`, `resumeToken`, optional `callbackUri`, and
+     optional `replyAddress` (with all sensitive values redacted in `toString()`). `endpointResolver`
+     is optional on `await.callback` in YAML v3 and `.tpl` when a broker uses a static reply channel.
+   - The `/pipeline/callbacks/{token}` HTTP callback endpoint (`ProviderCallbackResource`) is owned
+     by `pipelineframework-runtime` and dispatches by `(providerId, providerMajorVersion)` to CDI
+     `ProviderCallbackIngressHandler` beans (`http.client` v1 and `asyncapi.client` v1), sharing
+     `ProviderCallbackAdmissionSupport` with broker reply adapters such as `AwsSqsAsyncApiReplyAdapter`.
+   - `ProviderCallbackAuthenticationRequest` accepts `POST`, `MESSAGE`, and `EVENT` methods and
+     `HEADER`, `QUERY`, `COOKIE`, `MESSAGE_HEADER`, and `BROKER_ATTRIBUTE` security targets while
+     preserving strict header and body bounds.
 
 ## Consequences
 
