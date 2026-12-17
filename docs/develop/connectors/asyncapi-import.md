@@ -257,11 +257,15 @@ input:
 
 At runtime, all inbound transports share `InboundEventAdmissionService`:
 
-- **HTTP / CloudEvents push** (including EventBridge API Destinations) delivers to
-  `POST /pipeline/events/{binding}/{eventId}` via `InboundEventResource`.
+- **HTTP / CloudEvents push** (including EventBridge API Destinations) delivers `application/json`
+  or `application/*+json` payloads to `POST /pipeline/events/{binding}/{eventId}` via
+  `InboundEventResource`.
 - **AWS SQS / Lambda Event Source Mapping** delegates via `AwsSqsInboundEventAdapter`, returning
   `ACKNOWLEDGE` on accepted or duplicate events, `REJECT` on authentication/schema/idempotency
   failures, and `RETRY` when admission is temporarily unavailable.
 - **AWS SNS HTTPS push** verifies `SigningCertURL` pinning
   (`https://sns.<region>.amazonaws.com/...pem`) and RSA signatures via `AwsSnsWebhookVerifier`,
-  separating `SubscriptionConfirmation` from `Notification` payloads before admitting notifications.
+  separating `SubscriptionConfirmation` from `Notification` payloads and forwarding verified
+  `Notification` JSON bodies directly into `InboundEventAdmissionService` (note that SNS defaults to
+  `text/plain; charset=UTF-8` unless `headerContentType=application/json` is configured on the
+  subscription, so `/pipeline/events/{binding}/{eventId}` itself stays strictly JSON / `+json`).

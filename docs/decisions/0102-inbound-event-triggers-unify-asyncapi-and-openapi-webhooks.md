@@ -39,7 +39,7 @@ flowchart LR
     C --> H[Generated PipelineInboundEventHandler]
     HTTP[POST /pipeline/events/binding/eventId] --> S[InboundEventAdmissionService]
     SQS[AwsSqsInboundEventAdapter] --> S
-    SNS[AwsSnsWebhookVerifier] --> HTTP
+    SNS[AwsSnsWebhookVerifier] --> S
     S --> Auth[InboundEventAuthenticator]
     S --> Prov[InboundEventIngressProvider]
     S --> Idem[Mandatory Idempotency Key]
@@ -98,8 +98,11 @@ flowchart LR
         duplicates cleanly to `InboundEventDisposition.DUPLICATE` with the same pinned 2xx
         acknowledgement status so webhook senders and brokers stop redelivering safely.
    - `InboundEventResource` exposes `POST /pipeline/events/{binding}/{eventId}` for scale-to-zero
-     HTTP push ingress (webhooks, CloudEvents HTTP, EventBridge API Destinations, and verified SNS
-     HTTPS push).
+     HTTP push ingress accepting `application/json` and `application/*+json` (webhooks, CloudEvents
+     HTTP, EventBridge API Destinations, and SNS subscriptions configured with
+     `headerContentType=application/json`; default SNS `text/plain` envelopes are verified first via
+     `AwsSnsWebhookVerifier` and verified `Notification` payloads are forwarded directly to
+     `InboundEventAdmissionService`).
 
 4. **Importer and AWS ingress adapters (`pipelineframework-connectors`):**
    - Both `connector-asyncapi-maven-plugin` (`action: receive` -> `META-INF/pipeline/asyncapi-inbound-events.json`)
