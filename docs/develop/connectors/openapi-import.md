@@ -386,5 +386,40 @@ jobs application proves callback completion after a real JVM restart using TPF's
 with neither the OpenAPI source nor Swagger Parser in runtime JARs.
 
 See [ADR-0035](/decisions/0035-openapi-imports-release-pinned-capabilities-not-authority) for the
-authority boundary and [Pinned HTTP Connector capabilities](/develop/extension/pinned-http-connector)
-for runtime pin behavior.
+authority boundary,
+[ADR-0102](/decisions/0102-inbound-event-triggers-unify-asyncapi-and-openapi-webhooks) for OpenAPI
+3.1 webhook triggers, and [Pinned HTTP Connector capabilities](/develop/extension/pinned-http-connector)
+for runtime pin behaviour.
+
+## OpenAPI 3.1 webhooks as inbound event triggers
+
+Independent OpenAPI 3.1 `webhooks` (unsolicited partner notifications that are not correlated
+callbacks of an initiating Command) can be imported explicitly under `inboundEvents:` in
+`openapi-import.yaml`:
+
+```yaml
+inboundEvents:
+  - source:
+      name: paymentSettled
+      method: POST
+      operationId: onPaymentSettled
+    event: payment.settled
+    version: 1
+    input: PaymentSettled
+    server: APPLICATION_BOUND
+    request:
+      mediaType: application/json
+      representation: http.event.payment.settled.payload
+    security:
+      require: { webhookSig: [] }
+    idempotencyKey:
+      location: PAYLOAD_POINTER
+      target: /eventId
+    acknowledgement:
+      status: "202"
+```
+
+The importer writes `META-INF/pipeline/http-inbound-events.json` and records the event in a schema
+`9` provider manifest. Bind it in `pipeline.tpl` with `from event psp.payment.settled@1 (auth = ...)`
+(or `input.event` in YAML v3); deliveries arrive at `POST /pipeline/events/{binding}/{eventId}`
+through the same `InboundEventAdmissionService` used by AsyncAPI `action: receive` triggers.

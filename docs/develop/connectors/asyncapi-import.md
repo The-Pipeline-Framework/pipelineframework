@@ -28,8 +28,9 @@ payloads fail closed.
   version `1`.
 - **`action: send` with `reply`** pins a correlated completion callback (`await.callback`) on the
   initiating Command rather than creating another step.
-- **Independent `action: receive`** is surfaced descriptively as `independentInboundEvent` during
-  discovery and rejected from `operations[]`.
+- **Independent `action: receive`** is surfaced as `independentInboundEvent` during discovery and
+  imported explicitly under `inboundEvents:` (never `operations[]`) as a pipeline entry trigger
+  (`input.event` / `from event`).
 
 Physical broker coordinates (EventBridge bus ARNs, SQS queue URLs, SNS topic ARNs, webhook base
 URIs) and credentials remain with the application host via `ConnectionResolver`.
@@ -212,4 +213,55 @@ pipeline of RiskResult: main
 ```
 
 See [ADR-0101](/decisions/0101-asyncapi-imports-release-pinned-messaging-capabilities) for the
-authority boundary and transport SPI design.
+authority boundary and transport SPI design, and
+[ADR-0102](/decisions/0102-inbound-event-triggers-unify-asyncapi-and-openapi-webhooks) for unified
+inbound event triggers.
+
+## Independent `action: receive` inbound event triggers
+
+Import an unsolicited AsyncAPI 3.0 `action: receive` operation under `inboundEvents:` in
+`asyncapi-import.yaml`. The importer emits `META-INF/pipeline/asyncapi-inbound-events.json` and
+publishes the event descriptor under `inboundEvents` in a schema `9` provider manifest:
+
+```yaml
+inboundEvents:
+  - source:
+      operation: onInvoicePaid
+      action: receive
+      channel: invoiceEvents
+      message: invoicePaid
+    event: invoice.paid
+    version: 1
+    input: InvoicePaid
+    server: APPLICATION_BOUND
+    protocol: http
+    security: { require: [webhookHmac] }
+    message:
+      contentType: application/json
+      cloudEventsMode: STRUCTURED
+    idempotencyKey:
+      location: CLOUDEVENTS_ID
+      guarantee: CONSUMER_PROPAGATED
+    acknowledgement:
+      status: "202"
+```
+
+Bind the imported trigger as the pipeline's entry boundary in `.tpl` (or `input.event` in YAML v3):
+
+```tpl
+input:
+  from event billing.invoice.paid@1 (
+    auth = BillingWebhookAuthenticator
+  )
+```
+
+At runtime, all inbound transports share `InboundEventAdmissionService`:
+
+- **HTTP / CloudEvents push** (including EventBridge API Destinations) delivers to
+  `POST /pipeline/events/{binding}/{eventId}` via `InboundEventResource`.
+- **AWS SQS / Lambda Event Source Mapping** delegates via `AwsSqsInboundEventAdapter`, returning
+  `ACKNOWLEDGE` on accepted or duplicate events, `REJECT` on authentication/schema/idempotency
+  failures, and `RETRY` when admission is temporarily unavailable.
+- **AWS SNS HTTPS push** verifies `SigningCertURL` pinning
+  (`https://sns.<region>.amazonaws.com/...pem`) and RSA signatures via `AwsSnsWebhookVerifier`,
+  separating `SubscriptionConfirmation` from `Notification` payloads before admitting notifications.
