@@ -109,6 +109,7 @@ publication and the distinction from immutable test and release inputs.
 | [0098](./0098-structured-parallel-fork-join.md) | Add structured single-engine parallel fork-join (`parallel` / `join`) for independent pure and `Query` observations with isolated per-arm capture replay. |
 | [0099](./0099-demand-driven-intra-execution-persistence-batching.md) | Separate pages, Await units, and persistence write batches; introduce demand-driven intra-execution batching, `ReactiveStreamSideEffectService`, and relaxed parallelism defaults (Hibernate drivers and JPA entity validation superseded by [ADR-0100](./0100-compile-time-sql-snapshot-persistence.md)). |
 | [0100](./0100-compile-time-sql-snapshot-persistence.md) | Replace Hibernate/JPA in `persistence-plugin` with compile-time-generated SQL snapshot persistence (`SnapshotSqlAdapter`, `ReactiveSqlPersistenceProvider`, `JdbcSqlPersistenceProvider`) directly over canonical immutable Java `record`s. |
+| [0101](./0101-asyncapi-imports-release-pinned-messaging-capabilities.md) | Import selected AsyncAPI 3.0 messaging operations as release-pinned `asyncapi.client` Command capabilities over a pluggable transport SPI without importing broker authority. |
 
 | [0088](./0088-build-census-is-compiler-owned.md) | Observe compiled applications through a compiler-owned, minimal build census. |
 

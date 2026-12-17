@@ -236,6 +236,26 @@
 
             <dependency>
                 <groupId>org.pipelineframework</groupId>
+                <artifactId>asyncapi-contract</artifactId>
+                <version>${pipelineframework.connectors.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.pipelineframework</groupId>
+                <artifactId>asyncapi-connector</artifactId>
+                <version>${pipelineframework.connectors.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.pipelineframework</groupId>
+                <artifactId>asyncapi-transport-http</artifactId>
+                <version>${pipelineframework.connectors.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.pipelineframework</groupId>
+                <artifactId>asyncapi-transport-aws</artifactId>
+                <version>${pipelineframework.connectors.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.pipelineframework</groupId>
                 <artifactId>connector-import-tooling</artifactId>
                 <version>${pipelineframework.connectors.version}</version>
             </dependency>
@@ -312,6 +332,11 @@
             <dependency>
                 <groupId>org.pipelineframework</groupId>
                 <artifactId>query-jpa-connector</artifactId>
+                <version>${pipelineframework.connectors.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.pipelineframework</groupId>
+                <artifactId>representation-provider-asyncapi</artifactId>
                 <version>${pipelineframework.connectors.version}</version>
             </dependency>
             <dependency>

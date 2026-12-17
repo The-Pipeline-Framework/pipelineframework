@@ -5,6 +5,7 @@
   "org.pipelineframework:pipelineframework-cli-parent:pom": "Parent/aggregator POM, not an imported application dependency.",
   "org.pipelineframework:connector-maven-plugin:maven-plugin": "Maven build plugin; applications manage plugin versions explicitly.",
   "org.pipelineframework:connector-mcp-maven-plugin:maven-plugin": "Maven build plugin; applications manage plugin versions explicitly.",
+  "org.pipelineframework:connector-asyncapi-maven-plugin:maven-plugin": "Maven build plugin; applications manage plugin versions explicitly.",
   "org.pipelineframework:connector-openapi-maven-plugin:maven-plugin": "Maven build plugin; applications manage plugin versions explicitly.",
   "org.pipelineframework:framework-connectors:pom": "Parent/aggregator POM, not an imported application dependency.",
   "org.pipelineframework:host-gmail:jar": "Internal host integration or test fixture; not published as a supported application dependency.",

@@ -220,6 +220,7 @@ const mainSidebar = [
                     {text: 'Catalogue', link: '/develop/connectors/catalogue'},
                     {text: 'Conversation Context', link: '/develop/connectors/conversation-context'},
                     {text: 'Import OpenAPI Operations', link: '/develop/connectors/openapi-import'},
+                    {text: 'Import AsyncAPI Operations', link: '/develop/connectors/asyncapi-import'},
                     {text: 'Stripe', link: '/develop/connectors/stripe'}
                 ]
             },
