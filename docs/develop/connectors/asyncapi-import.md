@@ -179,5 +179,37 @@ steps:
       minimumMachineConfirmation: PROVIDER_ACKNOWLEDGED
 ```
 
+## Correlated `send/reply` with native `await:`
+
+When an AsyncAPI 3.0 `send` operation declares a `reply` object, TPF binds it to `await.callback`
+on the initiating Command rather than introducing a second pipeline step.
+
+- **Dynamic HTTP / CloudEvents reply callbacks**: supply `endpointResolver` on `await.callback`
+  (or `endpoint = ...` in `.tpl`). The runtime generates a signed resume token, injects the
+  callback URI into `reply.addressLocation` and the correlation token into
+  `reply.correlationIdLocation`, and routes inbound replies arriving at `/pipeline/callbacks/{token}`
+  through the shared runtime `ProviderCallbackResource` to `AsyncApiProviderCallbackIngressHandler`
+  (unwrapping `application/cloudevents+json` envelopes before pinned schema validation and
+  canonical mapping).
+- **Static broker reply queues (for example AWS SQS)**: omit `endpointResolver` when the reply
+  channel is pre-configured on the broker. The runtime still generates the signed resume token and
+  correlation identifier in `ConnectorCallbackContext`, injects the token into the pinned
+  `reply.correlationIdLocation`, and admits inbound SQS messages through
+  `AwsSqsAsyncApiReplyAdapter` + `AsyncApiReplyAdmissionService` (authenticating via
+  `ProviderCallbackAuthenticator` with `method = "MESSAGE"` and `BROKER_ATTRIBUTE` targets and
+  returning `ACKNOWLEDGE`, `REJECT`, or `RETRY`).
+
+```tpl
+pipeline of RiskResult: main
+  command RiskRequest using events.credit.risk.request@1 (id = RiskCommandId)
+    await PublishReceipt (
+      timeout     = 10m,
+      correlation = signedResumeToken,
+      callback    = risk.reply (auth = RiskReplyAuthenticator),
+      completion  = RiskDecision via RiskDecisionProjector
+    )
+    as "Request credit risk check"
+```
+
 See [ADR-0101](/decisions/0101-asyncapi-imports-release-pinned-messaging-capabilities) for the
 authority boundary and transport SPI design.
