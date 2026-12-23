@@ -17,6 +17,10 @@ to reason about and would contradict the control-plane storage direction in ADR-
 
 The first built-in durable `CommandEffectStore` uses DynamoDB and stores every effect state as an
 immutable, monotonically numbered full revision under the tenant plus logical Command identity.
+*(For the shared multi-pipeline Regional Coordinator broker introduced by
+[ADR-0103](./0103-coordinator-brokered-command-effect-store.md), the Coordinator-owned DynamoDB table
+refines this store key to `(verifiedTenantId, verifiedPipelineId, commandId)` while preserving the same
+immutable conditional-revision and `PersistedSnapshotV3` contract.)*
 Creation and transitions conditionally create the expected revision; they do not update an existing
 record or maintain a mutable current pointer. Reads of the latest authority are strongly consistent.
 
