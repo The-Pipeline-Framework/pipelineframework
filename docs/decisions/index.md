@@ -111,6 +111,7 @@ publication and the distinction from immutable test and release inputs.
 | [0100](./0100-compile-time-sql-snapshot-persistence.md) | Replace Hibernate/JPA in `persistence-plugin` with compile-time-generated SQL snapshot persistence (`SnapshotSqlAdapter`, `ReactiveSqlPersistenceProvider`, `JdbcSqlPersistenceProvider`) directly over canonical immutable Java `record`s. |
 | [0101](./0101-asyncapi-imports-release-pinned-messaging-capabilities.md) | Import selected AsyncAPI 3.0 messaging operations as release-pinned `asyncapi.client` Command capabilities over a pluggable transport SPI without importing broker authority. |
 | [0102](./0102-inbound-event-triggers-unify-asyncapi-and-openapi-webhooks.md) | Unify AsyncAPI 3.0 `action: receive` operations and OpenAPI 3.1 `webhooks` under one transport-neutral `input.event` (`from event`) inbound trigger boundary backed by `InboundEventAdmissionService`. |
+| [0103](./0103-coordinator-brokered-command-effect-store.md) | Broker durable `CommandEffectStore` revisions through the shared app-free Regional Coordinator (`command-effects-authority-v1`, `tpf:coordinator:command-effects`) over signed worker authority with server-enforced tenant isolation and zero worker DynamoDB IAM. |
 
 | [0088](./0088-build-census-is-compiler-owned.md) | Observe compiled applications through a compiler-owned, minimal build census. |
 
