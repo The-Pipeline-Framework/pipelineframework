@@ -31,6 +31,7 @@ Admitted, leased Command execution in registered `SYNC` transition workers is go
 
 4. **Release packaging and deployment enforcement**:
    - `AwsDurableHostedProfile.requireRestWorkerRelease` requires exactly one `aws:dynamodb:command-effects` binding on both the deployment and the `AWS_DURABLE_REST_WORKER` entry when the compiled contract contains `kind: command` steps (and zero otherwise).
+     *(Partially superseded by [ADR-0103](./0103-coordinator-brokered-command-effect-store.md): pinned REST workers may now declare `tpf:coordinator:command-effects` instead, while `aws:dynamodb:command-effects` remains accepted for transition compatibility.)*
    - `PipelineReleasePackageVerifier` verifies `META-INF/tpf/runtime-capabilities.properties` against that binding so packages built with the default in-memory store fail Release production before deployment.
    - `AwsDurableDeploymentConfigSourceFactory` maps optional `tpf.aws.durable.command-effect-table` to `pipeline.command.effect-store.*` for pinned workers.
 
@@ -76,3 +77,4 @@ Separating execution leasing (Coordinator) from external effect recording (worke
 - [Command deferred completion joins effect dispatch with correlated completion](./0037-command-deferred-completion-joins-effect-and-callback.md)
 - [Shared remote-worker protocols](./0050-remote-worker-protocols-are-shared-runtime-contracts.md)
 - [Typed worker operations preserve Coordinator authority](./0089-typed-worker-operations-preserve-coordinator-authority.md)
+- [Coordinator-brokered CommandEffectStore over signed worker authority](./0103-coordinator-brokered-command-effect-store.md)
