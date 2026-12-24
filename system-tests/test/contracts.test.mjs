@@ -186,7 +186,9 @@ test('configuration covers exactly the eleven extracted repositories', () => {
   assert.equal(new Set(Object.values(config.components).map((component) => component.repository)).size, 11);
   assert.deepEqual(config.components.runtime.allowedCoordinates, [
     'org.pipelineframework:cache-plugin:jar',
+    'org.pipelineframework:persistence-mongodb-plugin:jar',
     'org.pipelineframework:persistence-plugin:jar',
+    'org.pipelineframework:persistence-sql-plugin:jar',
     'org.pipelineframework:pipelineframework-aws-durable-coordination-deployment:jar',
     'org.pipelineframework:pipelineframework-aws-durable-coordination-host:jar',
     'org.pipelineframework:pipelineframework-aws-durable-coordination-model:jar',
@@ -207,6 +209,10 @@ test('configuration covers exactly the eleven extracted repositories', () => {
     'org.pipelineframework:pipelineframework:jar',
     'org.pipelineframework:repository-plugin:jar'
   ]);
+  assert.ok(
+    config.components.connectors.allowedCoordinates.includes('org.pipelineframework:query-mongodb-connector:jar'),
+    'connectors allowedCoordinates must include query-mongodb-connector'
+  );
   assert.deepEqual(
     config.components.connectors.allowedCoordinates.filter((coordinate) => coordinate.includes(':decision-query-')),
     [
@@ -305,7 +311,7 @@ test('runtime candidates require the complete AWS Durable closure', () => {
   });
   runtime.provenance.build.repository = runtime.repository;
   runtime.provenance.publication.repository = runtime.repository;
-  assert.equal(validateCandidateManifest(runtime, config).mavenArtifacts.length, 21);
+  assert.equal(validateCandidateManifest(runtime, config).mavenArtifacts.length, 23);
   const previousRuntimeSpring = structuredClone(runtime);
   previousRuntimeSpring.mavenArtifacts.push({
     groupId: 'org.pipelineframework',
@@ -354,11 +360,11 @@ test('connector catalog admits the complete conversation closure without looseni
   });
   connector.provenance.build.repository = connector.repository;
   connector.provenance.publication.repository = connector.repository;
-  assert.equal(validateCandidateManifest(connector, config).mavenArtifacts.length, 41);
+  assert.equal(validateCandidateManifest(connector, config).mavenArtifacts.length, 42);
   const historical = structuredClone(connector);
   historical.mavenArtifacts = historical.mavenArtifacts.filter(a => a.artifactId !== 'conversation-context-connector');
   assert.throws(() => validateCandidateManifest(historical, config), /omits coordinates required.*conversation-context-connector/);
-  assert.equal(validateCandidateManifest(historical, config, {requireAllOwnedCoordinates: false}).mavenArtifacts.length, 40);
+  assert.equal(validateCandidateManifest(historical, config, {requireAllOwnedCoordinates: false}).mavenArtifacts.length, 41);
   const foreign = structuredClone(connector);
   foreign.mavenArtifacts.find(a => a.artifactId === 'conversation-context-connector').artifactId = 'unregistered-connector';
   for (const requireAllOwnedCoordinates of [true, false]) {

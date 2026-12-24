@@ -9,7 +9,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 ARTIFACTS = ["conversation-context-connector", "decision-query-connector", "decision-query-jev-connector",
              "representation-provider-file", "host-quickbooks-mcp", "stripe-connector",
-             "asyncapi-connector", "asyncapi-transport-http", "asyncapi-transport-aws"]
+             "asyncapi-connector", "asyncapi-transport-http", "asyncapi-transport-aws",
+             "query-mongodb-connector"]
+RUNTIME_ARTIFACTS = ["persistence-plugin", "persistence-sql-plugin", "persistence-mongodb-plugin"]
 repository = ROOT / ".m2/repository"
 with tempfile.TemporaryDirectory(prefix="tpf-bom-consumer-") as temporary:
     directory = Path(temporary)
@@ -18,6 +20,7 @@ with tempfile.TemporaryDirectory(prefix="tpf-bom-consumer-") as temporary:
                                       "mavenVersion": f"91.{index}.0"}
                                for index, (name, value) in enumerate(config["components"].items()) if value["kind"] == "maven"}}
     version = selected["components"]["connectors"]["mavenVersion"]
+    runtime_version = selected["components"]["runtime"]["mavenVersion"]
     resolved = directory / "resolved.json"
     resolved.write_text(json.dumps(selected))
     subprocess.run(["node", str(ROOT / "system-tests/scripts/materialize-tested-bom.mjs"),
@@ -25,13 +28,16 @@ with tempfile.TemporaryDirectory(prefix="tpf-bom-consumer-") as temporary:
                     "--repository", str(repository), "--coordinationSha", "a" * 40,
                     "--outputResolvedSet", str(resolved)], check=True)
     bom_version = json.loads(resolved.read_text())["coordinationBom"]["mavenVersion"]
-    for artifact in ARTIFACTS:
-        target = repository / "org/pipelineframework" / artifact / version
+    for artifact, artifact_version in (
+        [(a, version) for a in ARTIFACTS] + [(a, runtime_version) for a in RUNTIME_ARTIFACTS]
+    ):
+        target = repository / "org/pipelineframework" / artifact / artifact_version
         target.mkdir(parents=True, exist_ok=True)
-        (target / f"{artifact}-{version}.pom").write_text(f'<project><modelVersion>4.0.0</modelVersion><groupId>org.pipelineframework</groupId><artifactId>{artifact}</artifactId><version>{version}</version></project>')
-        with zipfile.ZipFile(target / f"{artifact}-{version}.jar", "w"):
+        (target / f"{artifact}-{artifact_version}.pom").write_text(f'<project><modelVersion>4.0.0</modelVersion><groupId>org.pipelineframework</groupId><artifactId>{artifact}</artifactId><version>{artifact_version}</version></project>')
+        with zipfile.ZipFile(target / f"{artifact}-{artifact_version}.jar", "w"):
             pass
-    dependencies = "".join(f"<dependency><groupId>org.pipelineframework</groupId><artifactId>{artifact}</artifactId></dependency>" for artifact in ARTIFACTS)
+    all_artifacts = ARTIFACTS + RUNTIME_ARTIFACTS
+    dependencies = "".join(f"<dependency><groupId>org.pipelineframework</groupId><artifactId>{artifact}</artifactId></dependency>" for artifact in all_artifacts)
     paths = "".join(f"<path><groupId>org.pipelineframework</groupId><artifactId>{artifact}</artifactId></path>" for artifact in ARTIFACTS)
     (directory / "pom.xml").write_text(f'''<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion>
 <groupId>test</groupId><artifactId>bom-consumer</artifactId><version>1.0</version>

@@ -166,6 +166,16 @@
             </dependency>
             <dependency>
                 <groupId>org.pipelineframework</groupId>
+                <artifactId>persistence-sql-plugin</artifactId>
+                <version>${pipelineframework.runtime.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.pipelineframework</groupId>
+                <artifactId>persistence-mongodb-plugin</artifactId>
+                <version>${pipelineframework.runtime.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.pipelineframework</groupId>
                 <artifactId>cache-plugin</artifactId>
                 <version>${pipelineframework.runtime.version}</version>
             </dependency>
@@ -332,6 +342,11 @@
             <dependency>
                 <groupId>org.pipelineframework</groupId>
                 <artifactId>query-jpa-connector</artifactId>
+                <version>${pipelineframework.connectors.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.pipelineframework</groupId>
+                <artifactId>query-mongodb-connector</artifactId>
                 <version>${pipelineframework.connectors.version}</version>
             </dependency>
             <dependency>

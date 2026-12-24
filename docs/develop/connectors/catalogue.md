@@ -16,6 +16,7 @@ flowchart TB
 | --- | --- | --- |
 | Object ingest | `object-ingest` | [Object ingest and publish](/architecture/object-ingest) |
 | Hibernate/JPA Query | `query-jpa`, `query-hibernate-reactive`, `query-hibernate-common` | [JPA Query Connector](/architecture/jpa-query-connector/) |
+| MongoDB Query (`mongodb.query@1`) | `query-mongodb-connector` | [MongoDB Query Connector](/develop/connectors/mongodb-query) |
 | `http.client`: pinned HTTP Query, Command, and Command completion callbacks | `http-contract`, `http-connector`, `representation-provider-http` | [Pinned HTTP Connector capabilities](/develop/extension/pinned-http-connector) |
 | OpenAPI capability import | `connector-openapi-maven-plugin`, `openapi-representation-mapper`; executes through the pinned HTTP modules | [Import OpenAPI operations](/develop/connectors/openapi-import) |
 | `asyncapi.client`: pinned AsyncAPI 3.0 messaging Commands and opt-in transports | `asyncapi-contract`, `asyncapi-connector`, `asyncapi-transport-http`, `asyncapi-transport-aws`, `representation-provider-asyncapi`, `connector-asyncapi-maven-plugin` | [Import AsyncAPI 3.0 operations](/develop/connectors/asyncapi-import) |

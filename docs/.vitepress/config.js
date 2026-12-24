@@ -221,6 +221,7 @@ const mainSidebar = [
                     {text: 'Conversation Context', link: '/develop/connectors/conversation-context'},
                     {text: 'Import OpenAPI Operations', link: '/develop/connectors/openapi-import'},
                     {text: 'Import AsyncAPI Operations', link: '/develop/connectors/asyncapi-import'},
+                    {text: 'MongoDB Query', link: '/develop/connectors/mongodb-query'},
                     {text: 'Stripe', link: '/develop/connectors/stripe'}
                 ]
             },
@@ -402,6 +403,7 @@ const mainSidebar = [
             {text: 'Quarkus 4.0 Migration', link: '/evolve/quarkus-4.0-migration'},
             {text: 'Quarkus 3.39 Migration', link: '/evolve/quarkus-3.39-migration'},
             {text: 'Architecture', link: '/evolve/architecture'},
+            {text: 'NoSQL Persistence and Query Roadmap', link: '/evolve/nosql-persistence-and-query-roadmap'},
             {text: 'Queue-Async Immutable Boundaries', link: '/evolve/queue-async-immutable-boundaries'},
             {text: 'Architecture Reference', link: '/evolve/architecture-reference'},
             {text: 'I/O Shell Absorption', link: '/evolve/io-shell-absorption'},
