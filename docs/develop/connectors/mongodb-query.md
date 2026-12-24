@@ -39,7 +39,19 @@ Individual query steps may override the database via `config.database`; otherwis
 
 ## Pipeline configuration example
 
-Declare a named `mongodb.query` binding and reference it from unary or streaming `kind: query` steps:
+Declare the lookup input and projected output records, then bind a named `mongodb.query` provider and reference it from unary or streaming `kind: query` steps:
+
+```java
+public record CustomerLookup(String customerId) {}
+
+public record CustomerRiskView(
+    String id,
+    String customerId,
+    String tier,
+    int score,
+    java.math.BigDecimal exposure
+) {}
+```
 
 ```yaml
 connectors:
@@ -52,6 +64,8 @@ steps:
     kind: query
     operation: find.one
     using: mongo-store
+    input: com.example.CustomerLookup
+    output: com.example.CustomerRiskView
     config:
       collection: customer_risks
       where:
@@ -77,6 +91,8 @@ steps:
     cardinality: ONE_TO_MANY
     operation: find.many
     using: mongo-store
+    input: com.example.CustomerLookup
+    output: com.example.CustomerRiskView
     config:
       collection: customer_risks
       where:
@@ -107,7 +123,7 @@ Collection names and dotted field paths are validated strictly (`[A-Za-z_][A-Za-
 | `in`, `nin` | 1+ scalars or a single `input.<path>` collection/array | Membership or exclusion. |
 | `prefix` | 1 string or `input.<path>` | Anchored prefix match (`^` with regex metacharacters escaped, allowing MongoDB index prefix scans). Arbitrary regexes are intentionally excluded. |
 | `contains` | 1 scalar or `input.<path>` | Scalar array-element equality match on the target BSON field (collection/map operands rejected). |
-| `exists` | 1 boolean | Field presence (`$exists: true|false`). |
+| `exists` | 1 boolean | Field presence (`$exists: true\|false`). |
 | `isNull` | 1 boolean | Explicit BSON null (`$type: null` when `true`; `$exists: true` and `$not: { $type: null }` when `false`). Preserves [ADR-0016](/decisions/0016-field-presence-nullability-and-compatibility) separation between absent fields and explicit `null` values. |
 
 ## Record projection and BSON type mapping

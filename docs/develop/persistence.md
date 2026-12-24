@@ -147,7 +147,8 @@ Core `persistence-plugin` has no database dependencies. Add the matching driver 
 ```mermaid
 flowchart TD
     Q1{"Which database and runtime?"}
-    Q1 -->|"PostgreSQL / MySQL on Quarkus\n(relational reactive)"| RX["persistence-sql-plugin\nReactiveSqlPersistenceProvider (default)\nquarkus-reactive-pg-client"]
+    Q1 -->|"PostgreSQL on Quarkus\n(relational reactive)"| RX_PG["persistence-sql-plugin\nReactiveSqlPersistenceProvider (default)\nquarkus-reactive-pg-client"]
+    Q1 -->|"MySQL on Quarkus\n(relational reactive)"| RX_MY["persistence-sql-plugin\nReactiveSqlPersistenceProvider (default)\nquarkus-reactive-mysql-client"]
     Q1 -->|"Embedded H2 / Virtual Threads\n/ portable JDBC"| JDBC["persistence-sql-plugin\nJdbcSqlPersistenceProvider\nquarkus-jdbc-h2 or quarkus-jdbc-postgresql"]
     Q1 -->|"MongoDB on Quarkus\n(NoSQL document store)"| MONGO["persistence-mongodb-plugin\nMongoPersistenceProvider\nquarkus-mongodb-client"]
 ```
@@ -292,7 +293,7 @@ Upgrading an existing TPF application from `StatelessReactivePersistenceProvider
 
 | Before (Hibernate / JPA) | After (ADR-0100 Zero-ORM SQL) |
 | --- | --- |
-| `quarkus-hibernate-reactive-panache` or `quarkus-hibernate-orm` | Remove both; keep `persistence-plugin` + `quarkus-reactive-pg-client` (reactive) or `quarkus-jdbc-h2`/`quarkus-jdbc-postgresql` (JDBC) |
+| `quarkus-hibernate-reactive-panache` or `quarkus-hibernate-orm` | Remove both; keep `persistence-plugin` + `persistence-sql-plugin` + `quarkus-reactive-pg-client` / `quarkus-reactive-mysql-client` (reactive) or `quarkus-jdbc-h2`/`quarkus-jdbc-postgresql` (JDBC) |
 | `persistence.provider.class=StatelessReactivePersistenceProvider` or `VThreadPersistenceProvider` | Omit for default `ReactiveSqlPersistenceProvider`, or set `JdbcSqlPersistenceProvider` for JDBC/H2 |
 | `quarkus.hibernate-orm.schema-management.strategy=update` | Remove; use Flyway/Liquibase in production and `persistence.schema.auto-create=true` in dev/test |
 | `@Entity`, `@Table`, `@Id`, `@Column`, `@Lob` | Plain immutable `record` (default), or `@SnapshotTable`, `@SnapshotId`, `@SnapshotColumn` |
@@ -306,6 +307,7 @@ Upgrading an existing TPF application from `StatelessReactivePersistenceProvider
 1. **Update BOMs and dependencies:**
    - Import `quarkus-bom` `4.0.1` and `pipelineframework-bom` `26.12.5` (or newer).
    - Remove `quarkus-hibernate-reactive-panache`, `quarkus-hibernate-orm`, and any Hibernate exclusions from `persistence-plugin`.
+   - Add `org.pipelineframework:persistence-sql-plugin` (BOM-managed) alongside `persistence-plugin`.
    - Ensure `org.pipelineframework:pipelineframework-api` is on the compile classpath if you use `@SnapshotTable`/`@SnapshotId`/`@SnapshotColumn` or `ColumnCodec`.
    - Ensure the target driver is present: `quarkus-reactive-pg-client` for reactive PostgreSQL, `quarkus-reactive-mysql-client` for reactive MySQL, or `quarkus-jdbc-h2` / `quarkus-jdbc-postgresql` / `quarkus-jdbc-mysql` for JDBC.
 2. **Convert persisted classes and preserve existing data:**
