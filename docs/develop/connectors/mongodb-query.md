@@ -106,7 +106,7 @@ Collection names and dotted field paths are validated strictly (`[A-Za-z_][A-Za-
 | `between` | 2 scalars or `input.<path>` | Inclusive range (`>= low` and `<= high`). |
 | `in`, `nin` | 1+ scalars or a single `input.<path>` collection/array | Membership or exclusion. |
 | `prefix` | 1 string or `input.<path>` | Anchored prefix match (`^` with regex metacharacters escaped, allowing MongoDB index prefix scans). Arbitrary regexes are intentionally excluded. |
-| `contains` | 1 scalar or `input.<path>` | Array element equality match on the target BSON field. |
+| `contains` | 1 scalar or `input.<path>` | Scalar array-element equality match on the target BSON field (collection/map operands rejected). |
 | `exists` | 1 boolean | Field presence (`$exists: true|false`). |
 | `isNull` | 1 boolean | Explicit BSON null (`$type: null` when `true`; `$exists: true` and `$not: { $type: null }` when `false`). Preserves [ADR-0016](/decisions/0016-field-presence-nullability-and-compatibility) separation between absent fields and explicit `null` values. |
 
