@@ -1,17 +1,17 @@
 # Persistence
 
-TPF persists pipeline outputs as flat, immutable relational snapshots without pulling Hibernate or JPA into your application ([ADR-0100](/decisions/0100-compile-time-sql-snapshot-persistence)). At build time, `pipelineframework-compiler` validates every persisted type, generates a zero-reflection `SnapshotSqlAdapter<T>` CDI bean, and emits deterministic SQL DDL under `META-INF/pipeline/sql/`.
+TPF persists pipeline outputs as immutable snapshots without pulling Hibernate or JPA into your application ([ADR-0100](/decisions/0100-compile-time-sql-snapshot-persistence), [ADR-0104](/decisions/0104-mongodb-snapshot-persistence-and-query-connector)). Core `persistence-plugin` is database-free and pairs with either `persistence-sql-plugin` (PostgreSQL, MySQL, H2) or `persistence-mongodb-plugin` (MongoDB). At build time, `pipelineframework-compiler` validates every persisted type and generates zero-reflection `SnapshotSqlAdapter<T>` (plus deterministic SQL DDL under `META-INF/pipeline/sql/`) or `SnapshotDocumentAdapter<T>` CDI beans.
 
 For the architectural rationale, batching semantics, and Await boundary interactions, see [Persistence Plugin](/architecture/persistence). For production monitoring, pool sizing, and incident triage, see [Persistence Operations](/operate/persistence).
 
 ```mermaid
 flowchart LR
     TPL["pipeline.tpl\n(and persist)"] --> COMP["pipelineframework-compiler"]
-    REC["Canonical Java record\n(or @SnapshotTable class)"] --> COMP
-    COMP --> ADP["Generated SnapshotSqlAdapter<T>\nZero-reflection SQL + parameter binding"]
-    COMP --> DDL["META-INF/pipeline/sql/*.sql\n(Flyway / Liquibase / dev bootstrap)"]
-    ADP --> RX["ReactiveSqlPersistenceProvider\nVert.x Mutiny Pool (default)"]
-    ADP --> JDBC["JdbcSqlPersistenceProvider\nOffloaded JDBC DataSource"]
+    REC["Canonical Java record\n(@SnapshotTable or @SnapshotCollection)"] --> COMP
+    COMP --> SQL_ADP["SnapshotSqlAdapter<T>\n+ META-INF/pipeline/sql/*.sql"]
+    COMP --> DOC_ADP["SnapshotDocumentAdapter<T>\nZero-reflection BSON binding"]
+    SQL_ADP --> SQL_P["persistence-sql-plugin\nReactiveSql / JdbcSql"]
+    DOC_ADP --> MDB_P["persistence-mongodb-plugin\nMongoPersistenceProvider"]
 ```
 
 ## Persisting canonical records directly
@@ -140,25 +140,30 @@ Keep your canonical pipeline type directly persisted unless one of these applies
 - You need a stable schema name or column layout that intentionally differs from the evolving canonical pipeline record.
 - You are migrating an existing application whose read-side queries already expect a dedicated flat persistence class via `mappings.persistence`.
 
-## Choosing between Reactive SQL and JDBC
+## Choosing a persistence driver plugin
 
-`persistence-plugin` ships two zero-ORM SQL providers. Both share the same compile-time `SnapshotSqlAdapter<T>`, the same `DemandDrivenBatchOperator`, and the same duplicate-key semantics:
+Core `persistence-plugin` has no database dependencies. Add the matching driver plugin (all version-managed by `pipelineframework-bom`):
 
 ```mermaid
 flowchart TD
     Q1{"Which database and runtime?"}
-    Q1 -->|"PostgreSQL / MySQL on Quarkus\n(production services)"| RX["ReactiveSqlPersistenceProvider (default)\nquarkus-reactive-pg-client or quarkus-reactive-mysql-client\nNon-blocking Vert.x Mutiny Pool"]
-    Q1 -->|"Embedded H2 (local app / demo / test)\nor Virtual Threads / portable JDBC"| JDBC["JdbcSqlPersistenceProvider\nquarkus-jdbc-h2 or quarkus-jdbc-postgresql\nExplicitly offloaded off Vert.x event loop"]
+    Q1 -->|"PostgreSQL / MySQL on Quarkus\n(relational reactive)"| RX["persistence-sql-plugin\nReactiveSqlPersistenceProvider (default)\nquarkus-reactive-pg-client"]
+    Q1 -->|"Embedded H2 / Virtual Threads\n/ portable JDBC"| JDBC["persistence-sql-plugin\nJdbcSqlPersistenceProvider\nquarkus-jdbc-h2 or quarkus-jdbc-postgresql"]
+    Q1 -->|"MongoDB on Quarkus\n(NoSQL document store)"| MONGO["persistence-mongodb-plugin\nMongoPersistenceProvider\nquarkus-mongodb-client"]
 ```
 
-### Reactive SQL (`ReactiveSqlPersistenceProvider` — default)
+### Reactive SQL (`persistence-sql-plugin` — default SQL)
 
-Use the default `ReactiveSqlPersistenceProvider` for production Quarkus services targeting PostgreSQL (or MySQL with a Vert.x reactive client):
+Use `persistence-sql-plugin` with the default `ReactiveSqlPersistenceProvider` for production Quarkus services targeting PostgreSQL (or MySQL with a Vert.x reactive client):
 
 ```xml
 <dependency>
     <groupId>org.pipelineframework</groupId>
     <artifactId>persistence-plugin</artifactId>
+</dependency>
+<dependency>
+    <groupId>org.pipelineframework</groupId>
+    <artifactId>persistence-sql-plugin</artifactId>
 </dependency>
 <dependency>
     <groupId>io.quarkus</groupId>
@@ -178,13 +183,13 @@ persistence.duplicate-key=ignore
 
 Every batch runs asynchronously on the Vert.x event loop via `Pool.withTransaction(conn -> conn.preparedQuery(sql).executeBatch(tuples))`, with zero JDBC threads and native PostgreSQL `ON CONFLICT ("<pk>") DO NOTHING` / `DO UPDATE`.
 
-### JDBC (`JdbcSqlPersistenceProvider` — opt-in)
+### JDBC (`persistence-sql-plugin` — opt-in)
 
 JDBC is a blocking API, so why does TPF still ship `JdbcSqlPersistenceProvider`?
 
 1. **Embedded H2 and JDBC-only environments:** Desktop/local applications, demos, and lightweight tests frequently run embedded H2 (`jdbc:h2:file:...` or `jdbc:h2:mem:...`), where no Vert.x reactive SQL client exists.
 2. **Explicit event-loop offloading:** TPF's runtime invariant is *reactive by default; blocking work must be explicitly offloaded*. `JdbcSqlPersistenceProvider` checks `Context.isOnEventLoopThread()` and automatically offloads blocking JDBC work onto the Mutiny worker pool (`Infrastructure.getDefaultWorkerPool()`), never blocking a Vert.x event-loop thread.
-3. **Zero reactive-client dependency required:** `persistence-plugin` isolates all `io.vertx.mutiny.sqlclient.*` references behind an optional classpath boundary, so JDBC-only applications do not need `quarkus-reactive-pg-client` on the classpath.
+3. **Zero reactive-client dependency required:** `persistence-sql-plugin` isolates `io.vertx.mutiny.sqlclient.*` references cleanly, so JDBC-only applications can exclude `quarkus-reactive-pg-client` when targeting embedded H2.
 
 Configure `JdbcSqlPersistenceProvider` explicitly:
 
@@ -192,6 +197,10 @@ Configure `JdbcSqlPersistenceProvider` explicitly:
 <dependency>
     <groupId>org.pipelineframework</groupId>
     <artifactId>persistence-plugin</artifactId>
+</dependency>
+<dependency>
+    <groupId>org.pipelineframework</groupId>
+    <artifactId>persistence-sql-plugin</artifactId>
 </dependency>
 <dependency>
     <groupId>io.quarkus</groupId>
@@ -210,6 +219,42 @@ persistence.sql.dialect=h2
 persistence.duplicate-key=ignore
 persistence.schema.auto-create=true
 ```
+
+### MongoDB (`persistence-mongodb-plugin` — NoSQL document store)
+
+Use `persistence-mongodb-plugin` to persist canonical immutable `record`s directly as BSON documents via Quarkus `ReactiveMongoClient` without pulling SQL drivers or Hibernate/Panache onto the classpath ([ADR-0104](/decisions/0104-mongodb-snapshot-persistence-and-query-connector)):
+
+```xml
+<dependency>
+    <groupId>org.pipelineframework</groupId>
+    <artifactId>persistence-plugin</artifactId>
+</dependency>
+<dependency>
+    <groupId>org.pipelineframework</groupId>
+    <artifactId>persistence-mongodb-plugin</artifactId>
+</dependency>
+<dependency>
+    <groupId>io.quarkus</groupId>
+    <artifactId>quarkus-mongodb-client</artifactId>
+</dependency>
+```
+
+```properties
+quarkus.mongodb.connection-string=mongodb://localhost:27017
+quarkus.mongodb.database=payments
+
+persistence.mongodb.database=payments
+persistence.mongodb.collection-prefix=tpf_
+persistence.duplicate-key=ignore
+```
+
+When `persistence-mongodb-plugin` is on the compile classpath (or `-Apersistence.backend=document` is passed to `maven-compiler-plugin`), `pipelineframework-compiler` validates every persisted record and emits a zero-reflection `SnapshotDocumentAdapter<T>` CDI bean:
+
+- **Direct nested document shapes:** Canonical records with nested records, `List`/`Set`/`Collection`, `Map<String, V>`, `Optional<T>` (absent values omit the BSON field per [ADR-0016](/decisions/0016-field-presence-nullability-and-compatibility)), sealed unions (`_type` discriminator), and `PayloadReference` persist natively without flattening boilerplate.
+- **Collection and field naming:** Defaults to `snake_case` collection name, `camelCase` document fields, and `id` -> `_id`. Override with `@SnapshotCollection("custom_name")`, `@SnapshotId` (including composite keys), `@SnapshotField(value = "...", codec = MyDocumentCodec.class)` where needed.
+- **Native BSON types and atomic conflict policies:** `BigDecimal` encodes as BSON `Decimal128`, `Instant` as BSON `Date`, `byte[]` as `Binary`, and `UUID`/ISO dates/`Currency`/`Path`/enums as `String`. Batched `ignore` uses atomic `_id`-targeted `$setOnInsert` upserts (failing closed on secondary unique index violations), `upsert` uses atomic `replaceOne(..., upsert=true)`, and `fail` reports committed ordered prefixes via `PartialBatchPersistenceException`.
+
+For reading MongoDB documents inside a pipeline step with Query capture and replay, pair `persistence-mongodb-plugin` with [MongoDB Query Connector](/develop/connectors/mongodb-query).
 
 ## Schema DDL and production migrations
 

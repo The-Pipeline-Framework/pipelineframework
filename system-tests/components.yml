@@ -48,7 +48,9 @@
       "buildJavaVersion": 21,
       "allowedCoordinates": [
         "org.pipelineframework:cache-plugin:jar",
+        "org.pipelineframework:persistence-mongodb-plugin:jar",
         "org.pipelineframework:persistence-plugin:jar",
+        "org.pipelineframework:persistence-sql-plugin:jar",
         "org.pipelineframework:pipelineframework-aws-durable-coordination-deployment:jar",
         "org.pipelineframework:pipelineframework-aws-durable-coordination-host:jar",
         "org.pipelineframework:pipelineframework-aws-durable-coordination-model:jar",
@@ -132,6 +134,7 @@
         "org.pipelineframework:query-hibernate-common:jar",
         "org.pipelineframework:query-hibernate-reactive-connector:jar",
         "org.pipelineframework:query-jpa-connector:jar",
+        "org.pipelineframework:query-mongodb-connector:jar",
         "org.pipelineframework:representation-provider-asyncapi:jar",
         "org.pipelineframework:representation-provider-file:jar",
         "org.pipelineframework:representation-provider-fixture:jar",
