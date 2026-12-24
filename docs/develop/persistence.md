@@ -305,7 +305,7 @@ Upgrading an existing TPF application from `StatelessReactivePersistenceProvider
 ### Step-by-step migration checklist
 
 1. **Update BOMs and dependencies:**
-   - Import `quarkus-bom` `4.0.1` and `pipelineframework-bom` `26.12.5` (or newer).
+   - Import `quarkus-bom` `4.0.1` and `pipelineframework-bom` `27.1.1-SNAPSHOT` (or newer).
    - Remove `quarkus-hibernate-reactive-panache`, `quarkus-hibernate-orm`, and any Hibernate exclusions from `persistence-plugin`.
    - Add `org.pipelineframework:persistence-sql-plugin` (BOM-managed) alongside `persistence-plugin`.
    - Ensure `org.pipelineframework:pipelineframework-api` is on the compile classpath if you use `@SnapshotTable`/`@SnapshotId`/`@SnapshotColumn` or `ColumnCodec`.

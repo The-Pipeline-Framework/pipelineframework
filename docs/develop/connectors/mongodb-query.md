@@ -39,19 +39,9 @@ Individual query steps may override the database via `config.database`; otherwis
 
 ## Pipeline configuration example
 
-Declare the lookup input and projected output records, then bind a named `mongodb.query` provider and reference it from unary or streaming `kind: query` steps:
+Declare the logical canonical types and a named `mongodb.query` binding, then reference it from unary (`find.one`) or streaming (`find.many`) `kind: query` steps.
 
-```java
-public record CustomerLookup(String customerId) {}
-
-public record CustomerRiskView(
-    String id,
-    String customerId,
-    String tier,
-    int score,
-    java.math.BigDecimal exposure
-) {}
-```
+### Unary lookup (`find.one`)
 
 ```yaml
 connectors:
@@ -59,13 +49,25 @@ connectors:
     provider: mongodb.query
     version: 1
 
+types:
+  CustomerLookup:
+    fields:
+      customerId: string
+  CustomerRiskView:
+    fields:
+      id: string
+      customerId: string
+      tier: string
+      score: int32
+      exposure: decimal
+
 steps:
   - name: Load Customer Risk
     kind: query
     operation: find.one
     using: mongo-store
-    input: com.example.CustomerLookup
-    output: com.example.CustomerRiskView
+    input: CustomerLookup
+    output: CustomerRiskView
     config:
       collection: customer_risks
       where:
@@ -85,14 +87,36 @@ steps:
         score: score
         exposure: exposure
       result: single
+```
 
+### Finite cursor streaming (`find.many`)
+
+```yaml
+connectors:
+  mongo-store:
+    provider: mongodb.query
+    version: 1
+
+types:
+  CustomerHistoryLookup:
+    fields:
+      customerId: string
+  CustomerRiskView:
+    fields:
+      id: string
+      customerId: string
+      tier: string
+      score: int32
+      exposure: decimal
+
+steps:
   - name: Stream Customer Risk History
     kind: query
     cardinality: ONE_TO_MANY
     operation: find.many
     using: mongo-store
-    input: com.example.CustomerLookup
-    output: com.example.CustomerRiskView
+    input: CustomerHistoryLookup
+    output: CustomerRiskView
     config:
       collection: customer_risks
       where:
