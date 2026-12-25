@@ -114,6 +114,18 @@ dynamic business fact         -> typed pipeline input
 
 Do not inject settings registries into authored steps. Telemetry boundary metadata and available instrumentation are build-produced; enablement, exporters, backends, and operational thresholds are runtime/deployment concerns.
 
+### Hosted App Config & Secrets (MicroProfile Config — never `System.getenv()`)
+
+Hosted RunTPF / AWS Durable REST workers (`pipelineframework-runtime-aws`) materialize Console-managed App Config and Secrets from version-pinned SSM parameters directly into **MicroProfile Config** (`SmallRye Config`) at startup — never into OS process environment variables and with zero AWS Lambda Layers. Read them in one line via MicroProfile Config:
+
+```java
+@ConfigProperty(name = "OPENAI_API_KEY") String apiKey; // or ConfigProvider.getConfig().getValue("OPENAI_API_KEY", String.class)
+```
+
+- **Do NOT call `System.getenv(...)` for hosted App Config or Secrets.** It will silently return `null` on RunTPF workers because App Config and Secrets are loaded into MicroProfile Config, not OS environment variables.
+- Keys support normalized lookup (`OPENAI_API_KEY` or `openai.api.key` / `openai.api-key`) and preserve literal `${...}` characters without SmallRye expression expansion.
+- Standard worker builds depending on `pipelineframework` + `pipelineframework-runtime-aws` + `quarkus-amazon-lambda-http` include the config factory automatically and fail closed at startup if bound parameters cannot be resolved.
+
 Start with the simplest supported deployment shape. Add runtime/deployment separation only for a real isolation, scaling, security, failure, or ownership need. Runtime layout describes logical placement. Maven builds the deployable artifacts and transport governs calls across boundaries. On releases supporting inline layout, a standalone `via rest on function` TPL application defaults to monolith placement. Use `runtime (layout = monolith)` to state that default or an external `pipeline.runtime.yaml` for deployment overrides. Require the TPF-generated `PipelineRunFunctionHandler` for the application Lambda entry point.
 
 - Read [execution-and-replay.md](references/execution-and-replay.md) for Query/Command/Await, connectors, aspects, persistence/cache/capture/effects, resilience, retry/DLQ, or checkpoint handoff.
@@ -228,6 +240,7 @@ service calls LLM                            vs Query with typed input/output an
 service sends email/payment/archive          vs Command with stable logical effect identity
 mutable workflow registry                    vs typed flow + distinct durability/replay/effect/Await stores
 hand-written Lambda RequestHandler (banned)  vs TPF-generated PipelineRunFunctionHandler
+System.getenv("API_KEY") in hosted worker    vs @ConfigProperty / ConfigProvider (MicroProfile Config)
 mutable @ApplicationScoped context or vault  vs immutable typed pipeline records and narrow stateless I/O ports
 record toString() exposes secrets             vs redacted toString() for secret-bearing records
 Java instanceof/switch branching             vs unions + accepts + compiler-known routing

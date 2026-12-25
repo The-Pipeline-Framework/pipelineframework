@@ -37,6 +37,17 @@ only for a real operational exception. Use the boundary identity emitted by gene
 diagnostics; do not guess names or build an application override registry. Check the
 current precedence rules in the settings page and the matching loader/renderer tests.
 
+### Hosted App Config & Secrets
+
+Hosted AWS Durable / RunTPF REST workers resolve version-pinned App Config and Secrets
+(`TPF_AWS_DURABLE_APP_{CONFIG,SECRETS}_PARAMETER_{ARN,VERSION}`) directly into **MicroProfile
+Config** (`SmallRye Config`) at startup via `AwsDurablePinnedWorkerConfigSourceFactory` in
+`pipelineframework-runtime-aws` (zero Lambda Layers, fail-closed startup). Read them with
+`@ConfigProperty(name = "KEY")` or `ConfigProvider.getConfig().getValue("KEY", String.class)`
+— **never `System.getenv("KEY")`**, which returns `null` for Console-managed App Config and
+Secrets. Normalized key names (`OPENAI_API_KEY`, `openai.api.key`, `openai.api-key`) resolve
+equivalently and preserve literal `${...}` values.
+
 ### Telemetry is also split by lifetime
 
 Typed boundary information and the instrumentation available to a deployable are
