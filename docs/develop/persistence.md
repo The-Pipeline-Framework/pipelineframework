@@ -315,6 +315,24 @@ aws dynamodb update-time-to-live \
 ```
 
 - **Non-blocking conflict and batch policies:** `fail` issues ordered conditional `PutItem` calls with exact `PartialBatchPersistenceException` prefix reporting; `ignore` deduplicates duplicate keys within a batch (first-write-wins) and runs bounded-concurrent conditional `PutItem` calls (`persistence.dynamodb.max-concurrency`); `upsert` chunks into 25-item `BatchWriteItem` requests with last-write-wins chunk deduplication and exponential backoff for `unprocessedItems`.
+- **IAM authentication (no static secrets):** `persistence-dynamodb-plugin` authenticates via the AWS SDK v2 default credentials provider chain (ECS task role, Lambda execution role, EKS IRSA) and requires no database passwords, static access keys, or secret rotation. Scope the worker's IAM role strictly to the application snapshot table ARN(s) and exclude DDL actions (`CreateTable`, `UpdateTimeToLive`) in production:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "TpfDynamoDbSnapshotWrites",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:PutItem",
+        "dynamodb:BatchWriteItem"
+      ],
+      "Resource": "arn:aws:dynamodb:eu-west-1:123456789012:table/app-snapshots"
+    }
+  ]
+}
+```
 
 For reading DynamoDB items or partitions inside a pipeline step with Query capture and replay, pair `persistence-dynamodb-plugin` with [DynamoDB Query Connector](/develop/connectors/dynamodb-query).
 

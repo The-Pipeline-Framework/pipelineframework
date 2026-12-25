@@ -66,6 +66,14 @@ flowchart LR
 - **Total ordering and reactive streaming (`DynamoDbPagePublisher` & `OrderingGuard`):** Streams paginated results from `DynamoDbAsyncClient.queryPaginator(...).items()` with Reactive Streams Rule 1.3 signal serialization, demand reservation against `semanticLimit`, cancellation-before-termination, and `OrderingGuard` uniqueness verification over scalar `uniqueBy` tuples. Because DynamoDB does not guarantee repeatable order among equal GSI keys, callers using a GSI must target an index whose partition + sort key uniquely orders matching items (or include a deterministic tie-breaker suffix in the index sort key).
 - **Record projection (`DynamoDbItemProjector`):** Projects DynamoDB items into Java `record` types (or `Map`), including nested records, collections, String-keyed maps, `Optional<T>`, and converting numeric epoch seconds (`N`) back into `Instant` / `OffsetDateTime` for `@SnapshotTtl` fields.
 
+### 4. IAM-first authentication and zero-static-secret boundaries
+
+- **No static database credentials or secret rotation:** Both `persistence-dynamodb-plugin` and `query-dynamodb-connector` rely on the AWS SDK v2 default credentials provider chain (ECS task role, Lambda execution role, EKS IRSA, or EC2 instance profile). Neither module defines password, token, or static-secret configuration properties; runtime configuration carries only non-secret identifiers (region, table names, attribute names, index names).
+- **Least-privilege ARN-scoped IAM policies:**
+  - **Persistence data plane (`persistence-dynamodb-plugin`):** Grant only `dynamodb:PutItem` and `dynamodb:BatchWriteItem` on the exact application table ARN(s) (`arn:aws:dynamodb:<region>:<account>:table/<table-name>`). Exclude `dynamodb:CreateTable`, `dynamodb:UpdateTimeToLive`, `dynamodb:DeleteTable`, and `dynamodb:DeleteItem` in production (`persistence.dynamodb.auto-create-table=false`).
+  - **Query data plane (`query-dynamodb-connector`):** Grant only `dynamodb:GetItem` and `dynamodb:Query` on `<table-arn>` and `<table-arn>/index/*` (for queried GSIs/LSIs), explicitly omitting `dynamodb:Scan`.
+- **IAM-native suspension and hosting boundary:** Revoking or suspending worker access denies data-plane IAM actions on the worker role directly rather than rotating static secrets. How a hosting platform binds those IAM grants alongside non-secret table/ARN/region metadata belongs to the hosting control plane, not the OSS runtime configuration.
+
 ## Rationale
 
 - **Single-table default with `resolveTable` seam minimizes onboarding friction and migration cost:** Applications start with one DynamoDB table (`persistence.dynamodb.table`) and self-describing keys; promoting a hot entity to a dedicated table keeps the exact same key format and application code by setting `persistence.dynamodb.entity-tables.<collectionName>=<table>` alongside provisioning the dedicated table, migrating existing items, and updating read-side `dynamodb.query` step table targets.
