@@ -299,6 +299,30 @@ Operators should configure bounded waits and clear timeout ownership at function
 - Backpressure behaviour inside a runtime remains controlled by step/runtime overflow strategy and capacity settings.
 - Adapters preserve reactive semantics inside a runtime; cross-runtime pacing is bounded by Lambda concurrency, event source behaviour, and configured batching/overflow policy.
 
+## Hosted App Config & Secrets (MicroProfile Config)
+
+Pinned AWS Durable / RunTPF REST workers built with `pipelineframework` +
+`pipelineframework-runtime-aws` + `quarkus-amazon-lambda-http` automatically resolve
+version-pinned App Config and Secrets parameters into **MicroProfile Config** (`SmallRye Config`)
+at startup — with zero AWS Lambda Layers, zero app-side SSM boilerplate, and fail-closed startup
+if any bound parameter cannot be read or validated.
+
+Read application config and secrets via MicroProfile Config:
+
+```java
+@ConfigProperty(name = "OPENAI_API_KEY") String apiKey;
+// or programmatically:
+String apiKey = ConfigProvider.getConfig().getValue("OPENAI_API_KEY", String.class);
+```
+
+::: warning Do Not Use `System.getenv()` for Hosted App Config or Secrets
+Console-managed App Config and Secrets are materialized into MicroProfile Config, **not**
+injected into the Lambda OS process environment. Calling `System.getenv("OPENAI_API_KEY")`
+inside a hosted worker silently returns `null`. Always use `@ConfigProperty` or
+`ConfigProvider.getConfig()`, which also supports normalized lookup (`OPENAI_API_KEY`,
+`openai.api.key`, `openai.api-key`) and preserves literal `${...}` tokens.
+:::
+
 ## Quarkus Integrations You Can Leverage in TPF Apps
 
 With Quarkus Lambda integrations, app developers can leverage:
