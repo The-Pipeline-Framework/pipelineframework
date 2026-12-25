@@ -36,7 +36,31 @@ quarkus.dynamodb.async-client.type=netty
 persistence.dynamodb.table=app-snapshots
 ```
 
-Individual query steps may specify `config.table`; otherwise the connector falls back to `persistence.dynamodb.table`.
+Individual query steps may specify `config.table`; otherwise the connector falls back to `persistence.dynamodb.table` (prefixed with `persistence.dynamodb.table-prefix` when set).
+
+## IAM authentication and least-privilege policy
+
+`dynamodb.query@1` uses the AWS SDK v2 default credentials provider chain (ECS task role, Lambda execution role, EKS IRSA) — no database passwords, static access keys, or secret rotation are needed. Scope the worker's IAM policy to `GetItem` and `Query` on the target table and index ARNs, explicitly omitting `dynamodb:Scan`:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "TpfDynamoDbQueryReads",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:GetItem",
+        "dynamodb:Query"
+      ],
+      "Resource": [
+        "arn:aws:dynamodb:eu-west-1:123456789012:table/app-snapshots",
+        "arn:aws:dynamodb:eu-west-1:123456789012:table/app-snapshots/index/*"
+      ]
+    }
+  ]
+}
+```
 
 ## Operations
 
