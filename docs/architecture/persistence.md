@@ -11,35 +11,38 @@ The current persistence implementation is Quarkus/Mutiny-oriented. Spring Boot a
 ## What it does
 
 - Observes stream elements at declared aspect positions (typically `AFTER_STEP`) and persists them
-- Persists canonical immutable Java `record`s directly — or optional dedicated snapshot representations when configured — using compile-time-generated adapters (`SnapshotSqlAdapter<T>` for SQL or `SnapshotDocumentAdapter<T>` for MongoDB) with zero ORM runtime
+- Persists canonical immutable Java `record`s directly — or optional dedicated snapshot representations when configured — using compile-time-generated adapters (`SnapshotSqlAdapter<T>` for SQL or `SnapshotDocumentAdapter<T>` for MongoDB and DynamoDB) with zero ORM runtime
 - Returns the original canonical element downstream unchanged, only after the write commits
-- Keeps core `persistence-plugin` database-free while database-specific driver plugins (`persistence-sql-plugin` and `persistence-mongodb-plugin`) supply reactive/JDBC SQL or reactive MongoDB providers and validate snapshot mappings, keys, and codecs at compile time
+- Keeps core `persistence-plugin` database-free while database-specific driver plugins (`persistence-sql-plugin`, `persistence-mongodb-plugin`, and `persistence-dynamodb-plugin`) supply reactive/JDBC SQL, reactive MongoDB, or non-blocking AWS DynamoDB providers and validate snapshot mappings, keys, TTL fields, and codecs at compile time
 
 If you are looking for the broader value story behind persistence plus caching, start with [State, Replay, and Queryable Data](/value/state-replay-and-queryable-data) and [Cache vs Persistence](/architecture/caching/cache-vs-persistence).
 
-Persistence pairs naturally with external [Query](/develop/connectors/catalogue) connectors. Query connectors capture read-side facts from existing databases or external systems (including MongoDB via `query-mongodb-connector` and legacy JPA schemas via optional `query-jpa` / `query-hibernate-reactive` connectors); the persistence plugin stores the resulting business outputs as durable application snapshots without pulling Hibernate or JPA into TPF core.
+Persistence pairs naturally with external [Query](/develop/connectors/catalogue) connectors. Query connectors capture read-side facts from existing databases or external systems (including MongoDB via `query-mongodb-connector`, AWS DynamoDB via `query-dynamodb-connector`, and legacy JPA schemas via optional `query-jpa` / `query-hibernate-reactive` connectors); the persistence plugin stores the resulting business outputs as durable application snapshots without pulling Hibernate or JPA into TPF core.
 
 ## Provider landscape
 
-Core `persistence-plugin` owns the database-free persistence orchestration (`PersistenceService`, `PersistenceManager`, `DemandDrivenBatchOperator`, and configuration guards), while companion driver plugins implement the portable `PersistenceProvider<T>` SPI ([ADR-0100](/decisions/0100-compile-time-sql-snapshot-persistence), [ADR-0104](/decisions/0104-mongodb-snapshot-persistence-and-query-connector)):
+Core `persistence-plugin` owns the database-free persistence orchestration (`PersistenceService`, `PersistenceManager`, `DemandDrivenBatchOperator`, `SnapshotDocumentAdapterRegistry`, and configuration guards), while companion driver plugins implement the portable `PersistenceProvider<T>` SPI ([ADR-0100](/decisions/0100-compile-time-sql-snapshot-persistence), [ADR-0104](/decisions/0104-mongodb-snapshot-persistence-and-query-connector), [ADR-0105](/decisions/0105-dynamodb-snapshot-persistence-and-query-connector)):
 
 | Plugin & Provider | Execution model | Default parallelism hints | Native batch & conflict support | Best fit |
 | --- | --- | --- | --- | --- |
 | `persistence-sql-plugin`: `ReactiveSqlPersistenceProvider` *(default SQL on Quarkus)* | Vert.x Mutiny `Pool` (`quarkus-reactive-pg-client`, `executeBatch`) | `RELAXED`, `SAFE` | `INSERT`, `ON CONFLICT ("<pk>") DO NOTHING`, `ON CONFLICT ("<pk>") DO UPDATE` | Default for Quarkus reactive pipelines persisting relational snapshots |
 | `persistence-sql-plugin`: `JdbcSqlPersistenceProvider` *(portable / Virtual Threads / H2)* | Standard `javax.sql.DataSource` + `PreparedStatement.addBatch()`, automatically offloaded off Vert.x event-loop threads (`Context.isOnEventLoopThread()`) | `RELAXED`, `SAFE` | Dialect-driven `INSERT`, native PK-targeted ignore (PostgreSQL), native PK-targeted upsert (PostgreSQL/H2); plain `INSERT` + per-item fallback where a dialect lacks PK-only conflict targeting (MySQL, H2 `ignore`) | Embedded H2 apps, virtual-thread Quarkus deployments, and portable JDBC runtimes (no `quarkus-reactive-pg-client` required) |
 | `persistence-mongodb-plugin`: `MongoPersistenceProvider` *(NoSQL document store)* | Quarkus `ReactiveMongoClient` (`quarkus-mongodb-client`, ordered `bulkWrite` / `insertMany`) | `RELAXED`, `SAFE` | Ordered `insertMany` (`fail` with partial-batch prefix reporting), atomic `_id`-targeted `$setOnInsert` upsert (`ignore`), atomic `replaceOne` upsert (`upsert`) | Quarkus reactive pipelines persisting nested canonical records directly as BSON documents in MongoDB |
+| `persistence-dynamodb-plugin`: `DynamoDbPersistenceProvider` *(AWS DynamoDB)* | AWS SDK v2 `DynamoDbAsyncClient` (`quarkus-amazon-dynamodb`, conditional `PutItem` and 25-item `BatchWriteItem`) | `RELAXED`, `SAFE` | Ordered conditional `PutItem` (`fail` with exact committed prefix reporting), first-write-wins bounded-concurrent conditional `PutItem` (`ignore`), 25-item chunked `BatchWriteItem` with unprocessed-item backoff (`upsert`), plus `@SnapshotTtl` epoch-seconds TTL | AWS-native and serverless Quarkus pipelines persisting canonical records in single-table or per-entity DynamoDB tables |
 
 ```mermaid
 flowchart LR
     REC["Canonical Immutable Record\n(direct or mappings.persistence)"] --> COMP["pipelineframework-compiler\n(Build Time)"]
     COMP --> SQL_ADP["SnapshotSqlAdapter<T>\n+ META-INF/pipeline/sql/*.sql"]
-    COMP --> DOC_ADP["SnapshotDocumentAdapter<T>\n(Zero-reflection BSON binder)"]
+    COMP --> DOC_ADP["SnapshotDocumentAdapter<T>\n(Zero-reflection DocumentSink binder)"]
     SQL_ADP --> CORE["persistence-plugin\n(DB-free core)"]
     DOC_ADP --> CORE
     CORE -->|"persistence-sql-plugin"| RX["ReactiveSqlPersistenceProvider\n/ JdbcSqlPersistenceProvider"]
     CORE -->|"persistence-mongodb-plugin"| MDB_P["MongoPersistenceProvider\n(ReactiveMongoClient)"]
+    CORE -->|"persistence-dynamodb-plugin"| DDB_P["DynamoDbPersistenceProvider\n(DynamoDbAsyncClient)"]
     RX --> DB[("Relational Database\n(PostgreSQL / MySQL / H2)")]
     MDB_P --> MDB[("MongoDB")]
+    DDB_P --> DDB[("Amazon DynamoDB")]
 ```
 
 To pin a specific provider in production, set `persistence.provider.class=<fqcn>` (and keep `-Apersistence.provider.class=<fqcn>` or `-Apersistence.backend=sql|document|both` aligned when configuring build-time options).
@@ -47,18 +50,18 @@ To pin a specific provider in production, set `persistence.provider.class=<fqcn>
 At build time, `pipelineframework-compiler` selects the matching backend (`PersistenceBackendSelector`) and inspects every targeted persistence type:
 
 1. **SQL (`persistence-sql-plugin`):** `SnapshotSqlValidator` validates the schema and generates a CDI `@ApplicationScoped` `SnapshotSqlAdapter<T>` bean plus deterministic SQL DDL under `META-INF/pipeline/sql/<table_name>.sql` for Flyway, Liquibase, or opt-in dev/test bootstrap (`persistence.schema.auto-create=true`).
-2. **Document / MongoDB (`persistence-mongodb-plugin`):** `SnapshotDocumentValidator` validates keys, nested structures, cycles, and `DocumentCodec<T, S>` bindings and generates a zero-reflection `@ApplicationScoped` `SnapshotDocumentAdapter<T>` bean that maps `id` to `_id`, preserves nested records/collections/maps, and omits absent `Optional<T>` fields per [ADR-0016](/decisions/0016-field-presence-nullability-and-compatibility).
+2. **Document / NoSQL (`persistence-mongodb-plugin`, `persistence-dynamodb-plugin`):** `SnapshotDocumentValidator` validates keys, `@SnapshotTtl` fields, nested structures, cycles, and `DocumentCodec<T, S>` bindings and generates a zero-reflection `@ApplicationScoped` `SnapshotDocumentAdapter<T>` bean that maps keys, preserves nested records/collections/maps, emits TTL epoch seconds, and omits absent `Optional<T>` fields per [ADR-0016](/decisions/0016-field-presence-nullability-and-compatibility).
 
 Types that lack a resolvable primary key, declare unsupported field types without a registered `ColumnCodec<T, S>` or `DocumentCodec<T, S>`, or produce conflicting field names fail compilation early rather than failing at runtime.
 
 ## Demand-driven intra-execution batching
 
-Early reactive ORM designs bound every single `INSERT` to its own transaction and Vert.x duplicated context to keep a managed session safe across threads. With compile-time SQL snapshot persistence (`ReactiveSqlPersistenceProvider` and `JdbcSqlPersistenceProvider`), TPF lifts that single-row bottleneck on streaming (`Multi`) boundaries using **demand-driven ("coalesce-while-busy") batching** ([ADR-0099](/decisions/0099-demand-driven-intra-execution-persistence-batching), [ADR-0100](/decisions/0100-compile-time-sql-snapshot-persistence)).
+Early reactive ORM designs bound every single `INSERT` to its own transaction and Vert.x duplicated context to keep a managed session safe across threads. With compile-time snapshot persistence (`ReactiveSqlPersistenceProvider`, `JdbcSqlPersistenceProvider`, `MongoPersistenceProvider`, and `DynamoDbPersistenceProvider`), TPF lifts that single-row bottleneck on streaming (`Multi`) boundaries using **demand-driven ("coalesce-while-busy") batching** ([ADR-0099](/decisions/0099-demand-driven-intra-execution-persistence-batching), [ADR-0100](/decisions/0100-compile-time-sql-snapshot-persistence), [ADR-0104](/decisions/0104-mongodb-snapshot-persistence-and-query-connector), [ADR-0105](/decisions/0105-dynamodb-snapshot-persistence-and-query-connector)).
 
 Instead of buffering for a fixed count or waiting on a flush timer, `DemandDrivenBatchOperator` obeys two simple rules:
 
-1. **Zero timer stall:** When idle, the first arriving item starts a database transaction immediately. A single-item stream or low-traffic REST flow pays zero batching delay.
-2. **Coalesce while busy, strictly bounded by downstream demand:** While a database transaction is in flight, items that arrive from upstream accumulate up to `min(persistence.batch.max-size, outstandingDownstreamDemand)` and commit together in the very next single transaction (`Pool.withTransaction(...executeBatch)` or JDBC `PreparedStatement.executeBatch()`).
+1. **Zero timer stall:** When idle, the first arriving item starts a write immediately. A single-item stream or low-traffic REST flow pays zero batching delay.
+2. **Coalesce while busy, strictly bounded by downstream demand:** While a write is in flight, items that arrive from upstream accumulate up to `min(persistence.batch.max-size, outstandingDownstreamDemand)` and execute together in the next batch (a single SQL transaction via `Pool.withTransaction(...executeBatch)` / JDBC `PreparedStatement.executeBatch()`, an ordered MongoDB `insertMany` / `bulkWrite`, or DynamoDB ordered conditional `PutItem` / 25-item `BatchWriteItem` chunks).
 
 ```mermaid
 flowchart TD
@@ -86,9 +89,12 @@ Key invariants of this model:
 
 ### Rollbacks, conflicts, and race conditions
 
-A natural question when moving from one-transaction-per-row to batched writes is: *if `r1` and `r2` share a batch transaction and `r2` fails, doesn't rolling back the batch lose `r1`?*
+A natural question when moving from one-write-per-row to batched writes is: *if `r1` and `r2` share a batch and `r2` fails, what happens to `r1`?*
 
-No — rollback of the batch attempt is followed immediately by scoped recovery before anything is emitted downstream:
+- **Relational SQL (`persistence-sql-plugin`):** Each batch executes inside one SQL transaction. When a batch write (`executeBatch([r1, r2, r3])`) fails on `r2`, the database rolls back the entire transaction so none of `[r1, r2, r3]` has committed or moved downstream, and `PersistenceService` automatically isolates the failing chunk per item.
+- **NoSQL partial-commit reporting (`persistence-mongodb-plugin` and `persistence-dynamodb-plugin`):** Document and DynamoDB batch writes do not wrap an arbitrary batch in one multi-item rollback transaction. Instead, ordered `fail` batches (`MongoPersistenceProvider` ordered `insertMany`, `DynamoDbPersistenceProvider` ordered conditional `PutItem`) and sequential DynamoDB 25-item `BatchWriteItem` chunks surface `PartialBatchPersistenceException` carrying the **exact confirmed committed prefix** (`0..k-1`), allowing `DemandDrivenBatchOperator` to emit already-committed prefix items downstream before terminating with the failure (without ever emitting unconfirmed items). Pair batched persistence with `persistence.duplicate-key=ignore` or `upsert` and deterministic snapshot IDs for idempotent recovery.
+
+For SQL batches, rollback of the batch attempt is followed immediately by scoped recovery before anything is emitted downstream:
 
 1. **Batch rollback without premature emission:** When a batch write (`executeBatch([r1, r2, r3])`) fails on `r2` (for example due to a duplicate key under `fail`, a non-native dialect, or a constraint violation), the database rolls back the entire transaction. None of `[r1, r2, r3]` has been committed or emitted downstream.
 2. **Automatic chunk isolation (`PersistenceService`):**
@@ -159,8 +165,8 @@ Provider thread safety and domain write ordering are distinct concerns:
 The persistence plugin is split into three composable pieces:
 
 1. **Core plugin library:** the database-free `org.pipelineframework:persistence-plugin` artefact owned by `pipelineframework-runtime`.
-2. **Driver plugin library:** `org.pipelineframework:persistence-sql-plugin` (reactive PostgreSQL/MySQL and JDBC SQL providers) or `org.pipelineframework:persistence-mongodb-plugin` (reactive MongoDB document provider), both version-managed by `pipelineframework-bom`.
-3. **Service host module:** for example, `persistence-svc` (in modular/HA layouts) or `monolith-svc` (in monolith layouts), which depends on your `common` module (domain types and mappers), `persistence-plugin`, the chosen driver plugin, and its matching Quarkus client extension (`quarkus-reactive-pg-client`, `quarkus-jdbc-*`, or `quarkus-mongodb-client`).
+2. **Driver plugin library:** `org.pipelineframework:persistence-sql-plugin` (reactive PostgreSQL/MySQL and JDBC SQL providers), `org.pipelineframework:persistence-mongodb-plugin` (reactive MongoDB document provider), or `org.pipelineframework:persistence-dynamodb-plugin` (non-blocking AWS DynamoDB provider), all version-managed by `pipelineframework-bom`.
+3. **Service host module:** for example, `persistence-svc` (in modular/HA layouts) or `monolith-svc` (in monolith layouts), which depends on your `common` module (domain types and mappers), `persistence-plugin`, the chosen driver plugin, and its matching Quarkus client extension (`quarkus-reactive-pg-client`, `quarkus-jdbc-*`, `quarkus-mongodb-client`, or `quarkus-amazon-dynamodb`).
 
 Declare the persistence plugin in `pipeline.tpl` and attach it where records should be persisted with `and persist`:
 

@@ -105,6 +105,12 @@
       "note": "Published from the standalone connectors repository"
     },
     {
+      "artifactId": "query-dynamodb-connector",
+      "packaging": "jar",
+      "ownership": "external",
+      "note": "Published from the standalone connectors repository"
+    },
+    {
       "artifactId": "query-hibernate-common",
       "packaging": "jar",
       "ownership": "external",
@@ -274,6 +280,12 @@
     },
     {
       "artifactId": "persistence-mongodb-plugin",
+      "packaging": "jar",
+      "ownership": "external",
+      "note": "Published from the standalone pipelineframework-runtime repository"
+    },
+    {
+      "artifactId": "persistence-dynamodb-plugin",
       "packaging": "jar",
       "ownership": "external",
       "note": "Published from the standalone pipelineframework-runtime repository"

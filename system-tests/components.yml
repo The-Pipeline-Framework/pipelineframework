@@ -48,6 +48,7 @@
       "buildJavaVersion": 21,
       "allowedCoordinates": [
         "org.pipelineframework:cache-plugin:jar",
+        "org.pipelineframework:persistence-dynamodb-plugin:jar",
         "org.pipelineframework:persistence-mongodb-plugin:jar",
         "org.pipelineframework:persistence-plugin:jar",
         "org.pipelineframework:persistence-sql-plugin:jar",
@@ -131,6 +132,7 @@
         "org.pipelineframework:mcp-contract:jar",
         "org.pipelineframework:object-ingest-connector:jar",
         "org.pipelineframework:pipelineframework-connectors-parent:pom",
+        "org.pipelineframework:query-dynamodb-connector:jar",
         "org.pipelineframework:query-hibernate-common:jar",
         "org.pipelineframework:query-hibernate-reactive-connector:jar",
         "org.pipelineframework:query-jpa-connector:jar",

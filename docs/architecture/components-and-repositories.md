@@ -89,7 +89,7 @@ into a Quarkus deployment module.
 The runtime repository publishes the Quarkus runtime/deployment artefacts, optional Quarkus runtime extensions
 (`pipelineframework-runtime-grpc`, `pipelineframework-runtime-aws`, `pipelineframework-runtime-kafka`, and
 `pipelineframework-runtime-release-resolver`), the Spring foreign-host starter, and foundational plugin artefacts
-(`persistence-plugin`, `persistence-sql-plugin`, `persistence-mongodb-plugin`, `cache-plugin`, and `repository-plugin`).
+(`persistence-plugin`, `persistence-sql-plugin`, `persistence-mongodb-plugin`, `persistence-dynamodb-plugin`, `cache-plugin`, and `repository-plugin`).
 The paired Quarkus artefacts may evolve atomically inside that repository while their dependencies on compiler and
 contract artefacts remain ordinary released dependencies.
 
