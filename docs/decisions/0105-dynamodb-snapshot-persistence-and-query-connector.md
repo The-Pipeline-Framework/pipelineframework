@@ -44,7 +44,7 @@ flowchart LR
 ### 2. Single-table default with `resolveTable(entityType)` seam and self-describing keys (`persistence-dynamodb-plugin`)
 
 - **Shared `SnapshotDocumentAdapterRegistry`:** Moved from `persistence-mongodb-plugin` into database-free `persistence-plugin` (keeping its existing FQCN) so MongoDB and DynamoDB providers share one CDI registry without duplication.
-- **Single-table default with per-entity promotion:** `DynamoDbTableResolver` resolves the target table via `persistence.dynamodb.entity-tables.<collectionName>` when present, falling back to `persistence.dynamodb.table` and prepending optional `persistence.dynamodb.table-prefix`. Starting on a single shared table requires one table configuration, while moving a high-throughput entity to a dedicated table is a one-line configuration override with zero code changes.
+- **Single-table default with per-entity promotion:** `DynamoDbTableResolver` resolves the target table via `persistence.dynamodb.entity-tables.<collectionName>` when present, falling back to `persistence.dynamodb.table` and prepending optional `persistence.dynamodb.table-prefix`. Starting on a single shared table requires one table configuration; moving a high-throughput entity to a dedicated table requires no application code changes, though operators must provision the new table, migrate existing snapshots if historical continuity is required, and update any read-side `dynamodb.query` steps (`config.table`) targeting that entity.
 - **Self-describing keys (`DynamoDbKeyCodec`):** Regardless of whether entities share one table or reside in dedicated tables, keys always carry the entity prefix (`%` and `#` escaped as `%25` and `%23`):
   - Single ID: `pk = "<entityType>#<id>"`, `sk = "<entityType>#<id>"` (plus canonical `id` stored as a top-level attribute for direct read-side record projection).
   - Composite ID (`id1, id2, ...`): `pk = "<entityType>#<id1>"`, `sk = "<id2>[#<id3>...]"`.
@@ -68,7 +68,7 @@ flowchart LR
 
 ## Rationale
 
-- **Single-table default with `resolveTable` seam minimizes onboarding friction and migration cost:** Applications start with one DynamoDB table (`persistence.dynamodb.table`) and self-describing keys; promoting any hot entity to a dedicated table requires only `persistence.dynamodb.entity-tables.<collectionName>=<table>` with no key-format or application code changes.
+- **Single-table default with `resolveTable` seam minimizes onboarding friction and migration cost:** Applications start with one DynamoDB table (`persistence.dynamodb.table`) and self-describing keys; promoting a hot entity to a dedicated table keeps the exact same key format and application code by setting `persistence.dynamodb.entity-tables.<collectionName>=<table>` alongside provisioning the dedicated table, migrating existing items, and updating read-side `dynamodb.query` step table targets.
 - **Reusing `SnapshotDocumentAdapter<T>` avoids parallel adapter models:** Sharing the compiler-generated document adapter SPI and `SnapshotDocumentAdapterRegistry` across MongoDB and DynamoDB guarantees consistent build-time validation, zero reflection, and GraalVM native-image compatibility.
 - **Explicit `get.item` and `query.partition` prevent accidental table scans:** Requiring an exact key or partition key makes cost and latency predictable at authoring time while keeping `QueryStepSupport` capture/replay deterministic.
 

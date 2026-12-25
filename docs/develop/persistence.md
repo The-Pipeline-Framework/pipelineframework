@@ -288,7 +288,7 @@ quarkus.dynamodb.async-client.type=netty
 
 # Single-table default (shared across entities with self-describing keys)
 persistence.dynamodb.table=app-snapshots
-# Optional one-line promotion of a hot entity to its own dedicated table
+# Optional per-entity dedicated table override (also migrate existing items & update query config.table)
 # persistence.dynamodb.entity-tables.payment_record=payments-hot
 persistence.duplicate-key=ignore
 # Opt-in dev/test bootstrap (keep false in production)
@@ -297,8 +297,23 @@ persistence.duplicate-key=ignore
 
 When `persistence-dynamodb-plugin` is on the compile classpath (or `-Apersistence.backend=dynamodb` is passed to `maven-compiler-plugin`), `pipelineframework-compiler` emits zero-reflection `SnapshotDocumentAdapter<T>` CDI beans:
 
-- **Single-table default with self-describing keys:** Every entity encodes its primary key as `<entityType>#<id>` (`pk = sk = "<entityType>#<id>"` for single IDs, or `pk = "<entityType>#<id1>"`, `sk = "<id2>[#<id3>...]"` for composite `@SnapshotId` keys), alongside `_entityType` and the canonical `id` attribute. Moving an entity to a dedicated table via `persistence.dynamodb.entity-tables.<collectionName>` requires zero code changes.
-- **Native TTL with `@SnapshotTtl`:** Annotate a single top-level `Instant`, `OffsetDateTime`, `long`, `Long`, or `Optional<...>` field with `@SnapshotTtl` to materialize Unix epoch seconds (`N`) into both the domain field and `persistence.dynamodb.ttl-attribute` (default `ttl`). `null` or `Optional.empty()` omits the TTL attribute so the item does not expire.
+- **Single-table default with self-describing keys:** Every key component escapes `%` as `%25` and `#` as `%23` (for example, entity `payment_record` with ID `a#b` encodes as `payment_record#a%23b`). Single-ID snapshots store `pk = sk = "<escapedEntityType>#<escapedId>"` alongside `_entityType` and the canonical `id` attribute; composite `@SnapshotId` snapshots store `pk = "<escapedEntityType>#<escapedId1>"` and `sk = "<escapedId2>[#<escapedId3>...]"`. Moving a hot entity to a dedicated table via `persistence.dynamodb.entity-tables.<collectionName>` keeps the same key format and requires zero application code changes, though operators must provision the dedicated table, migrate existing snapshots if needed, and point any read-side `dynamodb.query` steps (`config.table`) to the new table.
+- **Native TTL with `@SnapshotTtl`:** Annotate a single top-level `Instant`, `OffsetDateTime`, `long`, `Long`, or `Optional<...>` field with `@SnapshotTtl` to materialize Unix epoch seconds (`N`) into both the domain field and `persistence.dynamodb.ttl-attribute` (default `ttl`). `null` or `Optional.empty()` omits the TTL attribute so the item does not expire. **Writing the epoch-seconds attribute alone does not activate expiration** — in production (where `auto-create-table=false`), enable DynamoDB TTL on every table hosting `@SnapshotTtl` entities using the configured `ttl-attribute` name.
+- **Production table and TTL provisioning:** Provision snapshot tables via Terraform/CloudFormation or AWS CLI before deploying (matching `pk-attribute`, `sk-attribute`, and `ttl-attribute`):
+
+```bash
+aws dynamodb create-table \
+  --table-name app-snapshots \
+  --attribute-definitions AttributeName=pk,AttributeType=S AttributeName=sk,AttributeType=S \
+  --key-schema AttributeName=pk,KeyType=HASH AttributeName=sk,KeyType=RANGE \
+  --billing-mode PAY_PER_REQUEST
+
+# Required whenever any snapshot mapped to this table uses @SnapshotTtl
+aws dynamodb update-time-to-live \
+  --table-name app-snapshots \
+  --time-to-live-specification "Enabled=true, AttributeName=ttl"
+```
+
 - **Non-blocking conflict and batch policies:** `fail` issues ordered conditional `PutItem` calls with exact `PartialBatchPersistenceException` prefix reporting; `ignore` deduplicates duplicate keys within a batch (first-write-wins) and runs bounded-concurrent conditional `PutItem` calls (`persistence.dynamodb.max-concurrency`); `upsert` chunks into 25-item `BatchWriteItem` requests with last-write-wins chunk deduplication and exponential backoff for `unprocessedItems`.
 
 For reading DynamoDB items or partitions inside a pipeline step with Query capture and replay, pair `persistence-dynamodb-plugin` with [DynamoDB Query Connector](/develop/connectors/dynamodb-query).

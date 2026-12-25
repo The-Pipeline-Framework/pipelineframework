@@ -140,10 +140,10 @@ Every attribute path segment is validated (`[A-Za-z_][A-Za-z0-9_-]*`) and aliase
 
 | Operator | Supported in `sortCondition` | Supported in `filter` | Meaning |
 | --- | --- | --- | --- |
-| `eq`, `lt`, `lte`, `gt`, `gte` | Yes | Yes | Typed scalar comparison (`S`, `N`, `B`, `BOOL`). |
+| `eq`, `lt`, `lte`, `gt`, `gte` | Yes | Yes | Typed scalar comparison (`S`, `N`, `B` in `sortCondition`; additionally `BOOL` in `filter`). |
 | `ne` | No | Yes | Inequality (`<>`). |
-| `between` | Yes | Yes | Inclusive range (`BETWEEN :low AND :high`; inverted bounds rejected). |
-| `beginsWith` | Yes | Yes | String prefix match (`begins_with`). |
+| `between` | Yes | Yes | Inclusive range (`BETWEEN :low AND :high`; inverted bounds rejected using unsigned UTF-8 byte order for strings, numeric order for numbers, and unsigned byte order for binary). |
+| `beginsWith` | Yes | Yes | String (`S`) or binary (`B`) prefix match (`begins_with`). |
 | `in` | No | Yes | Set membership (`IN (...)`, up to 100 values; supports `input.<path>` collections/arrays). |
 | `contains` | No | Yes | Substring or set/list membership (`contains`). |
 | `exists` | No | Yes | Attribute presence (`attribute_exists` \| `attribute_not_exists`). |

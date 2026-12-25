@@ -236,7 +236,7 @@ Prefix: `persistence`
 | `persistence.mongodb.collection-prefix` | string | none | Optional prefix prepended to derived or `@SnapshotCollection` collection names in `persistence-mongodb-plugin`. |
 | `persistence.dynamodb.table` | string | none | Default shared DynamoDB table name used by `persistence-dynamodb-plugin` (`DynamoDbPersistenceProvider`) when no per-entity override exists. |
 | `persistence.dynamodb.table-prefix` | string | none | Optional prefix prepended to every resolved DynamoDB table name in `persistence-dynamodb-plugin`. |
-| `persistence.dynamodb.entity-tables.<collection>` | map | empty | Per-entity DynamoDB table override keyed by `DocumentCollectionSpec.collectionName()`, allowing a hot entity to move to a dedicated table with zero code changes. |
+| `persistence.dynamodb.entity-tables.<collection>` | map | empty | Per-entity DynamoDB table override keyed by `DocumentCollectionSpec.collectionName()`, routing writes for that entity to a dedicated table with zero code changes (provision the table, migrate existing snapshots if needed, and update read-side `dynamodb.query` `config.table` targets accordingly). |
 | `persistence.dynamodb.pk-attribute` | string | `pk` | DynamoDB partition-key attribute name in `persistence-dynamodb-plugin`. |
 | `persistence.dynamodb.sk-attribute` | string | `sk` | DynamoDB sort-key attribute name in `persistence-dynamodb-plugin`. |
 | `persistence.dynamodb.entity-type-attribute` | string | `_entityType` | Attribute storing the entity collection discriminator in `persistence-dynamodb-plugin`. |

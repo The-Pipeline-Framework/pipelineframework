@@ -56,12 +56,12 @@ Types that lack a resolvable primary key, declare unsupported field types withou
 
 ## Demand-driven intra-execution batching
 
-Early reactive ORM designs bound every single `INSERT` to its own transaction and Vert.x duplicated context to keep a managed session safe across threads. With compile-time SQL snapshot persistence (`ReactiveSqlPersistenceProvider` and `JdbcSqlPersistenceProvider`), TPF lifts that single-row bottleneck on streaming (`Multi`) boundaries using **demand-driven ("coalesce-while-busy") batching** ([ADR-0099](/decisions/0099-demand-driven-intra-execution-persistence-batching), [ADR-0100](/decisions/0100-compile-time-sql-snapshot-persistence)).
+Early reactive ORM designs bound every single `INSERT` to its own transaction and Vert.x duplicated context to keep a managed session safe across threads. With compile-time snapshot persistence (`ReactiveSqlPersistenceProvider`, `JdbcSqlPersistenceProvider`, `MongoPersistenceProvider`, and `DynamoDbPersistenceProvider`), TPF lifts that single-row bottleneck on streaming (`Multi`) boundaries using **demand-driven ("coalesce-while-busy") batching** ([ADR-0099](/decisions/0099-demand-driven-intra-execution-persistence-batching), [ADR-0100](/decisions/0100-compile-time-sql-snapshot-persistence), [ADR-0104](/decisions/0104-mongodb-snapshot-persistence-and-query-connector), [ADR-0105](/decisions/0105-dynamodb-snapshot-persistence-and-query-connector)).
 
 Instead of buffering for a fixed count or waiting on a flush timer, `DemandDrivenBatchOperator` obeys two simple rules:
 
-1. **Zero timer stall:** When idle, the first arriving item starts a database transaction immediately. A single-item stream or low-traffic REST flow pays zero batching delay.
-2. **Coalesce while busy, strictly bounded by downstream demand:** While a database transaction is in flight, items that arrive from upstream accumulate up to `min(persistence.batch.max-size, outstandingDownstreamDemand)` and commit together in the very next single transaction (`Pool.withTransaction(...executeBatch)` or JDBC `PreparedStatement.executeBatch()`).
+1. **Zero timer stall:** When idle, the first arriving item starts a write immediately. A single-item stream or low-traffic REST flow pays zero batching delay.
+2. **Coalesce while busy, strictly bounded by downstream demand:** While a write is in flight, items that arrive from upstream accumulate up to `min(persistence.batch.max-size, outstandingDownstreamDemand)` and execute together in the next batch (a single SQL transaction via `Pool.withTransaction(...executeBatch)` / JDBC `PreparedStatement.executeBatch()`, an ordered MongoDB `insertMany` / `bulkWrite`, or DynamoDB ordered conditional `PutItem` / 25-item `BatchWriteItem` chunks).
 
 ```mermaid
 flowchart TD
@@ -89,9 +89,12 @@ Key invariants of this model:
 
 ### Rollbacks, conflicts, and race conditions
 
-A natural question when moving from one-transaction-per-row to batched writes is: *if `r1` and `r2` share a batch transaction and `r2` fails, doesn't rolling back the batch lose `r1`?*
+A natural question when moving from one-write-per-row to batched writes is: *if `r1` and `r2` share a batch and `r2` fails, what happens to `r1`?*
 
-No — rollback of the batch attempt is followed immediately by scoped recovery before anything is emitted downstream:
+- **Relational SQL (`persistence-sql-plugin`):** Each batch executes inside one SQL transaction. When a batch write (`executeBatch([r1, r2, r3])`) fails on `r2`, the database rolls back the entire transaction so none of `[r1, r2, r3]` has committed or moved downstream, and `PersistenceService` automatically isolates the failing chunk per item.
+- **NoSQL partial-commit reporting (`persistence-mongodb-plugin` and `persistence-dynamodb-plugin`):** Document and DynamoDB batch writes do not wrap an arbitrary batch in one multi-item rollback transaction. Instead, ordered `fail` batches (`MongoPersistenceProvider` ordered `insertMany`, `DynamoDbPersistenceProvider` ordered conditional `PutItem`) and sequential DynamoDB 25-item `BatchWriteItem` chunks surface `PartialBatchPersistenceException` carrying the **exact confirmed committed prefix** (`0..k-1`), allowing `DemandDrivenBatchOperator` to emit already-committed prefix items downstream before terminating with the failure (without ever emitting unconfirmed items). Pair batched persistence with `persistence.duplicate-key=ignore` or `upsert` and deterministic snapshot IDs for idempotent recovery.
+
+For SQL batches, rollback of the batch attempt is followed immediately by scoped recovery before anything is emitted downstream:
 
 1. **Batch rollback without premature emission:** When a batch write (`executeBatch([r1, r2, r3])`) fails on `r2` (for example due to a duplicate key under `fail`, a non-native dialect, or a constraint violation), the database rolls back the entire transaction. None of `[r1, r2, r3]` has been committed or emitted downstream.
 2. **Automatic chunk isolation (`PersistenceService`):**
