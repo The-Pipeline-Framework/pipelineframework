@@ -222,6 +222,7 @@ const mainSidebar = [
                     {text: 'Import OpenAPI Operations', link: '/develop/connectors/openapi-import'},
                     {text: 'Import AsyncAPI Operations', link: '/develop/connectors/asyncapi-import'},
                     {text: 'MongoDB Query', link: '/develop/connectors/mongodb-query'},
+                    {text: 'DynamoDB Query', link: '/develop/connectors/dynamodb-query'},
                     {text: 'Stripe', link: '/develop/connectors/stripe'}
                 ]
             },

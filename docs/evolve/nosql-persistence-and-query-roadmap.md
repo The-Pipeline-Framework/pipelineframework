@@ -1,22 +1,12 @@
 # NoSQL Persistence and Query Roadmap
 
-[ADR-0104](/decisions/0104-mongodb-snapshot-persistence-and-query-connector) establishes TPF's DB-neutral persistence plugin split (`persistence-plugin`, `persistence-sql-plugin`, `persistence-mongodb-plugin`), compile-time `SnapshotDocumentAdapter<T>` generation, and the first NoSQL Query connector (`query-mongodb-connector` / `mongodb.query@1`) on Quarkus.
+[ADR-0104](/decisions/0104-mongodb-snapshot-persistence-and-query-connector) established TPF's DB-neutral persistence plugin split (`persistence-plugin`, `persistence-sql-plugin`, `persistence-mongodb-plugin`), compile-time `SnapshotDocumentAdapter<T>` generation, and `query-mongodb-connector` (`mongodb.query@1`) on Quarkus. [ADR-0105](/decisions/0105-dynamodb-snapshot-persistence-and-query-connector) subsequently shipped first-party AWS DynamoDB snapshot persistence (`persistence-dynamodb-plugin`), `@SnapshotTtl`, and `query-dynamodb-connector` (`dynamodb.query@1`).
 
-This design note captures three intentionally deferred follow-up workstreams so their constraints, semantic boundaries, and trade-offs stay visible without inflating the initial MongoDB slice.
+This design note tracks the remaining intentionally deferred NoSQL follow-up workstreams so their constraints, semantic boundaries, and trade-offs stay visible.
 
-## 1. DynamoDB Query connector (`dynamodb.query`)
+## 1. DynamoDB persistence and Query connector — Shipped ([ADR-0105](/decisions/0105-dynamodb-snapshot-persistence-and-query-connector))
 
-MongoDB was chosen first because document collections support flexible secondary predicates and cursor-backed total ordering cleanly alongside `persistence-mongodb-plugin`. A companion DynamoDB Query connector (`query-dynamodb-connector`, provider `dynamodb.query@1`) fits AWS-native TPF deployments that already use `pipelineframework-runtime-aws` and DynamoDB tables for business read models.
-
-### Proposed semantic contract
-
-- **Explicit separation from control-plane tables ([ADR-0008](/decisions/0008-separate-state-and-replay-authorities)):** `dynamodb.query` observes application-owned business tables only; TPF control-plane tables (`ExecutionStateStore`, `CommandEffectStore`, `QueryCaptureStore`, `Await*Store`) remain exclusively under framework SPI ownership.
-- **No implicit full-table `Scan`:**
-  - `get.item` (`ONE_TO_ONE`, `QueryOperation`, `QueryCapabilities.cacheable()`): exact partition key (+ optional sort key) lookup via `GetItem` with optional `ProjectionExpression` and `ConsistentRead` toggle.
-  - `query.partition` (`ONE_TO_MANY`, `StreamingQueryOperation`): executes DynamoDB `Query` exclusively with a required partition-key equality predicate (`KeyConditionExpression`), optional sort-key range/prefix predicate (`eq`, `lt`, `lte`, `gt`, `gte`, `between`, `begins_with`), optional secondary `FilterExpression`, optional GSI/LSI `indexName`, explicit `scanIndexForward` direction, and page-bounded reactive streaming (`DynamoDbAsyncClient.queryPaginator`) honoring downstream Reactive Streams demand.
-- **Total ordering and ADR-0019 guarantees:** Because DynamoDB returns items with equal GSI keys in no guaranteed order, adding base-table keys to `uniqueBy` or running `OrderingGuard` alone cannot make GSI ties repeatable for ADR-0019 ordinal child identity. Restrict `query.partition` to indexes whose partition + sort key uniquely orders matching items (or encode a deterministic tie-breaker suffix inside the index sort key itself), and use `OrderingGuard` strictly as a runtime invariant check.
-- **ADR-0016 presence vs nullability:** DynamoDB distinguishes missing attributes (`attribute_not_exists`) from explicit `AttributeValue.nul(true)` (`attribute_type(..., NULL)`), aligning cleanly with `exists` vs `isNull` in `mongodb.query@1`.
-- **Outcome classification:** Map `ProvisionedThroughputExceededException`, `ThrottlingException`, `RequestLimitExceededException`, and network timeouts to `QueryOutcome.TemporarilyUnavailable`; map IAM `AccessDeniedException` / `UnrecognizedClientException` to `QueryOutcome.AuthenticationRequired`.
+Delivered in `pipelineframework-contracts` (`@SnapshotTtl`, `DocumentCollectionSpec.ttlField`, `DocumentSink.putTtlEpochSeconds`), `pipelineframework-compiler` (DynamoDB backend detection + `@SnapshotTtl` codegen), `pipelineframework-runtime` (`persistence-dynamodb-plugin` with single-table default, `resolveTable(entityType)` per-entity overrides, self-describing keys, and opt-in dev/test table+TTL bootstrapping), and `pipelineframework-connectors` (`query-dynamodb-connector` / `dynamodb.query@1` with `get.item` and paginated `query.partition`, forbidding implicit `Scan`). See [DynamoDB Query Connector](/develop/connectors/dynamodb-query) and [Persistence](/develop/persistence#aws-dynamodb-persistence-dynamodb-plugin-serverless-nosql).
 
 ## 2. Optional runtime dynamic BSON / Jackson 3 codec path
 

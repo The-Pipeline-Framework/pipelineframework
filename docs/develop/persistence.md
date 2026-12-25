@@ -1,17 +1,18 @@
 # Persistence
 
-TPF persists pipeline outputs as immutable snapshots without pulling Hibernate or JPA into your application ([ADR-0100](/decisions/0100-compile-time-sql-snapshot-persistence), [ADR-0104](/decisions/0104-mongodb-snapshot-persistence-and-query-connector)). Core `persistence-plugin` is database-free and pairs with either `persistence-sql-plugin` (PostgreSQL, MySQL, H2) or `persistence-mongodb-plugin` (MongoDB). At build time, `pipelineframework-compiler` validates every persisted type and generates zero-reflection `SnapshotSqlAdapter<T>` (plus deterministic SQL DDL under `META-INF/pipeline/sql/`) or `SnapshotDocumentAdapter<T>` CDI beans.
+TPF persists pipeline outputs as immutable snapshots without pulling Hibernate or JPA into your application ([ADR-0100](/decisions/0100-compile-time-sql-snapshot-persistence), [ADR-0104](/decisions/0104-mongodb-snapshot-persistence-and-query-connector), [ADR-0105](/decisions/0105-dynamodb-snapshot-persistence-and-query-connector)). Core `persistence-plugin` is database-free and pairs with `persistence-sql-plugin` (PostgreSQL, MySQL, H2), `persistence-mongodb-plugin` (MongoDB), or `persistence-dynamodb-plugin` (AWS DynamoDB). At build time, `pipelineframework-compiler` validates every persisted type and generates zero-reflection `SnapshotSqlAdapter<T>` (plus deterministic SQL DDL under `META-INF/pipeline/sql/`) or `SnapshotDocumentAdapter<T>` CDI beans.
 
 For the architectural rationale, batching semantics, and Await boundary interactions, see [Persistence Plugin](/architecture/persistence). For production monitoring, pool sizing, and incident triage, see [Persistence Operations](/operate/persistence).
 
 ```mermaid
 flowchart LR
     TPL["pipeline.tpl\n(and persist)"] --> COMP["pipelineframework-compiler"]
-    REC["Canonical Java record\n(@SnapshotTable or @SnapshotCollection)"] --> COMP
+    REC["Canonical Java record\n(@SnapshotTable / @SnapshotCollection / @SnapshotTtl)"] --> COMP
     COMP --> SQL_ADP["SnapshotSqlAdapter<T>\n+ META-INF/pipeline/sql/*.sql"]
-    COMP --> DOC_ADP["SnapshotDocumentAdapter<T>\nZero-reflection BSON binding"]
+    COMP --> DOC_ADP["SnapshotDocumentAdapter<T>\nZero-reflection DocumentSink binding"]
     SQL_ADP --> SQL_P["persistence-sql-plugin\nReactiveSql / JdbcSql"]
     DOC_ADP --> MDB_P["persistence-mongodb-plugin\nMongoPersistenceProvider"]
+    DOC_ADP --> DDB_P["persistence-dynamodb-plugin\nDynamoDbPersistenceProvider"]
 ```
 
 ## Persisting canonical records directly
@@ -151,6 +152,7 @@ flowchart TD
     Q1 -->|"MySQL on Quarkus\n(relational reactive)"| RX_MY["persistence-sql-plugin\nReactiveSqlPersistenceProvider (default)\nquarkus-reactive-mysql-client"]
     Q1 -->|"Embedded H2 / Virtual Threads\n/ portable JDBC"| JDBC["persistence-sql-plugin\nJdbcSqlPersistenceProvider\nquarkus-jdbc-h2 or quarkus-jdbc-postgresql"]
     Q1 -->|"MongoDB on Quarkus\n(NoSQL document store)"| MONGO["persistence-mongodb-plugin\nMongoPersistenceProvider\nquarkus-mongodb-client"]
+    Q1 -->|"AWS DynamoDB on Quarkus\n(serverless NoSQL)"| DYNAMO["persistence-dynamodb-plugin\nDynamoDbPersistenceProvider\nquarkus-amazon-dynamodb"]
 ```
 
 ### Reactive SQL (`persistence-sql-plugin` — default SQL)
@@ -256,6 +258,50 @@ When `persistence-mongodb-plugin` is on the compile classpath (or `-Apersistence
 - **Native BSON types and atomic conflict policies:** `BigDecimal` encodes as BSON `Decimal128`, `Instant` as BSON `Date`, `byte[]` as `Binary`, and `UUID`/ISO dates/`Currency`/`Path`/enums as `String`. Batched `ignore` uses atomic `_id`-targeted `$setOnInsert` upserts (failing closed on secondary unique index violations), `upsert` uses atomic `replaceOne(..., upsert=true)`, and `fail` reports committed ordered prefixes via `PartialBatchPersistenceException`.
 
 For reading MongoDB documents inside a pipeline step with Query capture and replay, pair `persistence-mongodb-plugin` with [MongoDB Query Connector](/develop/connectors/mongodb-query).
+
+### AWS DynamoDB (`persistence-dynamodb-plugin` — serverless NoSQL)
+
+Use `persistence-dynamodb-plugin` to persist canonical immutable `record`s directly into Amazon DynamoDB via AWS SDK v2 `DynamoDbAsyncClient` without Hibernate or reflection ([ADR-0105](/decisions/0105-dynamodb-snapshot-persistence-and-query-connector)):
+
+```xml
+<dependency>
+    <groupId>org.pipelineframework</groupId>
+    <artifactId>persistence-plugin</artifactId>
+</dependency>
+<dependency>
+    <groupId>org.pipelineframework</groupId>
+    <artifactId>persistence-dynamodb-plugin</artifactId>
+</dependency>
+<dependency>
+    <groupId>io.quarkiverse.amazonservices</groupId>
+    <artifactId>quarkus-amazon-dynamodb</artifactId>
+</dependency>
+<dependency>
+    <groupId>software.amazon.awssdk</groupId>
+    <artifactId>netty-nio-client</artifactId>
+</dependency>
+```
+
+```properties
+quarkus.dynamodb.aws.region=eu-west-1
+quarkus.dynamodb.async-client.type=netty
+
+# Single-table default (shared across entities with self-describing keys)
+persistence.dynamodb.table=app-snapshots
+# Optional one-line promotion of a hot entity to its own dedicated table
+# persistence.dynamodb.entity-tables.payment_record=payments-hot
+persistence.duplicate-key=ignore
+# Opt-in dev/test bootstrap (keep false in production)
+%dev.persistence.dynamodb.auto-create-table=true
+```
+
+When `persistence-dynamodb-plugin` is on the compile classpath (or `-Apersistence.backend=dynamodb` is passed to `maven-compiler-plugin`), `pipelineframework-compiler` emits zero-reflection `SnapshotDocumentAdapter<T>` CDI beans:
+
+- **Single-table default with self-describing keys:** Every entity encodes its primary key as `<entityType>#<id>` (`pk = sk = "<entityType>#<id>"` for single IDs, or `pk = "<entityType>#<id1>"`, `sk = "<id2>[#<id3>...]"` for composite `@SnapshotId` keys), alongside `_entityType` and the canonical `id` attribute. Moving an entity to a dedicated table via `persistence.dynamodb.entity-tables.<collectionName>` requires zero code changes.
+- **Native TTL with `@SnapshotTtl`:** Annotate a single top-level `Instant`, `OffsetDateTime`, `long`, `Long`, or `Optional<...>` field with `@SnapshotTtl` to materialize Unix epoch seconds (`N`) into both the domain field and `persistence.dynamodb.ttl-attribute` (default `ttl`). `null` or `Optional.empty()` omits the TTL attribute so the item does not expire.
+- **Non-blocking conflict and batch policies:** `fail` issues ordered conditional `PutItem` calls with exact `PartialBatchPersistenceException` prefix reporting; `ignore` deduplicates duplicate keys within a batch (first-write-wins) and runs bounded-concurrent conditional `PutItem` calls (`persistence.dynamodb.max-concurrency`); `upsert` chunks into 25-item `BatchWriteItem` requests with last-write-wins chunk deduplication and exponential backoff for `unprocessedItems`.
+
+For reading DynamoDB items or partitions inside a pipeline step with Query capture and replay, pair `persistence-dynamodb-plugin` with [DynamoDB Query Connector](/develop/connectors/dynamodb-query).
 
 ## Schema DDL and production migrations
 

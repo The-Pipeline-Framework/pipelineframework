@@ -10,8 +10,9 @@ ROOT = Path(__file__).resolve().parents[2]
 ARTIFACTS = ["conversation-context-connector", "decision-query-connector", "decision-query-jev-connector",
              "representation-provider-file", "host-quickbooks-mcp", "stripe-connector",
              "asyncapi-connector", "asyncapi-transport-http", "asyncapi-transport-aws",
-             "query-mongodb-connector"]
-RUNTIME_ARTIFACTS = ["persistence-plugin", "persistence-sql-plugin", "persistence-mongodb-plugin"]
+             "query-mongodb-connector", "query-dynamodb-connector"]
+RUNTIME_ARTIFACTS = ["persistence-plugin", "persistence-sql-plugin", "persistence-mongodb-plugin",
+                     "persistence-dynamodb-plugin"]
 repository = ROOT / ".m2/repository"
 with tempfile.TemporaryDirectory(prefix="tpf-bom-consumer-") as temporary:
     directory = Path(temporary)
