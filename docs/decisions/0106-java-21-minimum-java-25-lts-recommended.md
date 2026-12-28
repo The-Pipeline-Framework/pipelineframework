@@ -7,7 +7,7 @@ status: accepted
 
 ## Context
 
-The Pipeline Framework (TPF) targets Quarkus 4 (`4.0.1`), which maintains **Java 21 as its minimum baseline** whilst adopting **Java 25 LTS as its recommended runtime** (and requiring GraalVM/Mandrel **25.0+** for native builds). OpenJDK 25 LTS delivers finalized language features from Java 22–25 (unnamed variables and patterns, stream gatherers, flexible constructor bodies, and module imports), Project Leyden AOT caching (JEP 483 / 514 / 515), and Compact Object Headers (JEP 519).
+The Pipeline Framework (TPF) targets Quarkus 4 (`4.0.1`), which maintains **Java 21 as its minimum baseline** whilst adopting **Java 25 LTS as its recommended runtime** (and requiring GraalVM/Mandrel **25.0+** for native builds). OpenJDK 25 LTS delivers finalised language features from Java 22–25 (unnamed variables and patterns, stream gatherers, flexible constructor bodies, and module imports), Project Leyden AOT caching (JEP 483 / 514 / 515), and Compact Object Headers (JEP 519).
 
 An unverified assumption of JDK 25 readiness across TPF repositories previously hid concrete build and runtime friction:
 
@@ -54,7 +54,7 @@ flowchart LR
 
 ### 2. Recommended Java 25 LTS runtime and application defaults
 
-- **Compiler readiness (`pipelineframework-compiler`):** `PipelineStepProcessor` reports `SourceVersion.latestSupported()` (at least `RELEASE_21`), eliminating `-source 25` annotation-processor warnings. Lombok is upgraded to `1.18.48` and JaCoCo to `0.8.14` across participating repositories, and stale `<enablePreview>true</enablePreview>` / `--enable-preview` flags are removed. Compiler tests verify `pipeline.tpl` projection, code generation, and zero compiler warnings for user code using finalized Java 22–25 language features (unnamed variables and patterns, stream gatherers, flexible constructor bodies, and module imports).
+- **Compiler readiness (`pipelineframework-compiler`):** `PipelineStepProcessor` reports `SourceVersion.latestSupported()` (at least `RELEASE_21`), eliminating `-source 25` annotation-processor warnings. Lombok is upgraded to `1.18.48` and JaCoCo to `0.8.14` across participating repositories, and stale `<enablePreview>true</enablePreview>` / `--enable-preview` flags are removed. Compiler tests verify `pipeline.tpl` projection, code generation, and zero compiler warnings for user code using finalised Java 22–25 language features (unnamed variables and patterns, stream gatherers, flexible constructor bodies, and module imports).
 - **Container / Jib defaults:** Application and example parent POMs pin the multi-architecture `docker.io/library/eclipse-temurin:25-jre-noble` digest (`linux/amd64`, `linux/arm64/v8`) whilst preserving non-root UID `185` and `JAVA_TOOL_OPTIONS`.
 - **AWS Lambda / `FUNCTION` defaults:** Parameterised AWS Durable deployment templates (`aws-durable-pinned-worker.yaml`, `aws-durable-shared-rest.yaml`) default to `java25` whilst retaining `AllowedValues: [java21, java25]`. Existing published profile contract identifiers (`aws-durable-java21-*`) remain unchanged so released deployment contracts are not broken.
 - **Packaging and performance ergonomics:** Quarkus `fast-jar` remains the unconditional default POM packaging. OpenJDK 25 Project Leyden AOT (`-Dquarkus.package.jar.type=aot-jar` + runtime-trained `app.aot`) and `-XX:+UseCompactObjectHeaders` (JEP 519) remain opt-in runtime optimisations. When combining both, `-XX:+UseCompactObjectHeaders` must match identically between AOT cache training and runtime boot.
@@ -79,7 +79,7 @@ Audit runs across `compiler`, `runtime`, `connectors`, `blocks`, `cli`, and pack
 
 - Library repositories (`contracts`, `compiler`, `runtime`, `connectors`, `blocks`) run owner CI matrices on both **OpenJDK 21 and OpenJDK 25** whilst asserting Java 21 bytecode (`major version: 65`).
 - `pipelineframework-cli` runs full verification (including container tests and Mandrel 25 native builds) on **OpenJDK 25**, asserts bytecode major versions (`65` for `tpf-deployment-*`, `69` for `tpf-cli`), and runs a dedicated OpenJDK 21 test job over the four shared deployment libraries.
-- Cross-repository system tests execute application suites (`examples`, `references`, `csvPayments`, `ragTurnkey`) on **OpenJDK 25** (`suiteJavaVersion: 25` in `system-tests/components.yml`) whilst plumbing and library gates continue proving **OpenJDK 21** BOM consumer and library compatibility.
+- Cross-repository system tests execute application suites (`examples`, `references`, `csvPayments`, `ragTurnkey`) on **OpenJDK 25** (`suiteJavaVersion: 25` in `system-tests/components.yml`), whilst `system-test-plumbing.yml` verifies dual-JDK (`21` and `25`) BOM resolution via `test-bom-consumer.py` and the owner CI matrices plus `javap` bytecode checks prove real library bytecode (`major version: 65`) loads and passes tests on **OpenJDK 21**.
 
 ## Rationale
 
@@ -88,7 +88,7 @@ Separating **library bytecode compatibility** (Java 21) from **recommended appli
 ## Consequences
 
 - **Positive:**
-  - Applications can compile and run cleanly on OpenJDK 25 LTS with finalized Java 22–25 language features and zero TPF compiler warnings, whilst Java 21 library consumers remain fully supported.
+  - Applications can compile and run cleanly on OpenJDK 25 LTS with finalised Java 22–25 language features and zero TPF compiler warnings, whilst Java 21 library consumers remain fully supported.
   - Default Jib container images, AWS Lambda deployments, and cross-repository application suites align on Java 25 LTS and Quarkus 4's support posture.
   - Shared `tpf-deployment-*` libraries are usable directly from Java 21 host tooling and Maven plugins without `UnsupportedClassVersionError`.
 - **Trade-offs & deferred follow-ups:**
