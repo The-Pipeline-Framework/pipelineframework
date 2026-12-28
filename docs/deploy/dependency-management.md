@@ -2,12 +2,15 @@
 
 Proper dependency management is crucial for maintaining clean, modular pipeline applications.
 
-## Quarkus platform alignment
+## Quarkus platform and Java alignment
 
-TPF targets Java 21 and Quarkus **4.0.1**. Import both the Quarkus platform BOM and the TPF product BOM in
+TPF follows Quarkus **4.0.1**'s Java support posture ([ADR-0106](/decisions/0106-java-21-minimum-java-25-lts-recommended)):
+**Java 21 minimum** for published framework library bytecode (`major version: 65`) and **Java 25 LTS
+recommended** as the default JDK and runtime for TPF applications, container images, AWS Lambda deployments,
+and CLI/Mandrel builds. Import both the Quarkus platform BOM and the TPF product BOM in
 the application parent. The TPF BOM pins the contracts, compiler, runtime, Connectors, Blocks and Expansions that
 were tested together. Use the same Quarkus version for the Quarkus Maven plugin and annotation processors. Child
-modules should inherit those versions.
+modules should inherit those versions. If your application uses Lombok with OpenJDK 25, pin Lombok **`1.18.48` or newer** and omit `--enable-preview` from `maven-compiler-plugin`.
 
 ```xml
 <properties>
@@ -58,8 +61,8 @@ native builder. See the [Quarkus native-builder announcement](https://quarkus.io
 
 TPF core persistence (`persistence-plugin`) is database-free and zero-ORM ([ADR-0100](/decisions/0100-compile-time-sql-snapshot-persistence), [ADR-0104](/decisions/0104-mongodb-snapshot-persistence-and-query-connector), [ADR-0105](/decisions/0105-dynamodb-snapshot-persistence-and-query-connector)): starting with `pipelineframework-bom` `27.1.1-SNAPSHOT` (and the next stable release), relational services pair it with `persistence-sql-plugin` plus `quarkus-reactive-pg-client` (`ReactiveSqlPersistenceProvider`) or `quarkus-jdbc-h2` / `quarkus-jdbc-postgresql` (`JdbcSqlPersistenceProvider`), MongoDB services pair it with `persistence-mongodb-plugin` plus `quarkus-mongodb-client` (`MongoPersistenceProvider`), and AWS DynamoDB services pair it with `persistence-dynamodb-plugin` plus `quarkus-amazon-dynamodb` and an AWS async HTTP client (`DynamoDbPersistenceProvider`). Prior releases such as `26.12.2` bundle SQL providers directly inside `persistence-plugin` and do not include the split plugins. TPF reference applications test against PostgreSQL 17, MongoDB 7, and DynamoDB (LocalStack). Quarkus `4.0.1` aligns on **Jackson 3** (`tools.jackson.core:jackson-core` / `jackson-databind:3.1.8` with `com.fasterxml.jackson.core:jackson-annotations:2.21`), **CDI 5.0** (`jakarta.cdi:jakarta.cdi-api:5.0.0`), and **Vert.x 5** (`5.2.3`). Applications that additionally use Hibernate ORM or Hibernate Reactive (for example, through the optional `query-jpa` or `query-hibernate-reactive` Query connectors) require PostgreSQL 14 or newer and currently pick up pre-Final Hibernate candidate releases (`hibernate-core:8.0.0.CR2` and `hibernate-reactive-core:5.1.0.CR3`) from Quarkus `4.0.1`.
 
-When targeting **OpenJDK 25** while preserving `<maven.compiler.release>21</maven.compiler.release>`
-(Java 21 bytecode), you can opt into Project Leyden AOT caching without adding Maven profiles by
+When running on the recommended **OpenJDK 25 LTS** runtime (compiling to either Java 25 or Java 21
+bytecode), you can opt into Project Leyden AOT caching without adding Maven profiles by
 packaging with `-Dquarkus.package.jar.type=aot-jar`, training `app.aot` on the target OpenJDK 25
 runtime (`-XX:AOTCacheOutput=app.aot` or `-Dquarkus.package.jar.aot.enabled=true -Dquarkus.package.jar.aot.type=aot -Dquarkus.package.jar.aot.phase=integration-tests`),
 and booting from `target/quarkus-app` with `-XX:AOTCache=app.aot -jar quarkus-run.jar`
@@ -69,11 +72,14 @@ Quarkus and application classes on the system classpath rather than falling back
 `RunnerClassLoader`, and real runtime training is required because `aot.phase=build` exits after
 static init before Vert.x, gRPC, REST, TLS, and TPF runtime classes load. Do **not** set `aot-jar`
 as an unconditional POM default: it is designed for AOT-cached runs and is slower than `fast-jar`
-without an AOT cache. The JVM defaults to `-XX:AOTMode=auto`, falling back cleanly if runtime flags
-diverge; add `-XX:AOTMode=on` when you want fail-fast cache validation. Using an AOT cache requires
-the exact OS, architecture, and OpenJDK 25 runtime version used at training time; Java 21 runtimes
-cannot load a JDK 25 AOT cache. See [JVM Packaging and Project Leyden AOT](/deploy/jvm-aot-packaging)
-for full training recipes, class-loading verification, container parity, and operational caveats.
+without an AOT cache. You can also opt into `-XX:+UseCompactObjectHeaders` on Java 25 LTS for lower
+live RSS (~7% on representative Quarkus/TPF monoliths when combined with Leyden AOT); ensure the
+flag matches identically between AOT cache training and runtime boot. The JVM defaults to
+`-XX:AOTMode=auto`, falling back cleanly if runtime flags diverge; add `-XX:AOTMode=on` when you
+want fail-fast cache validation. Using an AOT cache requires the exact OS, architecture, and
+OpenJDK 25 runtime version used at training time; Java 21 runtimes cannot load a JDK 25 AOT cache.
+See [JVM Packaging and Project Leyden AOT](/deploy/jvm-aot-packaging) for full training recipes,
+Compact Object Headers benchmarks, class-loading verification, container parity, and operational caveats.
 
 For the upstream changes, see the Quarkus migration guide for
 [4.0](https://github.com/quarkusio/quarkus/wiki/Migration-Guide-4.0) alongside the
@@ -94,7 +100,8 @@ dependency remains `org.pipelineframework:pipelineframework`:
     <packaging>pom</packaging>
 
     <properties>
-        <maven.compiler.release>21</maven.compiler.release>
+        <!-- Applications may use 25 (recommended) or 21 (minimum supported baseline); TPF libraries remain Java 21 bytecode. -->
+        <maven.compiler.release>25</maven.compiler.release>
         <quarkus.platform.version>4.0.1</quarkus.platform.version>
         <tpf.version>26.12.2</tpf.version>
     </properties>

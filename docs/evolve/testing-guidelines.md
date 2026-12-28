@@ -46,7 +46,7 @@ submitting a compatibility set; singleton candidates start immediately and are n
 Each run reuses one credential-free materialisation across a small number of coarse parallel shards instead of
 starting one Actions job per suite.
 
-Jib-based application builds use a digest-pinned Eclipse Temurin Java 21 JRE image from Docker Hub.
+Jib-based application builds use a digest-pinned Eclipse Temurin Java 25 LTS JRE image (`eclipse-temurin:25-jre-noble`) from Docker Hub (per [ADR-0106](/decisions/0106-java-21-minimum-java-25-lts-recommended)), whilst published framework libraries retain Java 21 bytecode (`major version: 65`).
 Application parent POMs own their image default and preserve the existing non-root UID 185. HA stacks
 pass JVM flags through `JAVA_TOOL_OPTIONS`; `JAVA_OPTS_APPEND` is specific to the old Red Hat launcher.
 Native base images are separate. Historical immutable test sets retain their original build configuration;
