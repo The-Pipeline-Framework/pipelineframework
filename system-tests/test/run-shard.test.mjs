@@ -41,7 +41,7 @@ test('product shard runs owner suites sequentially against one resolved set and 
     '--owners', owners,
     '--resolvedSet', join(directory, 'resolved.json'),
     '--mavenRepository', join(directory, 'm2')
-  ], {env: {...process.env, TPF_JAVA_21_HOME: directory, TPF_CAPTURE: capture}, encoding: 'utf8'});
+  ], {env: {...process.env, TPF_JAVA_21_HOME: directory, TPF_JAVA_25_HOME: directory, TPF_CAPTURE: capture}, encoding: 'utf8'});
 
   assert.equal(result.status, 0, result.stderr);
   const captured = await readFile(capture, 'utf8');
@@ -83,7 +83,7 @@ test('product shard runs remaining suites after one suite fails', async () => {
     '--owners', join(directory, 'owners'),
     '--resolvedSet', join(directory, 'resolved.json'),
     '--mavenRepository', join(directory, 'm2')
-  ], {env: {...process.env, TPF_JAVA_21_HOME: directory, TPF_CAPTURE: capture}, encoding: 'utf8'});
+  ], {env: {...process.env, TPF_JAVA_21_HOME: directory, TPF_JAVA_25_HOME: directory, TPF_CAPTURE: capture}, encoding: 'utf8'});
 
   assert.notEqual(result.status, 0);
   assert.equal(await readFile(capture, 'utf8'), 'after');
@@ -100,14 +100,14 @@ test('mixed shard selects the registered JDK per owner without leaking CLI Java 
     await mkdir(join(home, 'bin'), {recursive: true});
     await writeFile(join(home, 'bin', 'java'), `#!/bin/sh\nprintf '${version}\\n'\n`, {mode: 0o755});
   }
-  for (const owner of ['cli', 'runtime']) {
+  for (const owner of ['cli', 'runtime', 'examples']) {
     await mkdir(join(owners, owner), {recursive: true});
     await writeFile(join(owners, owner, 'suite.json'), JSON.stringify({schemaVersion: 1, suites: {
       verify: {command: ['bash', '-c', 'printf "%s:" "$JAVA_HOME" >> "$TPF_CAPTURE"; java >> "$TPF_CAPTURE"'], timeoutMinutes: 1}
     }}));
   }
   await writeFile(join(directory, 'resolved.json'), JSON.stringify({components: {}}));
-  await writeFile(join(directory, 'shard.json'), JSON.stringify({suites: ['cli', 'runtime', 'cli'].map((owner) => ({
+  await writeFile(join(directory, 'shard.json'), JSON.stringify({suites: ['cli', 'runtime', 'examples'].map((owner) => ({
     suite: `${owner}-verify`, owner, manifest: 'suite.json', entrypoint: 'verify', versionProperties: {}
   }))}));
   const result = spawnSync(process.execPath, [runner,
@@ -122,7 +122,7 @@ test('mixed shard selects the registered JDK per owner without leaking CLI Java 
   ]);
 });
 
-for (const [owner, version] of [['runtime', 21], ['cli', 25]]) {
+for (const [owner, version] of [['runtime', 21], ['cli', 25], ['examples', 25]]) {
   test(`${owner} verification refuses an absent Java ${version} home despite inherited Java 25`, async () => {
     const directory = await mkdtemp(join(tmpdir(), 'tpf-shard-missing-jdk-'));
     const ownerDirectory = join(directory, 'owners', owner);

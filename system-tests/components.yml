@@ -191,6 +191,7 @@
     "examples": {
       "repository": "The-Pipeline-Framework/pipelineframework-examples",
       "kind": "source",
+      "suiteJavaVersion": 25,
       "consumerVersionProperties": {
         "blocks": "pipelineframework.blocks.version",
         "coordinationBom": "pipelineframework.bom.version",
@@ -205,6 +206,7 @@
     "references": {
       "repository": "The-Pipeline-Framework/pipelineframework-reference-implementations",
       "kind": "source",
+      "suiteJavaVersion": 25,
       "consumerVersionProperties": {
         "blocks": "pipelineframework.blocks.version",
         "coordinationBom": "pipelineframework.bom.version",
@@ -218,6 +220,7 @@
     "csvPayments": {
       "repository": "The-Pipeline-Framework/csv-kafka-payments",
       "kind": "source",
+      "suiteJavaVersion": 25,
       "consumerVersionProperties": {
         "coordinationBom": "pipelineframework.bom.version",
         "runtime": "tpf.release.maven-plugin.version"
@@ -227,6 +230,7 @@
     "ragTurnkey": {
       "repository": "The-Pipeline-Framework/rag-turnkey",
       "kind": "source",
+      "suiteJavaVersion": 25,
       "consumerVersionProperties": {
         "blocks": "pipelineframework.blocks.version",
         "compiler": "pipelineframework.compiler.version",

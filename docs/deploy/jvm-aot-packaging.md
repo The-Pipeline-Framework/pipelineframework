@@ -1,8 +1,11 @@
 # JVM Packaging and Project Leyden AOT
 
-TPF applications compile to Java 21 bytecode (`<maven.compiler.release>21</maven.compiler.release>`)
-and run on Quarkus 4. How you package and train the resulting Quarkus application determines whether
-the JVM optimises for plain startup, OpenJDK 25 Project Leyden AOT caching, or a native executable.
+TPF runs on Quarkus 4 with **Java 25 LTS as the recommended and default runtime** whilst keeping
+published framework libraries at **Java 21 bytecode (`major version: 65`)** for Java 21 consumer
+compatibility ([ADR-0106](/decisions/0106-java-21-minimum-java-25-lts-recommended)). How you
+package and tune the resulting Quarkus application determines whether the JVM optimises for plain
+startup (`fast-jar`), OpenJDK 25 Project Leyden AOT caching (`aot-jar`), Compact Object Headers, or
+a native executable.
 
 ## Choosing a Packaging Mode
 
@@ -18,7 +21,7 @@ flowchart TD
 
 | Mode | Quarkus property | When to use | Trade-off |
 | --- | --- | --- | --- |
-| **`fast-jar`** *(default)* | `quarkus.package.jar.type=fast-jar` | Plain JVM runs on Java 21 or Java 25 without an AOT cache, local development, and Java 21 container images | Uses Quarkus's `RunnerClassLoader` for fast uncached startup; Project Leyden cannot cache Quarkus or application classes loaded through a custom classloader. |
+| **`fast-jar`** *(default)* | `quarkus.package.jar.type=fast-jar` | Default POM packaging for plain JVM runs on Java 25 LTS (recommended) or Java 21 without an AOT cache, local development, and default Jib container images | Uses Quarkus's `RunnerClassLoader` for fast uncached startup; Project Leyden cannot cache Quarkus or application classes loaded through a custom classloader. |
 | **`aot-jar` + Leyden AOT** *(opt-in)* | `quarkus.package.jar.type=aot-jar` with runtime-trained `app.aot` | OpenJDK 25 deployments where fast JVM cold start (~3.8×–4.2× faster than uncached) is desired without native-image build constraints | Delegates class loading to the JDK system classloader and caches `ServiceLoader` resources. **Expected to be slower than `fast-jar` when booted without an AOT cache**; never set `aot-jar` as an unconditional POM default. |
 | **Native executable** | `quarkus.native.enabled=true` | Extreme cold-start or memory budgets (requires GraalVM/Mandrel 25.0+) | Longer build times and closed-world reachability constraints; see [Dependency Management](/deploy/dependency-management). |
 | **AWS Lambda SnapStart** | `quarkus.snapstart.enabled=true` | JVM-hosted AWS Lambda functions | Managed Firecracker snapshot/restore; see [AWS Lambda SnapStart](/operate/aws-lambda-snapstart). |
@@ -52,23 +55,23 @@ background.
 TPF keeps a single canonical Maven reactor with no build-topology profiles. Opt into `aot-jar`
 strictly through Maven `-D` properties on the build that produces an OpenJDK 25 deployment artefact.
 
-### Recommended: Package `aot-jar` on Java 21, Train `app.aot` on OpenJDK 25
+### Recommended: Package `aot-jar` on Java 25 LTS (or Java 21), Train `app.aot` on OpenJDK 25
 
-Because packaging `aot-jar` alone does not require Maven to run on OpenJDK 25, you can compile and
-package genuine Java 21 bytecode (`major version: 65`, including POMs using `--enable-preview`) in
-one standard Java 21 Maven command, then train `app.aot` on the target OpenJDK 25 runtime against a
-real startup and representative request or CLI invocation:
+Because `PipelineStepProcessor` reports `SourceVersion.latestSupported()` and TPF POMs no longer
+pass `--enable-preview`, you can package `aot-jar` directly on OpenJDK 25 LTS (targeting either
+Java 25 or Java 21 bytecode via `<maven.compiler.release>`) or on Java 21, then train `app.aot` on
+the target OpenJDK 25 runtime against a real startup and representative request or CLI invocation:
 
 ```bash
-# 1. Package Java 21 bytecode with Quarkus's aot-jar layout
-JAVA_HOME="$JAVA21_HOME" ./mvnw package \
+# 1. Package with Quarkus's aot-jar layout (preserves Java 21 or 25 release target)
+./mvnw package \
   -DskipTests \
   -Dquarkus.package.jar.type=aot-jar \
   -Dmaven.repo.local="$PWD/.m2/repository"
 
 # 2. Train app.aot on the target OpenJDK 25 runtime (exercise startup + one request, then exit cleanly)
 cd target/quarkus-app
-"$JAVA25_HOME/bin/java" -XX:AOTCacheOutput=app.aot -jar quarkus-run.jar <representative-args>
+java -XX:AOTCacheOutput=app.aot -jar quarkus-run.jar <representative-args>
 ```
 
 For long-lived HTTP/gRPC services, wait until the readiness or API endpoint responds and stop the
@@ -76,9 +79,8 @@ training process cleanly with `SIGTERM` so OpenJDK 25 assembles `app.aot` on exi
 
 ### Alternative: Quarkus Integration-Test Training (`aot.phase=integration-tests`)
 
-When running Maven on OpenJDK 25 with `@QuarkusIntegrationTest` suites (and without Java 21
-`--enable-preview` conflicting with JDK 25 `javac`), Quarkus can drive runtime training during
-`verify`:
+When running Maven on OpenJDK 25 with `@QuarkusIntegrationTest` suites, Quarkus can drive runtime
+training during `verify`:
 
 ```bash
 ./mvnw verify \
@@ -138,15 +140,45 @@ Confirm in `aot.log` and `classload.log`:
 In `pipelineframework-examples`, `scripts/verify-leyden-aot.sh` automates this check across
 `stdio-object-demo` and `restaurant-approval/monolith-svc`.
 
+## Compact Object Headers (`-XX:+UseCompactObjectHeaders`) on Java 25
+
+Java 25 finalises Compact Object Headers (JEP 519), shrinking object headers from 128 bits to 64
+bits. Benchmark measurements on OpenJDK `25.0.4.1` (`arm64`, Quarkus `4.0.1`, Java 21 bytecode)
+against representative TPF workloads confirm clean execution with zero warnings and meaningful
+footprint savings when combined with Project Leyden AOT:
+
+| Workload | Packaging & flags | Startup median | RSS median | `app.aot` size |
+| --- | --- | --- | --- | --- |
+| `stdio-object-demo` (one-shot CLI) | `fast-jar` (default) | `2,472 ms` wall | `208.6 MB` max RSS | — |
+| `stdio-object-demo` (one-shot CLI) | `fast-jar` + `-XX:+UseCompactObjectHeaders` | `2,394 ms` wall (`-3.1%`) | `215.9 MB` max RSS | — |
+| `stdio-object-demo` (one-shot CLI) | `aot-jar` + `app.aot` | `1,707 ms` wall | `186.4 MB` max RSS | `68 MB` |
+| `stdio-object-demo` (one-shot CLI) | `aot-jar` + `-XX:+UseCompactObjectHeaders` + `app-coh.aot` | `1,571 ms` wall (`-8.0%` vs AOT; `268 ms` Quarkus start) | `179.0 MB` max RSS (`-14.2%` vs `fast-jar`) | `71 MB` |
+| `restaurant-approval/monolith-svc` (HTTPS TLS + REST + gRPC) | `fast-jar` (default) | `1,735 ms` Quarkus start | `237.0 MB` live RSS | — |
+| `restaurant-approval/monolith-svc` (HTTPS TLS + REST + gRPC) | `fast-jar` + `-XX:+UseCompactObjectHeaders` | `1,555 ms` Quarkus start (`-10.4%`) | `241.4 MB` live RSS | — |
+| `restaurant-approval/monolith-svc` (HTTPS TLS + REST + gRPC) | `aot-jar` + `app.aot` | `420 ms` Quarkus start (`4.13×`) | `234.8 MB` live RSS | `88 MB` |
+| `restaurant-approval/monolith-svc` (HTTPS TLS + REST + gRPC) | `aot-jar` + `-XX:+UseCompactObjectHeaders` + `app-coh.aot` | `423 ms` Quarkus start (`4.10×`) | `218.5 MB` live RSS (`-7.8%` vs `fast-jar`, `-6.9%` vs AOT) | `93 MB` |
+
+::: warning Flag parity between AOT training and runtime boot
+`-XX:+UseCompactObjectHeaders` changes archived heap object layouts and **must match identically**
+between `-XX:AOTCacheOutput` training and `-XX:AOTCache` execution. Booting a cache trained without
+the flag under `-XX:+UseCompactObjectHeaders -XX:AOTMode=on` fails fast with:
+`The AOT cache's UseCompactObjectHeaders setting (disabled) does not equal the current UseCompactObjectHeaders setting (enabled).`
+:::
+
+Pass `-XX:+UseCompactObjectHeaders` via `JAVA_TOOL_OPTIONS` in containers or JVM launchers when
+opting in, and include it in both training and runtime commands whenever pairing it with `aot-jar`.
+
 ## Containers, Jib, and Release Descriptors
 
 - **OS, architecture, and JDK parity:** A Leyden `app.aot` cache is strictly tied to the exact OS,
-  CPU architecture, and OpenJDK 25 build that produced it. Java 21 runtimes cannot load a JDK 25
-  AOT cache, and a cache trained on macOS arm64 cannot be copied into a Linux container.
-- **Container / Jib builds:** Keep default Java 21 Jib images on `fast-jar`. To produce an
-  AOT-cached container image, pair `-Dquarkus.package.jar.type=aot-jar` with runtime training inside
-  a matching Linux OpenJDK 25 base image (either via Quarkus's `integration-tests` container AOT
-  workflow or a multi-stage container build running `-XX:AOTCacheOutput=app.aot`).
+  CPU architecture, OpenJDK 25 build, and layout-affecting flags (`-XX:+UseCompactObjectHeaders`)
+  that produced it. Java 21 runtimes cannot load a JDK 25 AOT cache, and a cache trained on macOS
+  arm64 cannot be copied into a Linux container.
+- **Container / Jib builds:** Default Jib images use the digest-pinned Eclipse Temurin **Java 25 LTS**
+  JRE (`eclipse-temurin:25-jre-noble`) on `fast-jar`. To produce an AOT-cached container image, pair
+  `-Dquarkus.package.jar.type=aot-jar` with runtime training inside that same Linux OpenJDK 25 base
+  image (either via Quarkus's `integration-tests` container AOT workflow or a multi-stage container
+  build running `-XX:AOTCacheOutput=app.aot`).
 - **Release descriptors (`application-archive`):** Because `aot-jar` preserves the directory-shaped
   `target/quarkus-app` layout, an `application-archive` release unit automatically includes `app.aot`
   when trained before packaging the descriptor. Treat such an archive as platform-bound to its
@@ -168,6 +200,7 @@ In `pipelineframework-examples`, `scripts/verify-leyden-aot.sh` automates this c
 
 ## Related Docs
 
+- [ADR-0106: Java 21 minimum library bytecode with Java 25 LTS as the recommended runtime](/decisions/0106-java-21-minimum-java-25-lts-recommended)
 - [Dependency Management](/deploy/dependency-management)
 - [Pipeline Parent POM Lifecycle](/deploy/pipeline-parent-pom-lifecycle)
 - [Pipeline Release Descriptors](/deploy/release-descriptors)
