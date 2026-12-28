@@ -70,8 +70,9 @@ the target OpenJDK 25 runtime against a real startup and representative request 
   -Dmaven.repo.local="$PWD/.m2/repository"
 
 # 2. Train app.aot on the target OpenJDK 25 runtime (exercise startup + one request, then exit cleanly)
+#    If Maven ran on Java 21 above, set JAVA25_HOME (or switch PATH) to your OpenJDK 25 JDK.
 cd target/quarkus-app
-java -XX:AOTCacheOutput=app.aot -jar quarkus-run.jar <representative-args>
+"${JAVA25_HOME:-${JAVA_HOME}}/bin/java" -XX:AOTCacheOutput=app.aot -jar quarkus-run.jar <representative-args>
 ```
 
 For long-lived HTTP/gRPC services, wait until the readiness or API endpoint responds and stop the
@@ -142,8 +143,8 @@ In `pipelineframework-examples`, `scripts/verify-leyden-aot.sh` automates this c
 
 ## Compact Object Headers (`-XX:+UseCompactObjectHeaders`) on Java 25
 
-Java 25 finalises Compact Object Headers (JEP 519), shrinking object headers from 128 bits to 64
-bits. Benchmark measurements on OpenJDK `25.0.4.1` (`arm64`, Quarkus `4.0.1`, Java 21 bytecode)
+Java 25 finalises Compact Object Headers (JEP 519), shrinking object headers from 96–128 bits to 64
+bits (4–8 bytes per object depending on compressed class pointer configuration). Benchmark measurements on OpenJDK `25.0.4.1` (`arm64`, Quarkus `4.0.1`, Java 21 bytecode)
 against representative TPF workloads confirm clean execution with zero warnings and meaningful
 footprint savings when combined with Project Leyden AOT:
 
