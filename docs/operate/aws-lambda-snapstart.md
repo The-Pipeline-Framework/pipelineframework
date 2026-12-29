@@ -35,6 +35,12 @@ Under `quarkus-bom 4.0.1`, `jboss-threads 3.9.2` accesses `java.base/java.lang` 
 JAVA_TOOL_OPTIONS="--add-opens=java.base/java.lang=ALL-UNNAMED"
 ```
 
+When combining the optional tiered-compilation tuning flags above with the Java 25 opening, put all required flags in a single `JAVA_TOOL_OPTIONS` value so neither overrides the other:
+
+```bash
+JAVA_TOOL_OPTIONS="-XX:+TieredCompilation -XX:TieredStopAtLevel=1 --add-opens=java.base/java.lang=ALL-UNNAMED"
+```
+
 Use the `=` form: the JVM rejects a space-separated `--add-opens` inside `JAVA_TOOL_OPTIONS`. This flag disables Java 25's built-in Project Leyden AOT cache, which logs a mismatch warning during init, but it is compatible with SnapStart because SnapStart restores the post-init JVM snapshot instead of booting from the AOT cache. Once upstream `jboss-threads` / Quarkus stops requiring the opening on Java 25, the flag can be removed.
 
 ## Pre-Snapshot Hygiene and Secret Handling
@@ -53,7 +59,7 @@ flowchart LR
 
 - **Read-only query hosts (`pipeline.host.read-only=true`)**: `AwsDurableBoundedWorkerStreamHandler` primes `Quarkus.manualStart()` and Netty's `SslContext` classes during `INIT` / `beforeCheckpoint` (without opening network sockets) so framework bootstrap does not delay the first post-restore request. When `AWS_LAMBDA_INITIALIZATION_TYPE=snap-start`, `AwsDurablePinnedWorkerConfigSourceFactory` validates `TPF_AWS_QUERY_SIGNING_PARAMETER_ARN` and version without fetching the secret before checkpoint; `AwsReadQueryRequestGuardFilter` resolves the `SECURE_STRING` lazily on the first post-restore verified call with bounded timeouts (`15s` API call / `5s` attempt), and `beforeCheckpoint` / `afterRestore` zero cached bytes and close any lazy SSM client.
 - **Pinned workers (`pipeline.host.read-only=false`)**: `aws-durable-pinned-worker.yaml` enables `SnapStart: ApplyOn: PublishedVersions` on `WorkerFunction` for `java21` and `java25` (keeping alias, Function URL, and async invoke config on published versions rather than `$LATEST`). Built-in SQS pollers skip startup when `PIPELINE_ORCHESTRATOR_PROCESS_LOOPS_DISABLED=true`.
-- **Application `@Startup` hooks and DDL**: Keep custom `@Startup` / `StartupEvent` observers free of eager outbound sockets, credential fetches, and long-lived connections. Avoid enabling automatic schema creation (`schema.auto-create`) during snapshot publish on non-read-only workers; `SnapshotSchemaBootstrapper` skips automatically when `pipeline.host.read-only=true`.
+- **Application `@Startup` hooks and DDL**: Keep custom `@Startup` / `StartupEvent` observers free of eager outbound sockets, credential fetches, and long-lived connections. Avoid enabling automatic schema creation (`persistence.schema.auto-create`) during snapshot publish on non-read-only workers; `SnapshotSchemaBootstrapper` skips automatically when `pipeline.host.read-only=true`. See [Persistence (Development)](/develop/persistence) for schema lifecycle guidance.
 
 ## Recommended Operational Checks
 
