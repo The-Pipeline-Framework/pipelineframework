@@ -131,6 +131,7 @@ Start with the simplest supported deployment shape. Add runtime/deployment separ
 - Read [execution-and-replay.md](references/execution-and-replay.md) for Query/Command/Await, connectors, aspects, persistence/cache/capture/effects, resilience, retry/DLQ, or checkpoint handoff.
 - Read [connector-development.md](references/connector-development.md) when building a custom Tier-2 foreign/Spring Connector host, packaging a reusable Tier-3 JVM Connector, or contributing a Connector to `pipelineframework-connectors`.
 - Read [deployment-and-packaging.md](references/deployment-and-packaging.md) for configuration lifetime, telemetry, runtime placement, transport/platform, generated artifacts, bootstrap, testing, or single-unit packaging.
+- Read [verification.md](references/verification.md) for requirements-first verification, contract-surprise probing, economic test selection, and zero-credit local security passes.
 
 ## Author polyglot and Spring Boot hosts cleanly
 
@@ -227,7 +228,7 @@ Implementation classes prove capability; they do not define application architec
 1. Define one observable user outcome and a meaningful failure case. Sketch the complete journey from entry point to visible result in `pipeline.tpl` (or `pipeline.yaml` on older pinned releases) and canonical types. Identify the data, observations, effects, inline projections/guards/routing, `parallel`/`join` concurrency, and suspension, then choose their TPF boundaries.
 2. Use the pinned TPF release and load only the relevant reference. Compile the authored shape and probe the hardest uncertain behavior early. When the evidence answers the question, continue building. Isolate confirmed framework gaps in a focused reproduction and keep building the parts that can proceed independently.
 3. Connect the whole journey with the smallest authored code (Java services/operators for Quarkus-native steps, or thin `@TpfFunction` / TypeScript / Python / PHP foreign host handlers) and supported local bindings. For non-JVM polyglot slices, `tpf generate --lang <typescript|python|php>` plus `tpf dev` delivers a runnable, crash-testable vertical slice immediately with no JDK, Maven, or Quarkus scaffold required. Put a runnable version in front of the user as soon as they can exercise the flow. Label fixture bindings, known defects and pending acceptance checks so early feedback is grounded in what actually runs.
-4. Identify required deployment bindings and their owners early. Run focused checks during authoring, then run every applicable acceptance gate on the integrated slice, including full verification, packaging and hosted verification where required. Reuse evidence that still applies to the current inputs. Acceptance and release require all applicable gates to pass.
+4. Identify required deployment bindings and their owners early. Apply [verification.md](references/verification.md) during authoring — derive tests from requirements and contracts (probing contract surprises and final authoritative state rather than mirroring code), run zero-credit local security checks on changed trust boundaries, and run every applicable acceptance gate on the integrated slice, including full verification, packaging and hosted verification where required. Reuse evidence that still applies to the current inputs. Acceptance and release require all applicable gates to pass.
 
 For example, let a developer run a ready feature node, see its result and retry using the same receipt. Connect the typed Query, Command, Await and persistence aspect with local bindings. Probe nested Await continuation early if it is uncertain on the pinned Runtime. Run the full suite, PostgreSQL receipt proof and applicable package checks once the journey is connected.
 
@@ -269,6 +270,8 @@ Do not overfit. TPF is not mandatory for simple local code; existing controllers
 
 - What can the user run end to end now, and what defects or acceptance checks are still open?
 - Did every applicable acceptance gate pass on the integrated change before claiming completion?
+- Did I verify requirements and contract surprises (limits, ordering, precision, error classification, ambiguous completion, concurrency) against final authoritative state rather than mirroring the implementation?
+- For changed trust boundaries, auth, secrets, external I/O, or scripts, did I run a zero-credit local security pass (e.g. `opengrep`/`osv-scanner` plus bounded trust-boundary inspection)?
 - Did I introduce hidden I/O into an authored step?
 - Did I query data the pipeline already knew?
 - Did I confuse result replay, observation replay, persistence, and effect authority?
