@@ -55,6 +55,12 @@
             <li><a href="/develop/polyglot/">Polyglot Guide (TS, Python, PHP)</a></li>
             <li><a href="/develop/spring-support">Spring Boot Host</a></li>
             <li><a href="/deploy/cli-installation">Install the <code>tpf</code> CLI</a></li>
+            <li><a href="/deploy/managed-hosting">Self-Host vs. Managed Hosting</a></li>
+            <li>
+              <a href="https://runtpf.com" target="_blank" rel="noopener noreferrer">
+                Managed Hosting (runtpf.com) ↗
+              </a>
+            </li>
             <li><a href="/replay-viewer/">Interactive Replay Viewer</a></li>
           </ul>
         </div>

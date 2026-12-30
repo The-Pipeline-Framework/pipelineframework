@@ -825,10 +825,15 @@ kbd {
   }
 }
 
-/* Search: wider field and right-aligned shortcut keys */
+/* Search: responsive width so desktop 1280px navbar never clips appearance/social controls */
+.VPNavBarSearch {
+  flex-grow: 0;
+  padding-left: 14px;
+}
+
 .VPNavBarSearch .DocSearch-Button {
-  width: 248px;
-  max-width: 248px;
+  width: 210px;
+  max-width: 210px;
 }
 
 .VPNavBarSearch .DocSearch-Button-Container {
@@ -838,10 +843,55 @@ kbd {
 .VPNavBarSearch .DocSearch-Button-Keys {
   margin-left: auto;
   justify-content: flex-end;
-  min-width: 56px;
+  min-width: 50px;
+}
+
+@media (min-width: 960px) and (max-width: 1439px) {
+  .VPNavBar .wrapper {
+    padding: 0 16px;
+  }
+
+  .VPNavBarTitle .title {
+    font-size: 0.92rem;
+    white-space: nowrap;
+  }
+
+  .VPNavBarSearch {
+    padding-left: 8px;
+  }
+
+  .VPNavBarSearch .DocSearch-Button {
+    width: 104px;
+    max-width: 104px;
+    padding: 0 8px 0 9px;
+  }
+
+  .VPNavBarSearch .DocSearch-Button-Keys {
+    display: none;
+  }
+
+  .VPNavBar .VPNavBarMenu .VPNavBarMenuLink,
+  .VPNavBar .VPNavBarMenu .VPFlyout .button {
+    padding: 0 7px;
+    font-size: 0.83rem;
+    white-space: nowrap;
+  }
+
+  .VPNavBarAppearance {
+    margin-left: 6px;
+  }
+
+  .VPNavBarSocialLinks {
+    margin-left: 2px;
+  }
 }
 
 @media (max-width: 960px) {
+  .VPNavBarSearch {
+    flex-grow: 1;
+    padding-left: 0;
+  }
+
   .VPNavBarSearch .DocSearch-Button {
     width: auto;
     max-width: none;
