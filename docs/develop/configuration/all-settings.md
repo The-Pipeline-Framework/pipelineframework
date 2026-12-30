@@ -503,7 +503,7 @@ Circuit policy is configured globally first, then optionally overridden for an e
 | `pipeline.resilience.shared.max-state-staleness` | duration | `PT1S` | Maximum fresh shared-state cache age for CLOSED admission. |
 | `pipeline.resilience.shared.backend-retry-delay` | duration | `PT1S` | Hint returned when shared protection authority is unavailable. |
 | `pipeline.resilience.shared.maintenance-retry-delay` | duration | `PT3S` | Bounded deferral recheck delay (plus jitter) while a circuit is in explicit proactive `HELD` state, enabling prompt resumption after early release. |
-| `pipeline.resilience.shared.max-maintenance-hold-ttl` | duration | `PT5M` | Maximum permitted fail-safe recovery lease TTL for proactive maintenance holds (must also remain strictly below `pipeline.orchestrator.max-circuit-deferral`). |
+| `pipeline.resilience.shared.max-maintenance-hold-ttl` | duration | `PT5M` | Upper bound for proactive maintenance hold TTLs and renewals. Each requested hold TTL must be strictly above `max-state-staleness + drain-clock-skew-margin` and strictly below `pipeline.orchestrator.max-circuit-deferral`; renewals are capped cumulatively from `heldAt` at the lower of `max-maintenance-hold-ttl` and `pipeline.orchestrator.max-circuit-deferral`. |
 | `pipeline.resilience.shared.drain-clock-skew-margin` | duration | `PT500MS` | Clock-skew safety margin added to `heldAt + max-state-staleness` before a maintenance drain observation reports `cacheFenceSatisfied=true`. |
 
 An exact boundary may override any circuit policy value under the same prefix. It is an advanced operational setting: the stable `protocol:target` key is emitted by generated transport diagnostics, but normal applications should use the global default.

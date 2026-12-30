@@ -26,7 +26,7 @@ stateDiagram-v2
 
 Proactive `HELD` **does not kick in automatically on its own**, and it **does not require a manual calendar maintenance window** managed by application operators:
 
-- **Automated cutovers:** Upgrade, switchover, or credential-rotation automation calls `PLACE_MAINTENANCE_HOLD` → polls `READ_MAINTENANCE_HOLD` until `drained == true` → runs the cutover → calls `RELEASE_MAINTENANCE_HOLD`. Execution intake stays open (`202 Accepted` / `WAIT_RETRY`) throughout.
+- **Automated cutovers:** Upgrade, switchover, or credential-rotation automation calls `PLACE_MAINTENANCE_HOLD` with an initial `ttl` covering drain plus cutover (strictly above `max-state-staleness + drain-clock-skew-margin`) → polls `READ_MAINTENANCE_HOLD` until `drained == true` (aborting if `status != HELD`) → confirms no unresolved prior `REMOTE_OUTCOME_UNKNOWN` workers can still write → runs the cutover while renewing the same `holdId` if needed (aborting or postponing if renewal fails or the hold expires) → calls `RELEASE_MAINTENANCE_HOLD`. Execution intake stays open (`202 Accepted` / `WAIT_RETRY`) throughout.
 - **Self-hosted runbooks:** An operator or migration script invokes the same three operations directly through `PipelineControlPlane`, `AwsDurableOperation`, or the bearer-authenticated admin endpoint (`/tpf/admin/tenants/{tenantId}/maintenance/holds`).
 
 ## Scope And Runtime Capability
@@ -63,26 +63,26 @@ sequenceDiagram
     CP->>Exec: Observe in-flight RUNNING leases
     CP-->>Caller: drained = false (cache fence pending / in-flight > 0)
 
-    loop Until drained == true
+    loop Until drained == true (abort if status != HELD)
         Caller->>CP: READ_MAINTENANCE_HOLD
         CP->>Store: Authoritative readState
         CP->>Exec: Consistent Query (active RUNNING leases)
         CP-->>Caller: drained = (held && now >= heldAt + staleness + skew && active == 0)
     end
 
-    Note over Caller: Perform 30-60s cutover with zero leaked writes and zero half-open probes
+    Note over Caller: Confirm prior REMOTE_OUTCOME_UNKNOWN workers cannot write, keep hold active (renew if needed), then run cutover
     Caller->>CP: RELEASE_MAINTENANCE_HOLD (expectedHoldId)
     CP->>Store: Conditional PutItem (HELD -> CLOSED)
-    CP-->>Caller: status = CLOSED (parked WAIT_RETRY resumes cleanly)
+    CP-->>Caller: status = CLOSED (parked WAIT_RETRY becomes eligible on release)
 ```
 
 Key operational guarantees:
 
-- **Fail-safe lease, not rigid downtime:** `ttl` / `expiresAt` bounds recovery if the caller crashes before releasing. Normal workflows release explicitly as soon as cutover finishes; deferred `WAIT_RETRY` executions resume within `maintenance-retry-delay` (default `PT3S` with bounded jitter) rather than waiting for `expiresAt`, paced by `sweepLimit`, worker `max-in-flight`, and tenant concurrency quotas.
+- **Fail-safe lease, not rigid downtime:** `ttl` / `expiresAt` bounds recovery if the caller crashes before releasing. Normal workflows keep the hold active across the cutover (renewing with the same `holdId` within the cumulative ceiling if needed, and aborting or postponing cutover if renewal fails or the hold expires) and release explicitly as soon as cutover finishes. Once released, deferred `WAIT_RETRY` executions become due according to `maintenance-retry-delay` (default `PT3S` with up to 25% bounded jitter, stepping up toward `15s` under prolonged holds) rather than waiting for `expiresAt`; actual resumption depends on delayed queue delivery or the next periodic due-work sweep, paced by `sweepLimit`, worker `max-in-flight`, and tenant concurrency quotas.
 - **No `RUNNING` lease flicker or TOCTOU write leaks under live intake:** Durable intake stays open during a hold. New arrivals are parked directly into `WAIT_RETRY` (`errorCode = "circuit_maintenance_hold"`) before claiming a `RUNNING` lease—preserving `attempt = 0`, emitting zero DLQ entries, and recording zero step executions—and a second post-claim barrier right before worker execution guarantees zero leaked writes after `drained == true`.
-- **Honest drain barrier:** `drained` becomes `true` only when the hold is active, the cross-replica cache propagation fence (`heldAt + max-state-staleness + drain-clock-skew-margin`) has elapsed, and zero unexpired `RUNNING` execution leases remain for the held scope. Note that executions already in `REMOTE_OUTCOME_UNKNOWN` before the hold may still have an in-flight remote worker finishing up to its worker timeout.
+- **Honest drain barrier:** `drained` becomes `true` only when the hold is active, the cross-replica cache propagation fence (`heldAt + max-state-staleness + drain-clock-skew-margin`) has elapsed, and zero unexpired `RUNNING` execution leases remain for the held scope. `PLACE_MAINTENANCE_HOLD` rejects holds whose `ttl` is less than or equal to the cache propagation fence so every accepted hold can reach `drained == true`; drain polling loops should still abort if `status != HELD`. Executions already in `REMOTE_OUTCOME_UNKNOWN` before the hold are not counted as `RUNNING`, so confirm that any unresolved prior remote workers can no longer produce downstream effects (for example, by waiting past worker timeout or checking active dependency sessions) before starting cutover rather than relying on `drained == true` alone.
 - **Scoped multi-tenant isolation:** On shared multi-tenant coordinators (`registered-rest`), holding `(tenantId, pipelineId)` targets `execution:<tenantId>:<pipelineId>` and isolates maintenance to that pipeline without pausing unrelated tenants. Periodic sweeps exclude actively held circuit identities before applying the sweep limit so a held tenant's backlog never starves unrelated tenants.
-- **Deferral-budget guardrail:** `PLACE_MAINTENANCE_HOLD` fails closed if `pipeline.orchestrator.max-circuit-deferral` is unset or not strictly greater than the requested hold `ttl`, and renewals enforce the cumulative duration ceiling from the original `heldAt` timestamp, preventing planned cutovers from exhausting deferral budgets into DLQ.
+- **Deferral-budget guardrail:** `PLACE_MAINTENANCE_HOLD` fails closed if `pipeline.orchestrator.max-circuit-deferral` is unset or not strictly greater than the requested hold `ttl`, and renewals enforce the cumulative duration ceiling from the original `heldAt` timestamp. This bounds newly parked hold deferrals so planned cutovers do not exhaust their deferral budget into DLQ; executions that were already circuit-deferred before the hold retain their original `firstCircuitDeferredAtEpochMs` timestamp and can still reach `circuit_deferral_exhausted` if their cumulative deferral window expires.
 
 ## Rejections And Durable Work
 
