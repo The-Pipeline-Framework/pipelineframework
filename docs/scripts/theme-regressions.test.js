@@ -135,7 +135,7 @@ test('desktop 1280px navbar stays unclipped and managed hosting bridges preserve
     'utf8'
   )
   assert.match(customStyles, /@media \(min-width: 960px\) and \(max-width: 1439px\)/)
-  assert.match(customStyles, /\.VPNavBarSearch \.DocSearch-Button\s*\{[\s\S]*?width:\s*104px/)
+  assert.match(customStyles, /\.VPNavBarSearch \.DocSearch-Button\s*\{[^}]*width:\s*104px/)
   assert.match(config, /\{text:\s*'Hosting',\s*link:\s*'https:\/\/runtpf\.com'\}/)
   assert.match(managedHostingDoc, /https:\/\/runtpf\.com/)
   assert.match(managedHostingDoc, /\/v1\/queries\/\{queryId\}/)
@@ -144,6 +144,11 @@ test('desktop 1280px navbar stays unclipped and managed hosting bridges preserve
   assert.match(deployIndex, /\/deploy\/managed-hosting/)
   assert.match(operateIndex, /\/deploy\/managed-hosting/)
   assert.match(liveDemo, /https:\/\/runtpf\.com\/demo/)
+  assert.match(liveDemo, /aria-controls="demo-panel-studio"/)
+  assert.match(liveDemo, /aria-controls="demo-panel-tpl"/)
+  assert.match(liveDemo, /role="tabpanel"/)
+  assert.match(liveDemo, /onTabKeydown/)
+  assert.match(liveDemo, /return `\$\{currency\} \$\{price\}`/)
   for (const content of [managedHostingDoc, deployIndex, operateIndex, liveDemo]) {
     assert.doesNotMatch(content, /\bTPF Cloud\b/i)
   }

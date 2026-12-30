@@ -115,25 +115,82 @@ function tokenizeTpl(line) {
 
 const highlightedTpl = computed(() => TPL_SOURCE.split('\n').map(tokenizeTpl))
 
+const DEFAULT_REVIEWER_NOTE = 'Keep the opening hook punchy for mobile sound-off viewers.'
+const TAB_IDS = ['studio', 'tpl']
+
 const activeTab = ref('studio')
+const tabRefs = ref([])
 const selectedPresetId = ref(PRESETS[0].id)
 const jsonInput = ref(JSON.stringify(PRESETS[0].payload, null, 2))
-const reviewerNote = ref('Keep the opening hook punchy for mobile sound-off viewers.')
+const reviewerNote = ref(DEFAULT_REVIEWER_NOTE)
 const stage = ref('idle') // idle | paused | approved | rejected
 const errorMessage = ref('')
 const currentRun = ref(null)
 
+function onTabKeydown(event, index) {
+  let nextIndex = index
+  if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+    nextIndex = (index + 1) % TAB_IDS.length
+  } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+    nextIndex = (index - 1 + TAB_IDS.length) % TAB_IDS.length
+  } else if (event.key === 'Home') {
+    nextIndex = 0
+  } else if (event.key === 'End') {
+    nextIndex = TAB_IDS.length - 1
+  } else {
+    return
+  }
+  event.preventDefault()
+  activeTab.value = TAB_IDS[nextIndex]
+  tabRefs.value[nextIndex]?.focus()
+}
+
 function selectPreset(preset) {
   selectedPresetId.value = preset.id
   jsonInput.value = JSON.stringify(preset.payload, null, 2)
+  reviewerNote.value = DEFAULT_REVIEWER_NOTE
   errorMessage.value = ''
   stage.value = 'idle'
   currentRun.value = null
 }
 
 function formatPrice(currency, price) {
-  const sym = currency === 'EUR' ? '€' : currency === 'GBP' ? '£' : '$'
-  return `${sym}${price}`
+  if (currency === 'EUR') return `€${price}`
+  if (currency === 'GBP') return `£${price}`
+  if (currency === 'USD') return `$${price}`
+  if (currency === 'JPY') return `¥${price}`
+  return `${currency} ${price}`
+}
+
+function readScalarText(value, fallback, fieldName) {
+  if (value === undefined || value === null) return { ok: true, value: fallback }
+  if (typeof value === 'string') {
+    const trimmed = value.trim()
+    return { ok: true, value: trimmed || fallback }
+  }
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return { ok: true, value: String(value) }
+  }
+  return { ok: false, error: `Field "${fieldName}" must be a string or finite number.` }
+}
+
+function readStringArray(value, fallback, fieldName, minItems = 1) {
+  if (value === undefined || value === null) return { ok: true, value: fallback }
+  if (!Array.isArray(value)) {
+    return { ok: false, error: `Field "${fieldName}" must be an array of strings.` }
+  }
+  if (value.length === 0) return { ok: true, value: fallback }
+  const cleaned = []
+  for (const item of value) {
+    if (typeof item !== 'string' || !item.trim()) {
+      return { ok: false, error: `Every entry in "${fieldName}" must be a non-empty string.` }
+    }
+    cleaned.push(item.trim())
+  }
+  if (cleaned.length < minItems) {
+    return { ok: false, error: `Field "${fieldName}" requires at least ${minItems} entries.` }
+  }
+  return { ok: true, value: cleaned }
 }
 
 function runPipeline() {
@@ -145,22 +202,40 @@ function runPipeline() {
     errorMessage.value = 'Invalid JSON — fix syntax errors before starting the pipeline.'
     return
   }
-  if (!parsed || typeof parsed.title !== 'string' || !parsed.title.trim()) {
-    errorMessage.value = 'Product JSON must include a non-empty "title" string.'
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || typeof parsed.title !== 'string' || !parsed.title.trim()) {
+    errorMessage.value = 'Product JSON must be an object with a non-empty "title" string.'
     return
   }
 
-  const brand = typeof parsed.brand === 'string' && parsed.brand.trim() ? parsed.brand.trim() : 'Your Brand'
+  const brandCheck = readScalarText(parsed.brand, 'Your Brand', 'brand')
+  if (!brandCheck.ok) { errorMessage.value = brandCheck.error; return }
+  const currencyCheck = readScalarText(parsed.currency, 'EUR', 'currency')
+  if (!currencyCheck.ok) { errorMessage.value = currencyCheck.error; return }
+  const priceCheck = readScalarText(parsed.price, '99.00', 'price')
+  if (!priceCheck.ok) { errorMessage.value = priceCheck.error; return }
+  const ratingCheck = readScalarText(parsed.rating, '4.8', 'rating')
+  if (!ratingCheck.ok) { errorMessage.value = ratingCheck.error; return }
+  const specsCheck = readStringArray(
+    parsed.specs,
+    ['Built for everyday reliability', 'Compact modern form factor'],
+    'specs'
+  )
+  if (!specsCheck.ok) { errorMessage.value = specsCheck.error; return }
+  const framesCheck = readStringArray(
+    parsed.frameLabels,
+    ['Opening hero shot', 'Feature close-up', 'Final lifestyle frame'],
+    'frameLabels',
+    3
+  )
+  if (!framesCheck.ok) { errorMessage.value = framesCheck.error; return }
+
   const title = parsed.title.trim()
-  const currency = typeof parsed.currency === 'string' && parsed.currency.trim() ? parsed.currency.trim().toUpperCase() : 'EUR'
-  const price = String(parsed.price ?? '99.00')
-  const rating = String(parsed.rating ?? '4.8')
-  const specs = Array.isArray(parsed.specs) && parsed.specs.length
-    ? parsed.specs.map((s) => String(s))
-    : ['Built for everyday reliability', 'Compact modern form factor']
-  const frames = Array.isArray(parsed.frameLabels) && parsed.frameLabels.length >= 3
-    ? parsed.frameLabels.slice(0, 3).map((f) => String(f))
-    : ['Opening hero shot', 'Feature close-up', 'Final lifestyle frame']
+  const brand = brandCheck.value
+  const currency = currencyCheck.value.toUpperCase()
+  const price = priceCheck.value
+  const rating = ratingCheck.value
+  const specs = specsCheck.value
+  const frames = framesCheck.value.slice(0, 3)
 
   const spokenPrice = formatPrice(currency, price)
   const reviewId = `rev_${Math.random().toString(36).slice(2, 10)}`
@@ -214,6 +289,7 @@ function rejectAwait() {
 function resetDemo() {
   stage.value = 'idle'
   currentRun.value = null
+  reviewerNote.value = DEFAULT_REVIEWER_NOTE
   errorMessage.value = ''
 }
 
@@ -244,20 +320,30 @@ const overallBadge = computed(() => {
         <div class="tpf-demo-topbar">
           <div class="tpf-demo-tabs" role="tablist" aria-label="Product Video Studio view">
             <button
+              :ref="(el) => { if (el) tabRefs[0] = el }"
+              id="demo-tab-studio"
               type="button"
               role="tab"
               class="tpf-demo-tab"
+              :tabindex="activeTab === 'studio' ? 0 : -1"
               :aria-selected="activeTab === 'studio'"
+              aria-controls="demo-panel-studio"
               @click="activeTab = 'studio'"
+              @keydown="onTabKeydown($event, 0)"
             >
               Interactive Studio
             </button>
             <button
+              :ref="(el) => { if (el) tabRefs[1] = el }"
+              id="demo-tab-tpl"
               type="button"
               role="tab"
               class="tpf-demo-tab"
+              :tabindex="activeTab === 'tpl' ? 0 : -1"
               :aria-selected="activeTab === 'tpl'"
+              aria-controls="demo-panel-tpl"
               @click="activeTab = 'tpl'"
+              @keydown="onTabKeydown($event, 1)"
             >
               pipeline.tpl source
             </button>
@@ -265,7 +351,13 @@ const overallBadge = computed(() => {
           <span class="tpf-demo-badge" :class="overallBadge.cls">{{ overallBadge.text }}</span>
         </div>
 
-        <div v-if="activeTab === 'studio'" class="tpf-demo-grid">
+        <div
+          v-if="activeTab === 'studio'"
+          id="demo-panel-studio"
+          role="tabpanel"
+          aria-labelledby="demo-tab-studio"
+          class="tpf-demo-grid"
+        >
           <div class="tpf-demo-col">
             <h3 class="tpf-demo-step-title">1. Pick a product or edit the JSON</h3>
             <div class="tpf-demo-presets" role="group" aria-label="Sample products">
@@ -431,7 +523,13 @@ const overallBadge = computed(() => {
           </div>
         </div>
 
-        <div v-else class="tpf-demo-code-wrap">
+        <div
+          v-else
+          id="demo-panel-tpl"
+          role="tabpanel"
+          aria-labelledby="demo-tab-tpl"
+          class="tpf-demo-code-wrap"
+        >
           <div class="tpf-demo-code-bar">
             <span>product-video-studio · pipeline.tpl</span>
             <span>Compiled contract · durable interaction-api await</span>
