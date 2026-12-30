@@ -58,6 +58,17 @@ Local circuit protection remains process-scoped. Durable transition-worker dispa
 
 ## Durable Deferral
 
-When queue-async work encounters a shared `CircuitOpen` or protection-unavailable rejection, TPF does not start the dependency call and does not consume the remote-attempt counter. It persists a dedicated circuit deferral with the identity, first-deferral time, count, and `nextDue = max(existing retry decision, notBefore)`. Only the execution that encountered the rejection is deferred; opening a circuit does not scan, park, or wake unrelated executions.
+When queue-async work encounters a shared `CircuitOpen` or protection-unavailable rejection, TPF does not start the dependency call and does not consume the remote-attempt counter. It persists a dedicated circuit deferral with the identity, first-deferral time, count, and `nextDue`. Reactive deferrals use `nextDue = max(existing retry decision, notBefore)`; proactive maintenance holds (`circuit_maintenance_hold`) use `notBefore = min(expiresAt, now + maintenanceRetryDelay + jitter)` (up to 25% bounded jitter, strictly `<= expiresAt`) so explicit release resumes work promptly without inflating initial deferral via exponential retry backoff, while gently capping repeated re-deferral cadence under long holds.
 
-Shared transition-worker dispatch requires a finite `pipeline.orchestrator.max-circuit-deferral`. Once that lifetime is exhausted, the execution fails with `circuit_deferral_exhausted`. This preserves bounded durable failure behavior without treating a denied permission as a failed remote attempt.
+Shared transition-worker dispatch requires a finite `pipeline.orchestrator.max-circuit-deferral`. Once that lifetime is exhausted, the execution fails with `circuit_deferral_exhausted`. This preserves bounded durable failure behaviour without treating a denied permission as a failed remote attempt.
+
+## Proactive Maintenance Holds (`SharedCircuitStatus.HELD`)
+
+See [ADR-0107](/decisions/0107-shared-circuits-own-proactive-maintenance-holds) for the canonical ownership boundary.
+
+- `HELD` lives in the same conditional-`PutItem` state item (`PK = CIRCUIT#<identity>, SK = STATE`) as reactive states, incrementing `epoch` and `version` so concurrent failure writes and `HALF_OPEN` probe transactions are atomically fenced out. Renewals enforce the cumulative hold ceiling from the original `heldAt` timestamp.
+- `HELD` is always explicitly caller-driven (via cutover automation or operator tooling calling `PLACE_MAINTENANCE_HOLD` / `READ_MAINTENANCE_HOLD` / `RELEASE_MAINTENANCE_HOLD`); it never activates automatically on dependency errors, and `expiresAt` acts strictly as a fail-safe recovery lease if the caller crashes before releasing.
+- `QueueAsyncSegmentPipeline` checks active maintenance holds before `claimLease` (so arriving executions transition directly to `WAIT_RETRY` without entering `RUNNING` or disrupting `ExecutionStateStore.observeInFlightExecutions(...)` drain counts) and enforces a second post-claim barrier right before worker execution to eliminate pre-claim/claim TOCTOU races after `drained == true`.
+- `QueueAsyncSweepFlow` excludes actively held `WAIT_RETRY` circuit identities before applying the sweep limit so a held tenant's backlog cannot starve unrelated tenants.
+- `MaintenanceHoldObservation.drained()` requires all three invariants: active unexpired `HELD`, elapsed cross-replica cache propagation fence (`heldAt + maxStateStaleness + drainClockSkewMargin`), and zero unexpired `RUNNING` leases for the observed scope.
+- `InMemorySharedCircuitStateStore` provides portable parity with `DynamoSharedCircuitStateStore` for unit, component, and local queue-async verification.
