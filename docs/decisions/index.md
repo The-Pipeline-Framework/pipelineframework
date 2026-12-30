@@ -115,6 +115,7 @@ publication and the distinction from immutable test and release inputs.
 | [0104](./0104-mongodb-snapshot-persistence-and-query-connector.md) | Split database drivers out of core `persistence-plugin` into `persistence-sql-plugin` and `persistence-mongodb-plugin` with compile-time `SnapshotDocumentAdapter<T>`, and add the non-blocking `mongodb.query@1` Query connector. |
 | [0105](./0105-dynamodb-snapshot-persistence-and-query-connector.md) | Add first-party AWS DynamoDB snapshot persistence (`persistence-dynamodb-plugin`) with single-table self-describing keys, `@SnapshotTtl` epoch-seconds support, and the non-blocking `dynamodb.query@1` Query connector. |
 | [0106](./0106-java-21-minimum-java-25-lts-recommended.md) | Establish TPF's Java support policy: keep published framework libraries (including shared CLI deployment libraries) at Java 21 bytecode whilst recommending and defaulting to Java 25 LTS for applications, Jib images, Lambda deployments, CLI/Mandrel builds, and dual-JDK CI verification. |
+| [0107](./0107-shared-circuits-own-proactive-maintenance-holds.md) | Make `SharedCircuitStateStore` and `SharedCircuitBreaker` the single semantic owner of explicit caller-initiated proactive maintenance holds (`HELD`), paired with pre-claim `WAIT_RETRY` deferral and authoritative `ExecutionStateStore` drain observation. |
 
 | [0088](./0088-build-census-is-compiler-owned.md) | Observe compiled applications through a compiler-owned, minimal build census. |
 
