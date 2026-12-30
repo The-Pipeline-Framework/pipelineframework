@@ -20,6 +20,8 @@ hero:
 
 <HomeBlueprintExplorer />
 
+<HomeLiveDemo />
+
 <section class="tpf-band tpf-band--obsidian tpf-replay-chapter">
 <div class="tpf-band__inner">
 <div class="tpf-replay-split tpf-reveal">

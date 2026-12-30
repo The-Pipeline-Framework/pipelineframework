@@ -300,6 +300,7 @@ const mainSidebar = [
         collapsed: true,
         items: [
             {text: 'Overview', link: '/deploy/'},
+            {text: 'Managed Hosting', link: '/deploy/managed-hosting'},
             {text: 'Pipeline Release Descriptors', link: '/deploy/release-descriptors'},
             {text: 'Install the TPF CLI', link: '/deploy/cli-installation'},
             {text: 'TPF Deployment CLI', link: '/deploy/deployment-cli'},
@@ -662,7 +663,8 @@ export default defineConfig({
         nav: [
             {text: 'Get Started', link: '/#start'},
             ...topNavSections,
-            {text: 'Versions', link: '/versions/', activeMatch: '^/versions(?:/|$)'}
+            {text: 'Versions', link: '/versions/', activeMatch: '^/versions(?:/|$)'},
+            {text: 'Hosting', link: 'https://runtpf.com'}
         ],
 
         sidebar: {

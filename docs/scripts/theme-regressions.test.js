@@ -116,3 +116,40 @@ test('site emits canonical, Open Graph image, Twitter card, and hydration-safe M
   assert.match(config, /<ClientOnly><TpfMermaid graph=/)
   assert.doesNotMatch(config, /A framework for building reactive pipeline processing systems/)
 })
+
+test('desktop 1280px navbar stays unclipped and managed hosting bridges preserve OSS neutrality', () => {
+  const managedHostingDoc = readFileSync(
+    new URL('../deploy/managed-hosting.md', import.meta.url),
+    'utf8'
+  )
+  const deployIndex = readFileSync(
+    new URL('../deploy/index.md', import.meta.url),
+    'utf8'
+  )
+  const operateIndex = readFileSync(
+    new URL('../operate/index.md', import.meta.url),
+    'utf8'
+  )
+  const liveDemo = readFileSync(
+    new URL('../.vitepress/theme/components/HomeLiveDemo.vue', import.meta.url),
+    'utf8'
+  )
+  assert.match(customStyles, /@media \(min-width: 960px\) and \(max-width: 1439px\)/)
+  assert.match(customStyles, /\.VPNavBarSearch \.DocSearch-Button\s*\{[^}]*width:\s*104px/)
+  assert.match(config, /\{text:\s*'Hosting',\s*link:\s*'https:\/\/runtpf\.com'\}/)
+  assert.match(managedHostingDoc, /https:\/\/runtpf\.com/)
+  assert.match(managedHostingDoc, /\/v1\/queries\/\{queryId\}/)
+  assert.match(managedHostingDoc, /IAM_GRANT/)
+  assert.match(managedHostingDoc, /Moving between managed hosting and self-hosting/)
+  assert.match(deployIndex, /\/deploy\/managed-hosting/)
+  assert.match(operateIndex, /\/deploy\/managed-hosting/)
+  assert.match(liveDemo, /https:\/\/runtpf\.com\/demo/)
+  assert.match(liveDemo, /aria-controls="demo-panel-studio"/)
+  assert.match(liveDemo, /aria-controls="demo-panel-tpl"/)
+  assert.match(liveDemo, /role="tabpanel"/)
+  assert.match(liveDemo, /onTabKeydown/)
+  assert.match(liveDemo, /return `\$\{currency\} \$\{price\}`/)
+  for (const content of [managedHostingDoc, deployIndex, operateIndex, liveDemo]) {
+    assert.doesNotMatch(content, /\bTPF Cloud\b/i)
+  }
+})
