@@ -13,7 +13,13 @@ hero:
 
 <section id="start" class="tpf-band tpf-band--start" aria-labelledby="tpf-start-heading">
   <div class="tpf-band__inner">
-    <h2 id="tpf-start-heading" class="tpf-display-h2 tpf-start-heading">Get Started</h2>
+    <div class="tpf-start-intro">
+      <p class="tpf-eyebrow">Start in minutes</p>
+      <h2 id="tpf-start-heading" class="tpf-display-h2 tpf-start-heading">Get Started</h2>
+      <p class="tpf-lead">
+        Pair the <strong>Agent Skill</strong> with your AI coding assistant to author <code>pipeline.tpl</code>, use the standalone <strong><code>tpf</code> CLI</strong> to generate typed stubs and run locally, then host with zero plumbing.
+      </p>
+    </div>
     <HomeQuickstartTabs agent-command="gh skill install The-Pipeline-Framework/pipelineframework tpf-authoring --allow-hidden-dirs" />
   </div>
 </section>
