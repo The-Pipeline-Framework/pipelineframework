@@ -28,9 +28,12 @@ flowchart LR
 - **Zero-secret managed stores + `€0` day-one connectivity:** Any outbound-TLS service (LLMs,
   Stripe, email providers, internal APIs, your own databases) works on day one at `€0` via
   Environment App Config and encrypted write-only secrets read through standard MicroProfile Config.
-  When you want managed plumbing, attach autowired **Neon PostgreSQL**, **Upstash Redis**, or
-  zero-secret **AWS DynamoDB (`IAM_GRANT`)**, plus `€0` guided Postgres/S3/HTTP presets—complete
+  When you want managed plumbing, attach autowired **Managed PostgreSQL**, **Managed Redis**, or
+  zero-secret **Managed DynamoDB (`IAM_GRANT`)**, plus `€0` guided Postgres/S3/HTTP presets—complete
   with dual-active credential rotation and non-destructive `SUSPEND` (never silent `PURGE`).
+  Underlying infrastructure providers are disclosed in the
+  [Subprocessors notice](https://runtpf.com/subprocessors) (incorporated into the
+  [Terms of Service](https://runtpf.com/terms)).
 - **One-secret BFF DX & per-customer spend allocation:** Your application server talks to
   `https://api.runtpf.com` (separated from the `https://app.runtpf.com` Console) with one
   environment-scoped secret (`RUNTPF_EXECUTE_TOKEN`). Passing an optional opaque
@@ -44,7 +47,7 @@ flowchart LR
 | **Coordinator & release routing** | OSS ships `pipeline-contract.json` and `pipelineframework-runtime-aws`; your team provisions and operates the ~58-resource regional stack (coordinator Lambdas, DynamoDB state/outbox tables & streams, SQS/DLQs) and immutable per-release routing. | Operated regional Coordinator, checkpoint state, automatic transition recovery, and immutable per-release routing with zero infrastructure to manage. |
 | **1-secret API, read queries & specs** | Expose your own Plain Typed JSON gateway, short-wait loop, read-query endpoints, and OpenAPI / AsyncAPI publishing. | Single-secret `POST /v1/executions` (`Prefer: wait=15`), process-isolated low-latency read queries (`/v1/queries/{queryId}`), and live OpenAPI 3.1 + AsyncAPI 3.0 contracts. |
 | **Durable pause & resume APIs** | Operate Await correlation stores, timeout sweeps, signed resume verification, and exact-release pinning across deploys. | Durable pause/resume APIs with exact-release pinning, signed resume tokens, and human completion in the Console. |
-| **Stores, IAM & credential rotation** | Provision databases/caches, wire least-privilege IAM roles, build dual-active credential rotation, and protect against accidental data deletion. | Day-one outbound-TLS Environment config (`€0`), autowired Neon Postgres, Upstash Redis & zero-secret AWS DynamoDB (`IAM_GRANT`), plus `€0` guided presets with dual-active rotation and non-destructive `SUSPEND`. |
+| **Stores, IAM & credential rotation** | Provision databases/caches, wire least-privilege IAM roles, build dual-active credential rotation, and protect against accidental data deletion. | Day-one outbound-TLS Environment config (`€0`), autowired Managed PostgreSQL, Managed Redis & zero-secret Managed DynamoDB (`IAM_GRANT`), plus `€0` guided presets with dual-active rotation and non-destructive `SUSPEND`. |
 | **Multi-tenant SaaS & spend** | Build your own customer-attribution indexes, cross-release lookups, and per-customer compute metering. | Optional opaque `X-RunTPF-Customer-Id` header with per-customer Console filtering, cross-release lookup, and per-customer compute spend allocation (shared managed stores remain environment-level). |
 | **Ops Console & cost guardrails** | Assemble traces, isolated worker logs, visual status tools, drain-safe rollbacks, and runaway-loop spend caps. | Compiled Blueprint overlays, Typed Run Bench, isolated logs, instant drain-safe rollbacks, and Throttle-Not-Bill limits by default. |
 
@@ -89,3 +92,5 @@ edge conveniences your BFF relies on**:
 - **Explore managed hosting:** See [runtpf.com](https://runtpf.com), try the live hosted Product
   Video demo at [runtpf.com/demo](https://runtpf.com/demo), or inspect the
   [self-hosting vs. managed comparison](https://runtpf.com/docs/self-hosting).
+- **Talk with the team:** Join `#runtpf` on [Slack](https://runtpf.com/slack) for managed-hosting
+  questions or early-access onboarding.
