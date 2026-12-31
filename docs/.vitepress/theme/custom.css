@@ -2460,7 +2460,7 @@ kbd {
 
 .tpf-start-card--host {
   grid-template-rows: auto;
-  grid-template-columns: minmax(0, 1.4fr) auto;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
   align-items: center;
   gap: 1.25rem 2rem;
   border-color: rgb(37 99 235 / 32%);
@@ -2486,6 +2486,7 @@ kbd {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 0.75rem 1rem;
 }
 
@@ -2508,6 +2509,10 @@ kbd {
 
   .tpf-start-card--host {
     grid-template-columns: 1fr;
+  }
+
+  .tpf-start-host__actions {
+    justify-content: flex-start;
   }
 }
 
