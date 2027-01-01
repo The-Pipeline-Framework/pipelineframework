@@ -53,7 +53,7 @@
     },
     "references": {
       "repository": "The-Pipeline-Framework/pipelineframework-reference-implementations",
-      "sha": "cd2809b02feff0353a3ceaa2b357116a464bd887"
+      "sha": "cd2809b02feff0353a3ce8c142451ba653f773f6"
     },
     "csvPayments": {
       "repository": "The-Pipeline-Framework/csv-kafka-payments",
