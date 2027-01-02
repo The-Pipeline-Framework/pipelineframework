@@ -48,6 +48,11 @@ Config** (`SmallRye Config`) at startup via `AwsDurablePinnedWorkerConfigSourceF
 Secrets. Normalized key names (`OPENAI_API_KEY`, `openai.api.key`, `openai.api-key`) resolve
 equivalently and preserve literal `${...}` values.
 
+For hosted single-DB CQRS (running the same Release ZIP as both a durable write worker on
+`application-db.persistence_runtime` and a read-only `@ReadQuery` host on
+`PIPELINE_HOST_READ_ONLY=true` / `application-db.app_query_ro` with zero DB credentials in
+the frontend/BFF), see [hosted-saas-and-read-queries.md](hosted-saas-and-read-queries.md).
+
 ### Telemetry is also split by lifetime
 
 Typed boundary information and the instrumentation available to a deployable are

@@ -27,6 +27,7 @@ fresh external observation         -> Query
 external side effect               -> Command
 deferred external completion       -> await modifier on the initiating operation
 orthogonal persistence/history     -> plugin + `and <plugin>` (or persistence aspect in YAML)
+UI / BFF read-only queries         -> `@ReadQuery("<query-id>")` + `PIPELINE_HOST_READ_ONLY=true` (single-DB CQRS)
 pipeline-result replay             -> generic cache
 external-observation replay        -> Query capture
 external-effect authority          -> CommandEffectStore
@@ -131,6 +132,7 @@ Start with the simplest supported deployment shape. Add runtime/deployment separ
 - Read [execution-and-replay.md](references/execution-and-replay.md) for Query/Command/Await, connectors, aspects, persistence/cache/capture/effects, resilience, retry/DLQ, or checkpoint handoff.
 - Read [connector-development.md](references/connector-development.md) when building a custom Tier-2 foreign/Spring Connector host, packaging a reusable Tier-3 JVM Connector, or contributing a Connector to `pipelineframework-connectors`.
 - Read [deployment-and-packaging.md](references/deployment-and-packaging.md) for configuration lifetime, telemetry, runtime placement, transport/platform, generated artifacts, bootstrap, testing, or single-unit packaging.
+- Read [hosted-saas-and-read-queries.md](references/hosted-saas-and-read-queries.md) for hosted single-DB CQRS (`@ReadQuery` / `/v1/queries/*`), zero-DB-credentials edge BFFs, and the 3-Console Split for multi-tenant SaaS applications.
 - Read [verification.md](references/verification.md) for requirements-first verification, contract-surprise probing, economic test selection, and zero-credit local security passes.
 
 ## Author polyglot and Spring Boot hosts cleanly
@@ -242,6 +244,10 @@ service sends email/payment/archive          vs Command with stable logical effe
 mutable workflow registry                    vs typed flow + distinct durability/replay/effect/Await stores
 hand-written Lambda RequestHandler (banned)  vs TPF-generated PipelineRunFunctionHandler
 System.getenv("API_KEY") in hosted worker    vs @ConfigProperty / ConfigProvider (MicroProfile Config)
+DATABASE_URL / SQL client in frontend BFF    vs 0 DB creds in BFF: POST /v1/executions (persistence_runtime) + @ReadQuery /v1/queries/* (app_query_ro)
+durable pipeline execution abused for reads  vs @ReadQuery("<query-id>") on PIPELINE_HOST_READ_ONLY=true (META-INF/pipeline/read-queries.json)
+rebuilding pipeline ops/blueprint UI in app  vs 3-Console Split (Hosting Console / Customer Console / fail-closed /admin)
+browser-echoed tenant/customer ID trusted    vs server-derived opaque customerId pinned in X-RunTPF-Customer-Id + typed input
 mutable @ApplicationScoped context or vault  vs immutable typed pipeline records and narrow stateless I/O ports
 record toString() exposes secrets             vs redacted toString() for secret-bearing records
 Java instanceof/switch branching             vs unions + accepts + compiler-known routing
@@ -279,6 +285,7 @@ Do not overfit. TPF is not mandatory for simple local code; existing controllers
 - Did I use Java routing where TPF already knows the type branch?
 - Did I introduce provider/runtime detail into portable pipeline semantics?
 - Did I trust model/browser input to echo authoritative context?
+- Did I put database URLs or direct SQL clients in a frontend/BFF instead of using pipeline writes (`persistence_runtime`) + `@ReadQuery` read-only hosts (`app_query_ro`)?
 - Did I add application infrastructure instead of reporting a framework gap?
 - Did this migration remove obsolete application responsibility?
 - Did I verify current TPF reality before claiming a missing capability?
