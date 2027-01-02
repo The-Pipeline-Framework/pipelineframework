@@ -3,7 +3,7 @@
 Read this reference when building a web or multi-tenant SaaS application fronted by an
 edge/web BFF (such as Cloudflare Workers, Next.js, or a thin server-rendered frontend)
 on top of TPF pipelines and a hosted runtime such as RunTPF. Verify exact support against
-the application's pinned TPF release (`27.1.1-SNAPSHOT`+ for `@ReadQuery` and hosted read
+the application's pinned TPF release (`27.1.1`+ for `@ReadQuery` and hosted read
 queries). The RunTPF-specific hosting contracts referenced below — **RunTPF ADR 0012**
 (`X-RunTPF-Customer-Id` attribution) and **RunTPF ADR 0013** (hosted read queries) — are
 external RunTPF Cloud platform decisions and are distinct from this repository's
