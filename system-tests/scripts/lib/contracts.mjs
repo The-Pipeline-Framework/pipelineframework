@@ -115,7 +115,7 @@ export function validateComponentsConfig(config) {
   validateVersionProperties(config.coordinationConsumerVersionProperties, expected, 'coordination consumer version properties');
   const repositories = [];
   for (const [name, component] of Object.entries(components)) {
-    const allowed = ['repository', 'kind', 'buildJavaVersion', 'allowedCoordinates', 'consumerVersionProperties', 'suiteManifest'];
+    const allowed = ['repository', 'kind', 'buildJavaVersion', 'suiteJavaVersion', 'allowedCoordinates', 'consumerVersionProperties', 'suiteManifest'];
     exactKeys(component, allowed, ['repository', 'kind', 'consumerVersionProperties', 'suiteManifest'], `component ${name}`);
     nonBlank(component.repository, `component ${name}.repository`);
     repositories.push(component.repository);
@@ -124,6 +124,9 @@ export function validateComponentsConfig(config) {
     }
     nonBlank(component.suiteManifest, `component ${name}.suiteManifest`);
     validateVersionProperties(component.consumerVersionProperties, expected, `component ${name}.consumerVersionProperties`);
+    if (component.suiteJavaVersion !== undefined && ![21, 25].includes(component.suiteJavaVersion)) {
+      fail(`component ${name}.suiteJavaVersion must be 21 or 25`);
+    }
     if (component.kind === 'maven') {
       if (![21, 25].includes(component.buildJavaVersion)) {
         fail(`component ${name}.buildJavaVersion must be 21 or 25`);

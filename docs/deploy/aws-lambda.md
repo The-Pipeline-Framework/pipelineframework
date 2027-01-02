@@ -4,6 +4,7 @@ This page is the canonical TPF guide for `FUNCTION` platform builds that target 
 
 ## What TPF Supports Today
 
+- Java runtime: **`java25` (recommended default)** and `java21` (supported minimum) per [ADR-0106](/decisions/0106-java-21-minimum-java-25-lts-recommended). On `java25` Lambda runtimes, set `JAVA_TOOL_OPTIONS=--add-opens=java.base/java.lang=ALL-UNNAMED` (configured automatically by TPF's AWS Durable CloudFormation templates when `WorkerRuntime`/`LambdaRuntime` is `java25`).
 - Platform mode: `FUNCTION` (default platform remains `COMPUTE`)
 - Transport mode: `REST` (required in Function mode)
 - Step shapes: unary and streaming shapes are supported in FUNCTION mode through generated adapter/bridge wiring

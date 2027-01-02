@@ -24,13 +24,10 @@ const props = defineProps({
   }
 })
 
-const activeTab = ref('agent')
 const activeSkillMethod = ref('npx')
 const activeLang = ref('typescript')
-const copied = ref(false)
+const copiedTarget = ref('')
 let copyTimer = null
-
-const tabRefs = ref([])
 
 const skillMethods = [
   { id: 'npx', label: 'npx skills' },
@@ -56,12 +53,12 @@ const agentDisplayText = computed(() => {
   }
   if (activeSkillMethod.value === 'manual') {
     return [
-      '# Open Agent Skill (SKILL.md) — import into Gemini Gems, Claude/ChatGPT, or .agents/skills/',
+      '# Open Agent Skill (SKILL.md) — import into Gemini Gems, Claude, or .agents/skills/',
       SKILL_REPO_URL
     ].join('\n')
   }
   return [
-    '# Standard Agent Skills CLI — works across Codex, Claude Code, Gemini CLI, Cursor, and Antigravity',
+    '# Works with Codex, Claude Code, Cursor, Gemini CLI, and Antigravity',
     'npx skills add The-Pipeline-Framework/pipelineframework@tpf-authoring'
   ].join('\n')
 })
@@ -79,125 +76,69 @@ const activeLanguage = computed(
 const cliCommand = computed(() => {
   const lang = activeLanguage.value
   return [
-    '# 1. Install the standalone native tpf CLI (no JDK or Docker required)',
+    '# 1. Install the standalone native CLI (no JDK or Docker required)',
     'brew install The-Pipeline-Framework/tap/tpf',
     '',
-    `# 2. From a directory containing pipeline.tpl, generate typed ${lang.label} stubs and contract lockfile`,
+    `# 2. Generate typed ${lang.label} stubs and contract lockfile`,
     `tpf generate --pipeline pipeline.tpl --lang ${lang.id} --out ./generated`,
     '',
-    `# 3. Start your ${lang.label} function host on 127.0.0.1:4100 first, then run locally with durable state`,
+    `# 3. Start your ${lang.label} function host on 127.0.0.1:4100, then run locally`,
     'tpf dev --pipeline pipeline.tpl --data-dir .tpf/dev-state --function-host http://127.0.0.1:4100'
   ].join('\n')
 })
 
-const activeCopyText = computed(() => (activeTab.value === 'cli' ? cliCommand.value : agentCopyText.value))
-
-function selectTab(id) {
-  activeTab.value = id
-  copied.value = false
-  clearTimeout(copyTimer)
-}
-
 function selectSkillMethod(id) {
   activeSkillMethod.value = id
-  copied.value = false
-  clearTimeout(copyTimer)
+  if (copiedTarget.value === 'agent') {
+    copiedTarget.value = ''
+    clearTimeout(copyTimer)
+  }
 }
 
 function selectLang(id) {
   activeLang.value = id
-  copied.value = false
-  clearTimeout(copyTimer)
+  if (copiedTarget.value === 'cli') {
+    copiedTarget.value = ''
+    clearTimeout(copyTimer)
+  }
 }
 
 onBeforeUnmount(() => {
   clearTimeout(copyTimer)
 })
 
-function onTabKeydown(event, index) {
-  const tabs = ['agent', 'cli']
-  let nextIndex = index
-  if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-    nextIndex = (index + 1) % tabs.length
-  } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
-    nextIndex = (index - 1 + tabs.length) % tabs.length
-  } else if (event.key === 'Home') {
-    nextIndex = 0
-  } else if (event.key === 'End') {
-    nextIndex = tabs.length - 1
-  } else {
-    return
-  }
-  event.preventDefault()
-  selectTab(tabs[nextIndex])
-  tabRefs.value[nextIndex]?.focus()
-}
-
-async function copySnippet() {
+async function copyText(target, text) {
   if (typeof navigator === 'undefined' || !navigator.clipboard) {
     return
   }
   try {
-    await navigator.clipboard.writeText(activeCopyText.value)
-    copied.value = true
+    await navigator.clipboard.writeText(text)
+    copiedTarget.value = target
     clearTimeout(copyTimer)
     copyTimer = window.setTimeout(() => {
-      copied.value = false
+      copiedTarget.value = ''
     }, 2000)
   } catch {
-    copied.value = false
+    copiedTarget.value = ''
   }
 }
 </script>
 
 <template>
-  <div class="tpf-quickstart" aria-label="Install TPF">
-    <div class="tpf-quickstart__header">
-      <div class="tpf-quickstart__tabs" role="tablist" aria-label="Install method">
-        <button
-          :ref="(el) => { if (el) tabRefs[0] = el }"
-          id="qs-tab-agent"
-          type="button"
-          role="tab"
-          class="tpf-tab-btn"
-          aria-controls="qs-panel-agent"
-          :aria-selected="activeTab === 'agent' ? 'true' : 'false'"
-          :tabindex="activeTab === 'agent' ? 0 : -1"
-          @click="selectTab('agent')"
-          @keydown="onTabKeydown($event, 0)"
-        >
-          Agent Skill
-        </button>
-        <button
-          :ref="(el) => { if (el) tabRefs[1] = el }"
-          id="qs-tab-cli"
-          type="button"
-          role="tab"
-          class="tpf-tab-btn"
-          aria-controls="qs-panel-cli"
-          :aria-selected="activeTab === 'cli' ? 'true' : 'false'"
-          :tabindex="activeTab === 'cli' ? 0 : -1"
-          @click="selectTab('cli')"
-          @keydown="onTabKeydown($event, 1)"
-        >
-          CLI tool
-        </button>
-      </div>
-      <button type="button" class="tpf-copy-btn" @click="copySnippet">
-        {{ copied ? 'Copied' : 'Copy' }}
-      </button>
-    </div>
+  <div class="tpf-start-flow" aria-label="Get started with TPF">
+    <div class="tpf-start-grid">
+      <article id="qs-card-agent" class="tpf-start-card" aria-labelledby="qs-title-agent">
+        <header class="tpf-start-card__head">
+          <span class="tpf-start-card__eyebrow">01 · Agent Skill</span>
+          <h3 id="qs-title-agent">Author <code>pipeline.tpl</code> with your AI assistant</h3>
+          <p class="tpf-start-card__desc">
+            A reusable skill that teaches Claude Code, Cursor, Codex, Gemini CLI, and Antigravity
+            canonical TPF syntax, typed steps, and durable <code>await</code> boundaries.
+          </p>
+        </header>
 
-    <div class="tpf-quickstart__body">
-      <div
-        id="qs-panel-agent"
-        role="tabpanel"
-        aria-labelledby="qs-tab-agent"
-        :hidden="activeTab !== 'agent'"
-        class="tpf-quickstart__panel"
-      >
-        <div class="tpf-quickstart__panel-inner">
-          <div class="tpf-quickstart__toolbar">
+        <div class="tpf-start-card__surface">
+          <div class="tpf-start-card__bar">
             <div class="tpf-quickstart__lang-group" role="group" aria-label="Agent skill install method">
               <button
                 v-for="method in skillMethods"
@@ -210,25 +151,32 @@ async function copySnippet() {
                 {{ method.label }}
               </button>
             </div>
+            <button type="button" class="tpf-copy-btn" @click="copyText('agent', agentCopyText)">
+              {{ copiedTarget === 'agent' ? 'Copied' : 'Copy' }}
+            </button>
           </div>
           <pre class="tpf-code-surface"><code>{{ agentDisplayText }}</code></pre>
-          <div class="tpf-quickstart__links">
-            <a :href="SKILL_REPO_URL" target="_blank" rel="noopener noreferrer">Browse <code>SKILL.md</code> ↗</a>
-            <a href="/develop/pipeline-language/">TPL Guide →</a>
-            <a href="/develop/examples/">Examples →</a>
-          </div>
         </div>
-      </div>
 
-      <div
-        id="qs-panel-cli"
-        role="tabpanel"
-        aria-labelledby="qs-tab-cli"
-        :hidden="activeTab !== 'cli'"
-        class="tpf-quickstart__panel"
-      >
-        <div class="tpf-quickstart__panel-inner">
-          <div class="tpf-quickstart__toolbar">
+        <footer class="tpf-start-card__footer">
+          <a :href="SKILL_REPO_URL" target="_blank" rel="noopener noreferrer">Browse <code>SKILL.md</code> ↗</a>
+          <a href="/develop/pipeline-language/">TPL Guide →</a>
+          <a href="/develop/examples/">Examples →</a>
+        </footer>
+      </article>
+
+      <article id="qs-card-cli" class="tpf-start-card" aria-labelledby="qs-title-cli">
+        <header class="tpf-start-card__head">
+          <span class="tpf-start-card__eyebrow">02 · Standalone CLI</span>
+          <h3 id="qs-title-cli">Generate typed stubs &amp; run locally</h3>
+          <p class="tpf-start-card__desc">
+            The native <code>tpf</code> binary compiles contracts, scaffolds TypeScript, Python, or PHP
+            handlers, and runs crash-safe local executions—no JDK or Docker needed.
+          </p>
+        </header>
+
+        <div class="tpf-start-card__surface">
+          <div class="tpf-start-card__bar">
             <div class="tpf-quickstart__lang-group" role="group" aria-label="Stub generation language">
               <button
                 v-for="lang in languages"
@@ -241,15 +189,43 @@ async function copySnippet() {
                 {{ lang.label }}
               </button>
             </div>
+            <button type="button" class="tpf-copy-btn" @click="copyText('cli', cliCommand)">
+              {{ copiedTarget === 'cli' ? 'Copied' : 'Copy' }}
+            </button>
           </div>
           <pre class="tpf-code-surface"><code>{{ cliCommand }}</code></pre>
-          <div class="tpf-quickstart__links">
-            <a href="/deploy/cli-installation">Install <code>tpf</code> →</a>
-            <a href="/develop/polyglot/testing-and-local-dev">Local dev →</a>
-          </div>
         </div>
-      </div>
+
+        <footer class="tpf-start-card__footer">
+          <a href="/deploy/cli-installation">Install <code>tpf</code> →</a>
+          <a href="/develop/polyglot/testing-and-local-dev">Local dev guide →</a>
+        </footer>
+      </article>
     </div>
-    <span class="visually-hidden" aria-live="polite">{{ copied ? 'Commands copied to clipboard.' : '' }}</span>
+
+    <article id="qs-card-host" class="tpf-start-card tpf-start-card--host" aria-labelledby="qs-title-host">
+      <div class="tpf-start-host__copy">
+        <span class="tpf-start-card__eyebrow">03 · Deploy &amp; Host</span>
+        <h3 id="qs-title-host">Ship straight to managed hosting on <code>runtpf.com</code></h3>
+        <p class="tpf-start-card__desc">
+          Deploy Java 25, TypeScript (Node.js 22), or Python 3.13 pipelines in US East or EU Central
+          with native cron, inbound webhooks, and an Ops Console—starting on the invitation-only
+          <strong>€0 Free tier</strong> (BYOD, no credit card). Or self-host the exact same compiled Release anytime.
+        </p>
+      </div>
+      <footer class="tpf-start-host__actions">
+        <a class="tpf-btn-primary" href="https://app.runtpf.com" target="_blank" rel="noopener noreferrer">
+          Launch on runtpf.com ↗
+        </a>
+        <a class="tpf-btn-ghost" href="https://runtpf.com" target="_blank" rel="noopener noreferrer">
+          Explore runtpf.com ↗
+        </a>
+        <a class="tpf-start-host__link" href="/deploy/managed-hosting">Self-host vs. managed →</a>
+      </footer>
+    </article>
+
+    <span class="visually-hidden" aria-live="polite">
+      {{ copiedTarget === 'agent' ? 'Agent Skill command copied to clipboard.' : copiedTarget === 'cli' ? 'CLI commands copied to clipboard.' : '' }}
+    </span>
   </div>
 </template>

@@ -26,6 +26,7 @@ import FeaturedArticles from './components/FeaturedArticles.vue'
 import HeroSection from './components/HeroSection.vue'
 import HomeBlueprintExplorer from './components/HomeBlueprintExplorer.vue'
 import HomeHeroCodeCard from './components/HomeHeroCodeCard.vue'
+import HomeLiveDemo from './components/HomeLiveDemo.vue'
 import HomeQuickstartTabs from './components/HomeQuickstartTabs.vue'
 import HomeReplayVideo from './components/HomeReplayVideo.vue'
 import HomeScrollStory from './components/HomeScrollStory.vue'
@@ -96,6 +97,7 @@ export default {
     app.component('HeroSection', HeroSection)
     app.component('HomeBlueprintExplorer', HomeBlueprintExplorer)
     app.component('HomeHeroCodeCard', HomeHeroCodeCard)
+    app.component('HomeLiveDemo', HomeLiveDemo)
     app.component('HomeQuickstartTabs', HomeQuickstartTabs)
     app.component('HomeReplayVideo', HomeReplayVideo)
     app.component('HomeScrollStory', HomeScrollStory)

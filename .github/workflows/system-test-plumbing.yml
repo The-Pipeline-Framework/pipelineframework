@@ -39,12 +39,19 @@ jobs:
           persist-credentials: false
       - name: Validate coordination regressions without cloud credentials
         run: node --test system-tests/test/*.test.mjs
-      - name: Setup JDK for BOM consumer resolution
+      - name: Setup JDK 21 for Java 21 library BOM consumer resolution
         uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
         with:
           distribution: temurin
           java-version: 21
-      - name: Compile versionless BOM consumer and annotation processor paths
+      - name: Compile versionless BOM consumer on Java 21
+        run: python3 system-tests/scripts/test-bom-consumer.py
+      - name: Setup JDK 25 for Java 25 LTS recommended BOM consumer resolution
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: Compile versionless BOM consumer on Java 25
         run: python3 system-tests/scripts/test-bom-consumer.py
       - name: Validate changed cloud and full-train workflows
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -shellcheck= .github/workflows/system-test-full-train.yml .github/workflows/system-test-plumbing.yml .github/workflows/system-test-candidate.yml .github/workflows/publish-snapshots.yml .github/workflows/publish.yml

@@ -825,10 +825,15 @@ kbd {
   }
 }
 
-/* Search: wider field and right-aligned shortcut keys */
+/* Search: responsive width so desktop 1280px navbar never clips appearance/social controls */
+.VPNavBarSearch {
+  flex-grow: 0;
+  padding-left: 14px;
+}
+
 .VPNavBarSearch .DocSearch-Button {
-  width: 248px;
-  max-width: 248px;
+  width: 210px;
+  max-width: 210px;
 }
 
 .VPNavBarSearch .DocSearch-Button-Container {
@@ -838,10 +843,55 @@ kbd {
 .VPNavBarSearch .DocSearch-Button-Keys {
   margin-left: auto;
   justify-content: flex-end;
-  min-width: 56px;
+  min-width: 50px;
+}
+
+@media (min-width: 960px) and (max-width: 1439px) {
+  .VPNavBar .wrapper {
+    padding: 0 16px;
+  }
+
+  .VPNavBarTitle .title {
+    font-size: 0.92rem;
+    white-space: nowrap;
+  }
+
+  .VPNavBarSearch {
+    padding-left: 8px;
+  }
+
+  .VPNavBarSearch .DocSearch-Button {
+    width: 104px;
+    max-width: 104px;
+    padding: 0 8px 0 9px;
+  }
+
+  .VPNavBarSearch .DocSearch-Button-Keys {
+    display: none;
+  }
+
+  .VPNavBar .VPNavBarMenu .VPNavBarMenuLink,
+  .VPNavBar .VPNavBarMenu .VPFlyout .button {
+    padding: 0 7px;
+    font-size: 0.83rem;
+    white-space: nowrap;
+  }
+
+  .VPNavBarAppearance {
+    margin-left: 6px;
+  }
+
+  .VPNavBarSocialLinks {
+    margin-left: 2px;
+  }
 }
 
 @media (max-width: 960px) {
+  .VPNavBarSearch {
+    flex-grow: 1;
+    padding-left: 0;
+  }
+
   .VPNavBarSearch .DocSearch-Button {
     width: auto;
     max-width: none;
@@ -1397,13 +1447,17 @@ kbd {
 
 .tpf-band--start {
   scroll-margin-top: calc(var(--vp-nav-height) + 16px);
-  padding-block: clamp(3rem, 5vw, 4.5rem);
+  padding-block: clamp(3.5rem, 6vw, 5.25rem);
   border-bottom: 1px solid var(--vp-c-divider);
   background: var(--tpf-light-surface);
 }
 
+.tpf-start-intro {
+  margin-bottom: clamp(2rem, 3.5vw, 2.75rem);
+}
+
 .tpf-start-heading {
-  margin-bottom: 1.5rem !important;
+  margin-bottom: 0.75rem !important;
 }
 
 .dark .tpf-band--start {
@@ -2296,6 +2350,170 @@ kbd {
 @media (max-width: 639px) {
   .tpf-lang-grid { grid-template-columns: 1fr; }
   .tpf-lang-grid > * { grid-column: span 1 !important; }
+}
+
+/* Spacious Separated Get Started Flow (.tpf-start-flow) */
+.tpf-start-flow {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(1.25rem, 2.2vw, 1.75rem);
+}
+
+.tpf-start-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(1.25rem, 2.2vw, 1.75rem);
+  align-items: stretch;
+}
+
+.tpf-start-card {
+  container-type: inline-size;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 1.15rem;
+  padding: clamp(1.35rem, 2.4vw, 1.75rem);
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 16px;
+  background: var(--vp-c-bg);
+  box-shadow: 0 8px 24px rgb(15 23 42 / 5%);
+}
+
+.dark .tpf-start-card {
+  background: #0b1120;
+  border-color: rgb(148 163 184 / 18%);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 28%);
+}
+
+.tpf-start-card__head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.tpf-start-card__eyebrow {
+  font-family: var(--vp-font-family-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--vp-c-brand-1);
+}
+
+.dark .tpf-start-card__eyebrow {
+  color: #60a5fa;
+}
+
+.tpf-start-card__head h3,
+.tpf-start-host__copy h3 {
+  margin: 0 !important;
+  font-size: clamp(1.12rem, 1.02rem + 0.35vw, 1.28rem);
+  line-height: 1.3;
+  color: var(--vp-c-text-1);
+}
+
+.tpf-start-card__desc {
+  margin: 0 !important;
+  font-size: 0.94rem;
+  line-height: 1.6;
+  color: var(--vp-c-text-2);
+}
+
+.tpf-start-card__surface {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid rgb(148 163 184 / 22%);
+  border-radius: 12px;
+  background: #090e1a;
+  color: #e2e8f0;
+  overflow: hidden;
+}
+
+.tpf-start-card__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.65rem 0.9rem;
+  border-bottom: 1px solid rgb(148 163 184 / 14%);
+  background: #0f172a;
+}
+
+.tpf-start-card__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 1.4rem;
+  padding-top: 0.25rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.tpf-start-card__footer a {
+  color: var(--vp-c-brand-1) !important;
+  text-decoration: none;
+}
+
+.tpf-start-card__footer a:hover {
+  text-decoration: underline;
+}
+
+.tpf-start-card--host {
+  grid-template-rows: auto;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 1.25rem 2rem;
+  border-color: rgb(37 99 235 / 32%);
+  background:
+    radial-gradient(ellipse 55% 120% at 95% 50%, rgb(37 99 235 / 8%), transparent 70%),
+    var(--vp-c-bg);
+}
+
+.dark .tpf-start-card--host {
+  border-color: rgb(96 165 250 / 32%);
+  background:
+    radial-gradient(ellipse 55% 120% at 95% 50%, rgb(37 99 235 / 16%), transparent 70%),
+    #0b1120;
+}
+
+.tpf-start-host__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.tpf-start-host__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem 1rem;
+}
+
+.tpf-start-host__link {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--vp-c-brand-1) !important;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.tpf-start-host__link:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 959px) {
+  .tpf-start-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .tpf-start-card--host {
+    grid-template-columns: 1fr;
+  }
+
+  .tpf-start-host__actions {
+    justify-content: flex-start;
+  }
 }
 
 /* Compact Install Bar (.tpf-quickstart) */

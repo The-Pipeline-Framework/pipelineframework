@@ -99,10 +99,11 @@ test('homepage interactive tabs connect controls to panels', () => {
   )
   assert.match(blueprintExplorer, /aria-controls="bp-tabpanel"/)
   assert.match(blueprintExplorer, /id="bp-tabpanel"/)
-  assert.match(quickstartTabs, /aria-controls="qs-panel-cli"/)
-  assert.match(quickstartTabs, /id="qs-panel-cli"/)
-  assert.match(quickstartTabs, /aria-controls="qs-panel-agent"/)
-  assert.match(quickstartTabs, /id="qs-panel-agent"/)
+  assert.match(quickstartTabs, /id="qs-card-agent"/)
+  assert.match(quickstartTabs, /id="qs-card-cli"/)
+  assert.match(quickstartTabs, /id="qs-card-host"/)
+  assert.match(quickstartTabs, /https:\/\/app\.runtpf\.com/)
+  assert.match(quickstartTabs, /https:\/\/runtpf\.com/)
   assert.match(scrollStory, /Math\.min\(window\.innerHeight \* 0\.33, 290\)/)
   assert.match(scrollStory, /triggerRefs\[idx\]/)
   assert.match(scrollStory, /window\.scrollTo\(\{[\s\S]*?top:\s*destinationY/)
@@ -115,4 +116,49 @@ test('site emits canonical, Open Graph image, Twitter card, and hydration-safe M
   assert.match(config, /rel:\s*'canonical'/)
   assert.match(config, /<ClientOnly><TpfMermaid graph=/)
   assert.doesNotMatch(config, /A framework for building reactive pipeline processing systems/)
+})
+
+test('desktop 1280px navbar stays unclipped and managed hosting bridges preserve OSS neutrality', () => {
+  const managedHostingDoc = readFileSync(
+    new URL('../deploy/managed-hosting.md', import.meta.url),
+    'utf8'
+  )
+  const deployIndex = readFileSync(
+    new URL('../deploy/index.md', import.meta.url),
+    'utf8'
+  )
+  const operateIndex = readFileSync(
+    new URL('../operate/index.md', import.meta.url),
+    'utf8'
+  )
+  const liveDemo = readFileSync(
+    new URL('../.vitepress/theme/components/HomeLiveDemo.vue', import.meta.url),
+    'utf8'
+  )
+  assert.match(customStyles, /@media \(min-width: 960px\) and \(max-width: 1439px\)/)
+  assert.match(customStyles, /\.VPNavBarSearch \.DocSearch-Button\s*\{[^}]*width:\s*104px/)
+  assert.match(config, /\{text:\s*'Hosting',\s*link:\s*'https:\/\/runtpf\.com'\}/)
+  assert.match(managedHostingDoc, /https:\/\/runtpf\.com/)
+  assert.match(managedHostingDoc, /https:\/\/app\.runtpf\.com/)
+  assert.match(managedHostingDoc, /Java 25 \(Quarkus \+ SnapStart\)/)
+  assert.match(managedHostingDoc, /TypeScript \(Node\.js 22\)/)
+  assert.match(managedHostingDoc, /Python 3\.13/)
+  assert.match(managedHostingDoc, /us-east-2/)
+  assert.match(managedHostingDoc, /eu-central-1/)
+  assert.match(managedHostingDoc, /native cron schedules/)
+  assert.match(managedHostingDoc, /inbound webhooks/)
+  assert.match(managedHostingDoc, /\/v1\/queries\/\{queryId\}/)
+  assert.match(managedHostingDoc, /IAM_GRANT/)
+  assert.match(managedHostingDoc, /Moving between managed hosting and self-hosting/)
+  assert.match(deployIndex, /\/deploy\/managed-hosting/)
+  assert.match(operateIndex, /\/deploy\/managed-hosting/)
+  assert.match(liveDemo, /https:\/\/runtpf\.com\/demo/)
+  assert.match(liveDemo, /aria-controls="demo-panel-studio"/)
+  assert.match(liveDemo, /aria-controls="demo-panel-tpl"/)
+  assert.match(liveDemo, /role="tabpanel"/)
+  assert.match(liveDemo, /onTabKeydown/)
+  assert.match(liveDemo, /return `\$\{currency\} \$\{price\}`/)
+  for (const content of [managedHostingDoc, deployIndex, operateIndex, liveDemo]) {
+    assert.doesNotMatch(content, /\bTPF Cloud\b/i)
+  }
 })

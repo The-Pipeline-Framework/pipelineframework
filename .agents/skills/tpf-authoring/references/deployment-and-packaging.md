@@ -166,9 +166,14 @@ canonical TPF execution engine**:
   `-Apipeline.codegen.rendererProfile=spring`, or `--spring-grpc-unary`; all three are
   retired in favour of `pipelineframework-spring-host-starter`.
 
-## JVM packaging and Project Leyden AOT
+## JVM packaging, Java 25 LTS, and Project Leyden AOT
 
-- Keep Quarkus `fast-jar` as the default POM packaging and keep Java 21 Jib images on `fast-jar`.
+- TPF follows [ADR-0106](/decisions/0106-java-21-minimum-java-25-lts-recommended): published
+  framework libraries stay on Java 21 bytecode (`major version: 65`), whilst **Java 25 LTS** is the
+  recommended and default JDK/runtime for TPF applications, Jib images
+  (`eclipse-temurin:25-jre-noble`), AWS Lambda templates (`java25`, with
+  `JAVA_TOOL_OPTIONS=--add-opens=java.base/java.lang=ALL-UNNAMED`), and CLI/Mandrel 25 builds.
+- Keep Quarkus `fast-jar` as the default POM packaging and keep default Java 25 Jib images on `fast-jar`.
   Never set `quarkus.package.jar.type=aot-jar` unconditionally in a POM: `aot-jar` delegates class
   loading to the system classloader for AOT caching and is slower than `fast-jar` when booted
   without an AOT cache.
@@ -179,9 +184,12 @@ canonical TPF execution engine**:
   Avoid relying on `aot.enabled=true` without `type=aot-jar` (leaves `fast-jar`'s
   `RunnerClassLoader`) and avoid `aot.phase=build` (exits after static init and caches <40% of
   classes).
+- `-XX:+UseCompactObjectHeaders` (JEP 519) is a safe opt-in JVM flag on Java 25 LTS (~7% lower live
+  RSS when combined with Leyden AOT on representative Quarkus/TPF monoliths), but the flag **must
+  match identically** between AOT cache training and runtime boot.
 - Verify Leyden caching with both `-Xlog:aot` and `-Xlog:class+load=info` to confirm `io.quarkus.*`
   and `org.pipelineframework.*` load from `source: shared objects file`, and preserve exact OS,
-  architecture, and OpenJDK 25 version parity between training and runtime. See
+  architecture, layout-flag, and OpenJDK 25 version parity between training and runtime. See
   `docs/deploy/jvm-aot-packaging.md`.
 
 ## Validate proportionally

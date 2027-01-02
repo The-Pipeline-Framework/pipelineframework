@@ -29,3 +29,11 @@ composed from a transport and platform; they are covered under [Function Platfor
 
 Runtime mapping does not rewrite Maven modules, and `FUNCTION` is not a transport mode. Current
 `pipeline.transport` values are `LOCAL`, `REST`, and `GRPC`.
+
+<Callout type="info" title="Self-hosting or managed hosting?">
+  TPF is Apache-2.0 open source and portable across your own cloud accounts, containers, and
+  function providers. If you would rather not provision orchestration queues, Await callbacks, and
+  rollout consoles yourself, see <a href="/deploy/managed-hosting">Managed Hosting</a> or visit
+  <a href="https://runtpf.com" target="_blank" rel="noopener noreferrer">runtpf.com ↗</a>—your
+  <code>pipeline.tpl</code> code and compiled releases stay identical with zero lock-in.
+</Callout>

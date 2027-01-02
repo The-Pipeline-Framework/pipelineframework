@@ -32,7 +32,7 @@ for (const suite of shard.suites) {
     : join(suiteRoot, suite.manifest);
   process.stdout.write(`::group::${suite.suite}\n`);
   try {
-    const javaVersion = components[suite.owner]?.buildJavaVersion ?? 21;
+    const javaVersion = components[suite.owner]?.suiteJavaVersion ?? components[suite.owner]?.buildJavaVersion ?? 21;
     const javaHome = process.env[`TPF_JAVA_${javaVersion}_HOME`];
     if (!javaHome) throw new Error(`JDK ${javaVersion} is required for ${suite.owner}; TPF_JAVA_${javaVersion}_HOME is missing`);
     const environment = {
